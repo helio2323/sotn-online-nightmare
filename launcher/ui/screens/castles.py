@@ -5,11 +5,12 @@ Each castle shows its save's icon, the one the game's own file select would, mov
 from ..theme import DIM, GLYPH, GOLD, INK, shorten, width
 from ..widgets import ROW, move, scroll
 from .home import castle_lines, started
+from .nightmare import box, diamond, foot, label, saved_version, sky, DIM as MUTED, MINT
 
 HEAD, MENU, INFO, LIST = (8, 6, 464, 22), (8, 34, 168, 96), (182, 34, 290, 96), (8, 34, 464, 192)
 
 
-def castle_menu(m, heading, latest, has_castles, has_tests=False):
+def castle_menu(m, heading, latest, has_castles, has_tests=False, default="Co-op básico"):
     """Returns "continue", "new", "load", "tests", or None (back). latest: the castle Continue loads,
     or None. Nothing but the choices, and what Continue loads (Tucker, 2026-11-11)."""
     items = ([("continue", "Continue")] if latest is not None else []) + [("new", "New castle")]
@@ -33,22 +34,38 @@ def castle_menu(m, heading, latest, has_castles, has_tests=False):
                     return items[sel][0]
         key = items[sel][0]
         m.begin(heading)
-        m.window(HEAD)
-        t.text(s, heading, HEAD[0] + 8, HEAD[1] + 7, GOLD)
-        m.window(MENU)
-        m.rows((MENU[0] + 4, MENU[1] + 10, MENU[2] - 8, len(items) * ROW), [i[1] for i in items], sel)
-        if key == "continue":  # what it loads
-            m.window(INFO)
-            x, y = INFO[0] + 10, INFO[1] + 10
-            icon = latest.icon()
-            if icon is not None:
-                t.icon(s, icon, x, y + 10, scale=3)
-            name, where, played = castle_lines(latest)
-            left = x + (58 if icon is not None else 0)
-            t.text(s, shorten(name, 26), left, y + 12, INK)
-            t.text(s, shorten(where, 26), left, y + 26, DIM)
-            t.text(s, shorten(played, 26), left, y + 40, DIM)
-        m.footer("{x} select   {o} back", "Enter: select   Esc: back")
+        s.blit(sky(), (0, 0))
+        label(s, heading, 18, 16, 25, face="title", limit=255)
+        label(s, "ESCOLHA O CASTELO", 20, 53, 10, GOLD)
+        labels = {"continue": "Continuar", "new": "Novo castelo", "load": "Carregar castelo",
+                  "tests": "Castelos de teste", None: "Voltar"}
+        for i, (action, _) in enumerate(items):
+            rect = (15, 79 + 26*i, 157, 23)
+            if i == sel:
+                box(s, rect, True)
+                diamond(s, 26, rect[1]+11)
+            label(s, labels[action], 37, rect[1]+4, 12, INK if i == sel else MUTED)
+            m.hit(i, rect)
+        if key in ("continue", "new"):
+            box(s, (183, 130, 281, 101))
+            if key == "continue":
+                name, where, played = castle_lines(latest)
+                label(s, "VERSÃO DO SAVE", 196, 140, 10, GOLD)
+                label(s, saved_version(latest), 196, 154, 17, MINT, "title", 254)
+                left = 196
+                icon = latest.icon()
+                if icon is not None:
+                    t.icon(s, icon, left, 184, scale=2)
+                    left += 40
+                label(s, name, left, 181, 12, limit=450-left)
+                label(s, where, left, 196, 11, MUTED, limit=450-left)
+                label(s, played, left, 210, 10, MUTED)
+            else:
+                label(s, "VERSÃO DO NOVO CASTELO", 196, 140, 10, GOLD)
+                label(s, default, 196, 154, 17, MINT, "title", 254)
+                label(s, "Para trocar, use Mod preset na próxima tela.", 196, 184, 11)
+                label(s, "Os outros saves serão preservados.", 196, 201, 11, MUTED)
+        foot(m, "Enter  Abrir     Esc  Voltar", "A / ×  Abrir     B / ○  Voltar")
         m.show()
 
 
@@ -96,7 +113,7 @@ def castle_list(m, heading, castles, extras=(), sel=0):
 
         m.rows(inside, list(castles) + list(extras), sel, first, draw=draw)
         if sel < len(castles):
-            line = castle_lines(castles[sel])[2] + ("   " + castles[sel].rules_line() if castles[sel].rules_line() else "")
+            line = saved_version(castles[sel]).replace("Co-op básico", "Co-op") + "   " + castle_lines(castles[sel])[2] + ("   " + castles[sel].rules_line() if castles[sel].rules_line() else "")
         else:
             line = extras[sel - len(castles)][2]
         t.text(s, shorten(line, 58), 8, 230, DIM)

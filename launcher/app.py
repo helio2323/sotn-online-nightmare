@@ -524,8 +524,18 @@ def _pick_file_windows(title, types):
     return None
 
 
+MAC_PICKER = """on run argv
+    try
+        activate
+        return POSIX path of (choose file with prompt (item 1 of argv))
+    on error number -128
+        return ""
+    end try
+end run"""
+
+
 def pick_file(title, types, ui=None, android_disc=None):
-    """The system's file picker: Windows' own dialog, or tkinter elsewhere. On Android, ui shows
+    """The system's file picker: native on Windows and macOS, Tk on other desktops. On Android, ui shows
     the copy into the app, and android_disc picks SOTN's disc: "folder" (the folder it's in) or
     "files" (its files one by one)."""
     if os.environ.get("COOP_PICK_FILE"):  # tests (launcher/uxdriver.py)
@@ -547,6 +557,17 @@ def pick_file(title, types, ui=None, android_disc=None):
             return None
         cues = [p for p in got if p.suffix.lower() == ".cue"]
         return (cues or got or [None])[0]
+    if sys.platform == "darwin":
+        # The embedded Python may have no Tk. Keep the prompt out of the script source.
+        import subprocess
+        try:
+            result = subprocess.run(["/usr/bin/osascript", "-e", MAC_PICKER, "--", title],
+                                    text=True, capture_output=True, check=True)
+            path = result.stdout.rstrip("\n")
+            return Path(path) if path else None
+        except (OSError, subprocess.CalledProcessError):
+            log.exception("macOS file picker")
+            return None
     if sys.platform == "win32":
         try:
             return _pick_file_windows(title, types)
@@ -785,7 +806,7 @@ class Launcher:
 
         def value(did):
             n = counts.get(did, 0)
-            return f"{n} castle{'s' * (n != 1)}" if n else ""
+            return f"{n} save{'s' * (n != 1)}" if n else ""
         rows = [{"kind": "head", "key": None, "label": "Your mod presets: a new castle picks one"},
                 {"kind": "action", "key": "plain", "label": library.PLAIN, "value": value(None), "colour": DIM,
                  "hint": "The original game."}]
@@ -799,26 +820,39 @@ class Launcher:
 
     def mods_screen(self):
         """Main menu › Mods: the player's mod presets, and making new ones."""
-        from ui.screens.options import options
+        from archive import Castle
+        from ui.screens.nightmare import default_id, default_name, presets
+        from ui.screens.pick import pick
         sel = 1
         while True:
-            got = options(self.menus, self.preset_rows, lambda *_: None, sel, title="Mods",
-                          note="Your partner needs the same preset",
-                          footer=("{x} select   {o} back", "Enter: select   Esc: back"))
+            rows = self.preset_rows()
+            castles = Castle.all()
+            got = presets(self.menus, rows, min(sel, len(rows)-1), default_name(self.settings),
+                          default_id(self.settings), self.settings.get("game_disc"), castles[0] if castles else None)
             if got is None:
                 return
             kind, key = got
             if kind == "drop":
                 self.preset_builder(dropped=key)
                 continue
-            if kind == "more":
-                continue
             sel = key
-            key = self.preset_rows()[key]["key"]
-            if key == "new":
+            row = rows[sel]
+            did = row["key"]
+            if did == "new":
                 self.preset_builder()
-            elif key != "plain":
-                self.preset_more(key)
+                continue
+            actions = [("apply", "Usar em novos castelos", "Carrega agora e define o padrao. Seus saves mantem a versao original.")]
+            if did != "plain":
+                actions.append(("manage", "Gerenciar", "Renomear ou remover esta versao."))
+            actions.append(("back", "Voltar", "Manter tudo como esta."))
+            action = pick(self.menus, row["label"], actions)
+            if action == "manage":
+                self.preset_more(did)
+            elif action == "apply":
+                selected = None if did == "plain" else did
+                if self.use_disc(selected):
+                    self.settings["nightmare_default"] = selected
+                    save_settings(self.settings)
 
     def preset_more(self, did):
         import library
@@ -835,6 +869,8 @@ class Launcher:
             if n and not self.ui.confirm("Remove this mod preset?", f"{n} castle{'s' * (n != 1)} are played on it. They're kept, "
                                          "and you can make the same preset again to play them.", yes="Remove it", no="Keep it"):
                 return
+            if self.settings.get("nightmare_default") == did:
+                self.settings.pop("nightmare_default", None)
             library.remove(self.settings, did)
         save_settings(self.settings)
 
@@ -2125,12 +2161,14 @@ class Launcher:
     def home_new(self):
         """The main menu, in the game's style."""
         from ui.screens.home import home
+        from ui.screens.nightmare import default_name
         items = [("solo", "Solo", "Play a castle by yourself: any castle, any time."),
                  ("couch", "Couch co-op", "Two players on this PC, each with a controller."),
                  ("online", "Online co-op", "Play with a friend on their own PC or phone."),
                  ("discs", "Discs", "Your discs: Symphony of the Night, and the ones that unlock more characters."),
                  ("mods", "Mods", "Mod presets: a randomized castle, SOTN Editor's hacks, Alternate Scarlet Symphony."),
                  ("settings", "Options", "Layout, sound, controls, castle rules."),
+                 ("atlas", "Atlas", "Nightmare"),
                  ("quit", "Quit", "")]
         if ANDROID:  # one game per device on Android (design/M9)
             items = [i for i in items if i[0] != "couch"]
@@ -2138,7 +2176,7 @@ class Launcher:
             return "update" if self.updates.result and not self.update_later else None
         while True:
             note = f"Version {self.updates.result.name} is out" if self.updates.result else ""
-            choice = home(self.menus, items, self.home_about, VERSION, note=note, interrupt=found)
+            choice = home(self.menus, items, self.home_about, VERSION, note=note, interrupt=found, default=default_name(self.settings))
             if isinstance(choice, tuple) and choice[0] == "link":
                 paths.open_url(choice[1])
                 continue
@@ -2190,6 +2228,9 @@ class Launcher:
             self.discs_screen() if self.menus else self.game_files()
         elif act == "mods":
             self.mods_screen() if self.menus else self.randomizer_menu()
+        elif act == "atlas":
+            from ui.screens.nightmare import atlas
+            atlas(self.menus)
         elif act == "savestates":
             self.savestates()
         elif act == "debug_starts":
@@ -2239,7 +2280,9 @@ class Launcher:
             rush = self.boss_rush_available()
             if not castles and not tests and not rush:  # nothing to pick from: a new one
                 return self.new_castle()
-            choice = castle_menu(self.menus, heading, castles[0] if castles else None, bool(castles), has_tests=bool(tests))
+            from ui.screens.nightmare import default_name
+            choice = castle_menu(self.menus, heading, castles[0] if castles else None, bool(castles),
+                                 has_tests=bool(tests), default=default_name(self.settings))
             if choice is None:
                 return None
             if choice == "continue":
@@ -2323,8 +2366,10 @@ class Launcher:
             import library
             rules = castle_rules.for_castle(None, self.settings)
             mode = {"mode": "story"} if self.boss_rush_available() else None
-            if self.menus:  # its mod preset: Co-op (no mods) unless the player picks one (issue 232)
-                mode = dict(mode or {}, preset=None, presets=[(None, library.PLAIN)] + [(g["id"], library.name(g)) for g in library.discs(self.settings)])
+            if self.menus:
+                from ui.screens.nightmare import default_id
+                default = default_id(self.settings)
+                mode = dict(mode or {}, preset=default, presets=[(None, library.PLAIN)] + [(g["id"], library.name(g)) for g in library.discs(self.settings)])
             if self.new_castle_settings(name or "New castle", rules, mode) is None:
                 continue  # back: to its name
             if mode and "preset" in mode and mode["preset"] != self.settings.get("game_disc") and not self.use_disc(mode["preset"]):

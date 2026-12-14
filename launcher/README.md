@@ -55,3 +55,4 @@ The app players run: menus, castles, both games on screen and bug reports.
 | `update.py` | Updates from GitHub: finds a newer release, downloads and checks its installer, runs it. |
 | `uxdriver.py` | Plays the real app like a person and photographs every screen. |
 | `winmenu.py` | The native Windows menu bar. |
+| `test_nightmare.py` | Checks keyboard and mouse preset confirmation, save isolation, atlas controls and sprite transparency. |

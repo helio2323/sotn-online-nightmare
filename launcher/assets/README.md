@@ -7,3 +7,4 @@ Files that ship with the app.
 | `icon.ico` | Windows icon. |
 | `icon.png` | App icon. |
 | `test-castles/` | One save outside each boss and before each story scene. |
+| `nightmare/` | Original launcher artwork and two concept sheets with idle sprites. |

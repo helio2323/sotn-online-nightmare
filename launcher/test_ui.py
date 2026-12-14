@@ -159,9 +159,9 @@ def main():
         check(home(m, ITEMS, about, "1.0") == "quit", "back on the main menu goes to Quit, and OK there quits")
 
         # the links: the mouse only
-        m, ui, _ = menus([[], [("mouse", 20, 260, True)]])
+        m, ui, _ = menus([[], [("mouse", 212, 260, True)]])
         check(home(m, ITEMS, about, "1.0") == ("link", LINKS["github"]), "a click on GitHub opens our GitHub page")
-        m, ui, _ = menus([[], [("mouse", 300, 260, True)]])
+        m, ui, _ = menus([[], [("mouse", 260, 260, True)]])
         check(home(m, ITEMS, about, "1.0") == ("link", LINKS["discord"]) and "discord.gg/q7V9eFtAW" in LINKS["discord"],
               "a click on the Discord line opens our Discord")
         seen = set()

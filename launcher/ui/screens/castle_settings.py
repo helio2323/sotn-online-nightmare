@@ -168,12 +168,16 @@ def castle_settings(m, name, rules, apply, read_only=False, start=False, mode=No
                 continue
             if kind == "start":
                 label, row_hint = "Start", ""
+                if mode and "presets" in mode:
+                    value = dict(mode["presets"]).get(mode.get("preset"), "?")
+                    row_hint = "This castle will use " + shorten(value, 39) + ". Change it under Mod preset."
+                    plain = False
             elif kind == "mode":
                 current = next(mo for mo in MODES if mo[0] == mode["mode"])
                 label, value, row_hint = "Mode", current[1], current[2]
             elif kind == "preset":
                 label, value, row_hint = "Mod preset", dict(mode["presets"]).get(mode.get("preset"), "?"), \
-                    "Make presets in Mods, on the main menu."
+                    "Left or right changes this castle only. Your partner needs the same version."
             elif kind == "difficulty":
                 now = castle_rules.difficulty(rules)
                 label, value, row_hint, plain = "Difficulty", now, DIFFICULTY_HINT, now == "Medium"
@@ -223,7 +227,18 @@ def castle_settings(m, name, rules, apply, read_only=False, start=False, mode=No
         m.window(HINT)
         if read_only:  # (said first in the explanation window)
             hint = "Only the host can change these. " + hint
-        t.paragraph(s, hint, HINT[0] + 8, HINT[1] + 7, 56, 3, DIM)
+        if not read_only and choose_mode and "presets" in mode and rows[sel][0] in ("preset", "start"):
+            from .nightmare import label as caption, MINT
+            current_name = dict(mode["presets"]).get(mode["preset"], "?")
+            caption(s, "Versão desta partida   /   " + current_name, 17, 190, 12, MINT, limit=442)
+            if ult():
+                dub, balance, richter, maria = [castle_rules.choice_name(rules, u[0]) for u in castle_rules.ULTIMATE]
+                caption(s, f"Vozes   {dub}      Equilíbrio   {balance}      Richter   {richter}      Maria   {maria}", 17, 206, 11)
+            else:
+                caption(s, "Os saves existentes continuam com suas próprias versões.", 17, 206, 11)
+            caption(s, "Troque em Mod preset. Para jogar online, usem a mesma versão.", 17, 221, 10, DIM)
+        else:
+            t.paragraph(s, hint, HINT[0] + 8, HINT[1] + 7, 56, 3, DIM)
         if read_only:
             m.footer("L1 R1 page   {o} back", "Q E: page   Esc: back")
         else:

@@ -11,10 +11,10 @@ from pathlib import Path
 import pygame
 
 GLYPH = 8
-INK, DIM, GOLD, GREEN, RED = (255, 255, 255), (150, 152, 184), (248, 208, 112), (136, 224, 136), (255, 120, 120)
+INK, DIM, GOLD, GREEN, RED = (255, 255, 255), (192, 184, 213), (248, 208, 112), (136, 224, 136), (255, 120, 120)
 BACK = (0, 0, 8)                       # behind the windows
 LINK, LINK_HOVER = (64, 128, 255), (160, 192, 255)  # web links: hyperlink blue, bright enough on BACK
-WINDOW_TOP, WINDOW_BOTTOM = (0, 0, 32), (32, 32, 96)  # the pause menu's default window colours
+WINDOW_TOP, WINDOW_BOTTOM = (14, 10, 29), (36, 25, 58)  # the pause menu's default window colours
 # What the game's font can draw as itself (its other places hold Japanese)
 DRAWN = set(" !\"#$%&'()+,-./0123456789:=?ABCDEFGHIJKLMNOPQRSTUVWXYZ[]abcdefghijklmnopqrstuvwxyz")
 INSTEAD = {"_": " ", "·": "-", "—": "-", "–": "-", "›": "-", ">": "-", "<": "-", "*": "x", ";": ",", "’": "'", "‘": "'",
@@ -203,14 +203,15 @@ class Theme:
             f = k / max(1, rect.h - 1)
             c = [round(a + (b - a) * f) for a, b in zip(WINDOW_TOP, WINDOW_BOTTOM)]
             pygame.draw.line(surface, c, (rect.x, rect.y + k), (rect.right - 1, rect.y + k))
-        pygame.draw.rect(surface, INK, rect, 1)
+        pygame.draw.rect(surface, (155, 110, 122), rect, 1)
 
     def cursor(self, surface, rect, ticks=None):
         """The red bar behind the selected row: its red goes 0x60..0x7F and back every 64 frames."""
         frame = (pygame.time.get_ticks() if ticks is None else ticks) * 60 // 1000
         step = frame & 0x1F
         red = 0x60 + step if frame & 0x20 else 0x7F - step
-        pygame.draw.rect(surface, (red * 2 - 0x40, 0, 0), rect)
+        pygame.draw.rect(surface, (red - 8, 24, 63), rect)
+        pygame.draw.rect(surface, GOLD, (rect[0], rect[1], 2, rect[3]))
 
     def picture(self, surface, name, x, y, scale=1):
         p = self.pictures[name]
