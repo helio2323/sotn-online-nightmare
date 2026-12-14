@@ -13,3 +13,10 @@ The two areas are visual concepts. They do not install stages, affect collisions
 
 The room grid, sprite bounds, scale and floor anchors live in launcher/ui/screens/nightmare.py.
 The atlas uses the arrow keys to change areas and inspect entries. Enter cycles through the scene, map and bestiary.
+
+The garden uses cinzas/Jardim.png, a 2048 × 1536 atlas of 31 cells,
+and four transparent native-resolution portraits (0.png to 3.png).
+cinzas/atlas.json stores the 12 room rectangles in castle coordinates
+with origin (2,32), door anchors in pixels and platform runs in 16 px
+units. The older jardim illustrations above remain as concept references.
+Click a numbered room to inspect the scene. Up and down browse rooms.

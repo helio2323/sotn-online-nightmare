@@ -1,5 +1,6 @@
 """Nightmare launcher. Focus, new-game defaults and saved discs are independent."""
 
+import json
 from functools import lru_cache
 from pathlib import Path
 
@@ -181,6 +182,7 @@ def presets(m, rows, selected, default, preferred, current, latest):
 
 
 # Art studies only. Each room is a rectangle of map cells x, y, width, height.
+GARDEN = json.loads((ART / "cinzas/atlas.json").read_text(encoding="utf8"))
 AREAS = (
     (
         "jardim",
@@ -188,37 +190,11 @@ AREAS = (
         "Entrada",
         "Laboratório",
         211,
-        ("Lírio voraz", "Mariposa fúnebre", "Vigia de bronze", "A Jardineira Cega"),
+        tuple(GARDEN["names"]),
         (34, 31, 59, 94),
         (0, 70, 0, 0),
-        (
-            (0, 5, 3, 1),
-            (3, 3, 1, 3),
-            (4, 3, 4, 1),
-            (5, 4, 1, 3),
-            (6, 6, 3, 1),
-            (8, 2, 1, 4),
-            (6, 2, 2, 1),
-            (8, 1, 1, 1),
-            (9, 2, 3, 1),
-            (12, 1, 1, 2),
-            (13, 1, 2, 1),
-            (9, 6, 3, 1),
-        ),
-        (
-            "Vestíbulo",
-            "Escada de raízes",
-            "Estufa",
-            "Poço",
-            "Canteiros",
-            "Torre de vidro",
-            "Espelho",
-            "Refúgio",
-            "Galeria",
-            "Grade",
-            "Saída",
-            "Árvore morta",
-        ),
+        tuple((r["x"] - 2, r["y"] - 32, r["w"], r["h"]) for r in GARDEN["rooms"]),
+        tuple(r["name"] for r in GARDEN["rooms"]),
     ),
     (
         "arquivo",
@@ -264,6 +240,8 @@ TABS = ("Cenário", "Mapa", "Bestiário")
 
 @lru_cache(None)
 def sprite(area, i):
+    if area == 0:
+        return image(f"cinzas/{i}")
     sheet = image(AREAS[area][0] + "-elenco")
     # The brush of the Restorer reaches past the centre of the lower strip.
     x, y = (690 if i % 2 else 0), (460 if i >= 2 else 0)
@@ -289,6 +267,41 @@ def backdrop(area):
     return bg
 
 
+@lru_cache(None)
+def garden_picture(room):
+    pic = image("cinzas/Jardim")
+    if room is None:
+        return pg.transform.scale(pic, (248, 186))
+    x, y, w, h = AREAS[0][8][room]
+    crop = pic.subsurface((x * 256, y * 256, w * 256, h * 256))
+    target = crop.get_rect().fit((0, 0, 468, 170))
+    return pg.transform.scale(crop, target.size)
+
+
+def garden_map(m, room):
+    s = m.s
+    s.blit(garden_picture(None), (10, 51))
+    for i, (x, y, w, h) in enumerate(AREAS[0][8]):
+        rect = pg.Rect(10 + x * 31, 51 + y * 31, w * 31, h * 31)
+        color = "#ff85a4" if i == 11 else "#87baff" if i == 4 else DIM
+        pg.draw.rect(s, MINT if i == room else RULE, rect, 2 if i == room else 1)
+        pg.draw.rect(s, DARK, (rect.x + 2, rect.y + 2, 15, 12))
+        label(s, f"{i + 1:02}", rect.x + 4, rect.y + 2, 10, MINT if i == room else color)
+        m.hit(("room", i), rect)
+    box(s, (267, 48, 205, 193))
+    names = AREAS[0][9]
+    label(s, f"SALA   {room + 1:02} / 12     ·     31 QUADRANTES", 278, 59, 9, GOLD)
+    label(s, names[room], 278, 75, 16, PAPER, "title", 185)
+    label(s, "PASSAGENS", 278, 104, 9, GOLD)
+    for k, (side, _, dest) in enumerate(GARDEN["rooms"][room]["doors"]):
+        text = f"{dest:02}   {names[dest - 1]}" if isinstance(dest, int) else dest
+        arrow = dict(u="↑", d="↓", l="←", r="→")[side]
+        label(s, f"{arrow}   {text}", 278, 120 + k * 16, 11, MINT, limit=185)
+    pg.draw.line(s, RULE, (278, 190), (460, 190))
+    label(s, "01  Entrada     /     09  Laboratório", 278, 199, 10, DIM)
+    label(s, "05  Refúgio     /     12  Chefe opcional", 278, 216, 10, DIM)
+
+
 def floorplan(m, area, room):
     s = m.s
     _, _, entry, exit_, _, _, _, _, rooms, names = AREAS[area]
@@ -309,7 +322,8 @@ def floorplan(m, area, room):
 
 
 def atlas(m):
-    area = tab = room = enemy = 0
+    area = room = enemy = 0
+    tab = 1
     s = m.s
     while True:
         for a in m.poll():
@@ -322,7 +336,7 @@ def atlas(m):
                 tab = (tab + 1) % 3
             if a in ("up", "down"):
                 step = 1 if a == "down" else -1
-                if tab == 1:
+                if tab == 1 or (area == 0 and tab == 0):
                     room = (room + step) % len(AREAS[area][8])
                 else:
                     enemy = (enemy + step) % 4
@@ -332,14 +346,22 @@ def atlas(m):
                     area, room, enemy = 1 - area, 0, 0
                 elif kind == "room" and tab == 1:
                     room = idx
+                    if area == 0:
+                        tab = 0
                 elif kind == "tab":
                     tab = idx
                 elif kind == "enemy" and tab != 1:
                     enemy = idx
         m.begin("Atlas")
         _, title, _, _, floor, names, _, lift, _, _ = AREAS[area]
-        s.blit(backdrop(area), (0, 0))
-        if tab == 0:
+        if area == 0:
+            s.fill(DARK)
+        else:
+            s.blit(backdrop(area), (0, 0))
+        if tab == 0 and area == 0:
+            scene = garden_picture(room)
+            s.blit(scene, scene.get_rect(center=(240, 129)))
+        elif tab == 0:
             for i, x in enumerate((56, 148, 248, 385)):
                 pic = sprite(area, i)
                 pos = pic.get_rect(midbottom=(x, floor - lift[i]))
@@ -348,7 +370,10 @@ def atlas(m):
                     diamond(s, x, pos.top - 8)
                 m.hit(("enemy", i), pos.inflate(9, 9))
         elif tab == 1:
-            floorplan(m, area, room)
+            if area == 0:
+                garden_map(m, room)
+            else:
+                floorplan(m, area, room)
         pg.draw.rect(s, DARK, (0, 0, 480, 41))
         label(s, "PRÉVIA   /   " + str(area + 1) + " DE 2", 14, 4, 9, GOLD)
         label(s, title, 14, 15, 17, PAPER, "title")
@@ -375,9 +400,13 @@ def atlas(m):
             label(s, "Pose inicial", 25, 216, 11, DIM)
         elif tab == 0:
             box(s, (11, 217, 458, 26))
-            label(s, names[enemy], 22, 222, 13)
-            label(s, "Chefe opcional" if enemy == 3 else "Inimigo", 452, 223, 11, GOLD, right=True)
-        else:
+            if area == 0:
+                label(s, f"{room + 1:02}   {AREAS[0][9][room]}", 22, 222, 13)
+                label(s, "↑ ↓   Trocar sala", 452, 223, 11, GOLD, right=True)
+            else:
+                label(s, names[enemy], 22, 222, 13)
+                label(s, "Chefe opcional" if enemy == 3 else "Inimigo", 452, 223, 11, GOLD, right=True)
+        elif area == 1:
             box(s, (11, 217, 458, 26))
             label(s, "Entrada pela sala 01     /     Saída pela 11     /     Chefe na 12", 23, 224, 11)
         foot(

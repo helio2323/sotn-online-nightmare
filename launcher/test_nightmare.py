@@ -13,7 +13,7 @@ import app
 import library
 import paths
 import test_ui
-from ui.screens.nightmare import AREAS, atlas, default_id, saved_version, sprite
+from ui.screens.nightmare import AREAS, GARDEN, garden_picture, atlas, default_id, saved_version, sprite
 from ui.theme import Theme
 from ui.widgets import Menus
 
@@ -58,6 +58,24 @@ def test_menu():
         assert default_id(paths.load_settings()) == version["id"]
         frames = [[], ["down"], ["ok"], ["up"], ["ok"], ["right"], ["ok"], ["back"]]
         atlas(Menus(test_ui.Inputs(frames), theme, None))
+        cells = set()
+        for i, (x, y, w, h) in enumerate(AREAS[0][8]):
+            assert garden_picture(i).get_height() <= 170
+            for a in range(x, x + w):
+                for b in range(y, y + h):
+                    assert (a, b) not in cells
+                    cells.add((a, b))
+        assert len(cells) == 31
+        visited, queue = set(), [1]
+        while queue:
+            current = queue.pop()
+            if current in visited:
+                continue
+            visited.add(current)
+            for _, _, dest in GARDEN["rooms"][current - 1]["doors"]:
+                if isinstance(dest, int):
+                    queue.append(dest)
+        assert visited == set(range(1, 13))
         for area, data in enumerate(AREAS):
             assert len(data[8]) == len(data[9]) == 12
             for i in range(4):
