@@ -9,6 +9,7 @@ from struct import Struct
 from link.mailbox import BUILD_ULTIMATE, COOP_PARTNERS, ROLE_GUEST, IN_PLAY
 from link.portraits import track, _span
 from nightmare_v5 import ENCOUNTERS
+from nightmare_native import NativeRooms
 
 DEFS = 0x800A8544
 API_DEFS = 0x8003C808
@@ -49,6 +50,7 @@ def scale(i, hp, attack, size, nightmare=True):
 class Campaign:
     def __init__(self, disc):
         self.disc = disc
+        self.rooms = NativeRooms()
         self.base = self.last = self.key = None
 
     def tick(self, e, mailbox):
@@ -57,9 +59,10 @@ class Campaign:
         if e.read(API_DEFS) != DEFS or e.read("g_GameState") != 2:
             return
         me = mailbox.self_presence()
+        size = 1 + sum(mailbox.partner_age(k) < 600 for k in range(COOP_PARTNERS))
+        self.rooms.tick(e, me, size)
         if not me.flags & IN_PLAY or me.stage != e.read("g_StageId", "<H"):
             return
-        size = 1 + sum(mailbox.partner_age(k) < 600 for k in range(COOP_PARTNERS))
         active = me.stage in NORMAL and size <= 3
         if self.base is None:
             if not active:

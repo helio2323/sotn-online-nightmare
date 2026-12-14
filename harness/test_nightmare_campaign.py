@@ -10,6 +10,7 @@ from session import OnlineSession, Session
 from link.mailbox import CMD_ARRIVE, IN_PLAY, ROLE_AUTHORITY, ROLE_GUEST
 from module import ultimate_disc
 from nightmare import DEFS, STRIDE, COUNT, baseline
+from nightmare_native import LAYOUTS, SPAWNS
 from nightmare_v5 import UNITS, ENCOUNTERS, TARGETS
 import rules
 
@@ -79,6 +80,54 @@ def test_combat(n, out):
         print("V5", n, "players, 129 definitions, Warg, Slogra, Gaibon and Richter OK", flush=True)
 
 
+def test_resident(n, out):
+    # Camera positions that leave enough space to see the new actor.
+    views = {0: (1363, 154, 276), 22: (346, 175, 300), 26: (255, 1052, 270),
+             44: (384, 572, 250), 55: (419, 170, 265)}
+    with Session(ultimate_disc(), ("nz0",) * n) as s:
+        setup(s.games)
+        s.step(70)
+        for stage, (card, size, *_, kind, slot) in SPAWNS.items():
+            if size != n:
+                continue
+            _, room, a, b, old, new = LAYOUTS[stage]
+            enemy, boss = ENCOUNTERS[card][3][n-1][0]
+            _, hp, attack = next(v for v in UNITS.values() if v[0] == enemy)
+            x, y, wait = views[card]
+            travel(s, s.games, stage, room // 8, x, y, wait)
+            for g in s.games:
+                assert g.read_bytes(a, 10) == g.read_bytes(b, 10) == new
+                def field(offset, index=slot):
+                    return g.read("g_Entities", "<H", 188 * index + offset)
+                assert (field(38), field(58)) == (kind, enemy), (card, g.name, actors(g))
+                assert field(62) == hp * n and field(64) == (attack * (n+1) + 1) // 2
+                assert field(86) and field(2) < 256 and field(6) < 224, (card, field(86), field(2), field(6))
+                screen = g.screenshot().convert("RGB")
+                screen.save(out / f"v5-{card}-{g.name}.png")
+                if card == 0:
+                    assert field(58, 112) == 175
+                if card == 22:
+                    assert field(90) == 76 and field(58, 90) == field(58, 94) == 75
+                    assert field(58, 102) == field(58, 103) == 12
+                if card == 26:
+                    assert field(58, 76) == 6 and field(38, 75) == 0
+                    assert field(44) == 3 and field(0x30) == 2
+                if card == 55:
+                    # With depth 92, every stat and VRAM page matches but
+                    # the green coat is fully hidden by the architecture.
+                    assert field(36) == 136
+                    cx, cy = field(2), field(6)
+                    coat = screen.crop((cx-20, cy-22, cx+20, cy+22))
+                    green = sum(count for count, (r, gch, bch) in coat.getcolors(2048)
+                                if gch >= 40 and gch > r + 10 and gch > bch + 15)
+                    assert green >= 12, (card, g.name, green)
+            if card == 26:
+                s.step(140)
+                for g in s.games:
+                    assert g.read("g_Entities", "<H", 74 * 188 + 44) == 5
+            print("Resident", card, n, "players, slot", slot, "enemy", enemy, "OK", flush=True)
+
+
 def test_sources():
     # No substitutions in Normal. Check the exact live source actor first,
     # including the limbs/parts that share IDs with their parents.
@@ -146,6 +195,8 @@ if __name__ == "__main__":
     out.mkdir(parents=True, exist_ok=True)
     for size in (1, 2, 3):
         test_combat(size, out)
+    for size in (2, 3):
+        test_resident(size, out)
     test_normal()
     test_rejoin()
     test_sources()
