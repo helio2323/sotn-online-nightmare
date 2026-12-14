@@ -217,6 +217,11 @@ def scene_picture(i, reverse):
 def floorplan(m, area, reverse, room):
     s = m.s
     _, first, origin, objective = book.AREAS[area]
+    if not reverse:
+        origin = ("Livreiro • Chave Jardim, 500 G", "Torre • pedestal do salto",
+                  "Coliseu • pedestal da névoa", "Biblioteca • atrás da grade",
+                  "Torre • pilar sobre a patrulha")[area]
+        objective = ("Joia da Abertura", "Salto duplo", "Névoa", "Morcego", "Eclipse")[area] + " • " + objective
     grid = GRIDS[area]
     high = max(y for x, y in grid)
     centers = {first + j: (34 + (4 - x if reverse else x) * 51,

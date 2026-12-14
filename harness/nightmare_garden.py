@@ -13,6 +13,7 @@ REVERSE = [rooms[0]] + [invert(r) for r in rooms[1:]] + [wings.reverse(r) for r 
 from experiments.cinzas.garden_moves import PlayerInput, ActorState, STATE_SIZE
 from link.mailbox import (CMD, CMD_ARRIVE, FLIP_LOADING, IN_PLAY, ROLE_GUEST, COOP_PARTNERS, CUTSCENE, BUSY, DEAD)
 from nightmare_visitors import body
+import nightmare_journey as journey
 
 # A curtain in NO3 and the brass door next to the NZ0 furnace.
 ENTRY = {(65, 16): (596, 183, 1), (7, 16): (596, 183, 1), (12, 80): (660, 151, 9),
@@ -35,6 +36,7 @@ STAGE_SPAWNER = 0x80180008
 # Survives a core savestate. Never borrow castle flags or inventory slots.
 BACKUP = B+0x3100
 PROGRESS = B+0x3400
+KEY_TAG = 0x48455242
 PAD = ((0x1000, "up"), (0x4000, "down"), (0x8000, "left"), (0x2000, "right"), (0x40, "cross"))
 
 
@@ -101,6 +103,10 @@ def progress(e, earned=0):
             e.write(addr+8, field & 15, 'B')
             e.write(addr+12, field >> 4)
         result |= field << shift
+    if earned & journey.KEY:
+        e.write(PROGRESS+32, KEY_TAG)
+    if e.read(PROGRESS+32) == KEY_TAG:
+        result |= journey.KEY
     return result
 
 
@@ -108,11 +114,13 @@ def at_stairs(me):
     return (me.stage, me.room_id) == (11, 16) and 1024 <= me.x <= 1516 and 768 <= me.y <= 1016
 
 
-def sealed(e, me):
+def sealed(e, me, story=False):
     # Never relock a cleared castle or intercept a cutscene or the lower Keep.
     if not at_stairs(me) or e.read("g_Settings", "<I", 0x30 + 4*14):
         return False
     needed = wings.AWARDS[0] | wings.AWARDS[1] | wings.AWARDS[3]
+    if story:
+        return bool(journey.next_step(progress(e)))
     return not (e.read(PROGRESS) == TAG and (e.read(PROGRESS+12) & needed) == needed)
 
 
@@ -127,7 +135,7 @@ def hold_stairs(e, me):
 
 
 class Expedition(Garden):
-    def __init__(self, e, mailbox, key, size, flags, mirror=False):
+    def __init__(self, e, mailbox, key, size, flags, mirror=False, story=False, start=None):
         self.e, self.mailbox, self.key, self.size = e, mailbox, key, size
         self.inverted = 32 <= key[0] < 64
         self.layout = REVERSE if self.inverted else NORMAL
@@ -150,6 +158,10 @@ class Expedition(Garden):
         self.origin = e.read_bytes('g_Tilemap', 76)
         self.ctrl = e.entity(CONTROL)
         self.serial = 0
+        self.story = story and not self.inverted
+        self.start = e.read(self.ctrl+147, "B") if mirror else start
+        if not self.start:
+            self.start = ENTRY.get(key, journey.PEDESTALS.get(key))[2]
         if e.read("g_Tilemap") == B and e.read(BACKUP) == TAG:
             self.callback = e.read(BACKUP+4)
             self.origin = e.read_bytes(BACKUP+8, 76)
@@ -160,6 +172,8 @@ class Expedition(Garden):
         # WidescreenStage also calls the overlay header directly when
         # partner cameras separate. The corridor must stay asleep there too.
         e.write(STAGE_SPAWNER, B+0x3000)
+        if self.story and key in journey.PEDESTALS and e.read("g_Tilemap") != B:
+            journey.clear_overlay(e)
         if mirror:
             return
         # The co-op engine shares encounters over the whole room. A passive
@@ -171,6 +185,18 @@ class Expedition(Garden):
         pack_into('<I', raw, 120, TAG)
         e.write_bytes(self.ctrl, raw)
         e.write(self.ctrl+146, size, "B")
+        e.write(self.ctrl+147, self.start, "B")
+
+    def decorate_room(self):
+        intro = self.key[0] == 65 or (self.key == journey.SHOP and not self.flags & ritual.WON)
+        self.room = dict(self.room, intro=intro, origin=self.start)
+        if self.story and self.idx == 19:
+            if self.start == 19:
+                # Stand inside the frame. Up visits the village, Down returns
+                # to the pedestal. Never leave a player behind a mist grate.
+                self.room["doors"] = [("d", 64, "Biblioteca")]
+            elif not self.seals & wings.AWARDS[2]:
+                self.room["links"] = []
 
     def load(self, idx, x=None, y=None, keep=False):
         e = self.e
@@ -179,7 +205,7 @@ class Expedition(Garden):
         self.idx, self.room = idx, self.layout[idx]
         self.visited.add(idx)
         self.width, self.height = self.room['w']*256, self.room['h']*256
-        self.room = dict(self.room, intro=self.key[0] == 65, origin=ENTRY[self.key][2])
+        self.decorate_room()
         self.notice, self.message_time = '', 0
         self.wait_release, self.lock, self.lift = True, 30, None
         stage(e, self.room, campaign=True, mirror=self.mirror)
@@ -210,7 +236,7 @@ class Expedition(Garden):
             return False
         self.idx, self.room = idx, self.layout[idx]
         self.width, self.height = self.room["w"]*256, self.room["h"]*256
-        self.room = dict(self.room, intro=self.key[0] == 65, origin=ENTRY[self.key][2])
+        self.decorate_room()
         self.lock, self.wait_release, self.lift = 15, True, None
         self.opened = {v for i, v in enumerate(("mirror", "tomb")) if e.read(self.ctrl+126, "B") & 1<<i}
         e.write_bytes("g_PrimBuf", bytes(52*(FIRST+CAPACITY-832)), 52*832)
@@ -262,17 +288,23 @@ class Expedition(Garden):
         e.write(STAGE_SPAWNER, e.read(BACKUP+616))
         e.write_bytes('g_PrimBuf', bytes(52*(FIRST+CAPACITY-832)), 52*832)
         e.write_bytes(e.entity(64), bytes(128*188))
-        if self.key in EXTRA:
+        pedestal = journey.PEDESTALS.get(self.key)
+        if self.story and pedestal and dest == self.start == pedestal[2]:
+            target = (*self.key, pedestal[0], pedestal[1] - 4)
+        elif self.story and dest == 37:
+            x, y, _ = journey.OBSERVATORY
+            target = (*journey.KEEP, x, y-4)
+        elif self.key in EXTRA or dest in (13, 18, 21, 27, 37):
             dest_key = next(k for k,(_,_,idx) in EXTRA.items()
                             if idx == dest and (32 <= k[0] < 64) == self.inverted)
             x, y, _ = EXTRA[dest_key]
             target = (*dest_key, x, y-4)
+        elif self.inverted:
+            target = BACK[dest]
         else:
             target = RETURN[dest]
-        if self.key not in EXTRA and self.inverted:
-            target = BACK[dest]
-        elif dest == 1 and self.key[0] != 65:
-            target = (7, *target[1:])
+            if dest == 1 and self.key[0] != 65:
+                target = (7, *target[1:])
         mailbox.command(CMD_ARRIVE, *target)
         self.leaving = dest
 
@@ -297,7 +329,7 @@ class Expedition(Garden):
             dest = e.read(self.ctrl+127, "B")
             self.seals = e.read(self.ctrl+140)
             self.remaining = e.read(self.ctrl+138,'H') or mechanisms.MIDNIGHT
-            if dest in RETURN or dest in (13,18,21,27,37):
+            if dest in RETURN or dest in (13,18,19,21,27,37):
                 self.exit_wait += 1
                 if self.exit_wait >= 18:
                     self.finish(dest)
@@ -355,8 +387,8 @@ class Expedition(Garden):
             self.combat.remaining = self.remaining
         if not self.lock and not self.lift:
             if 'zone' in self.room and not self.wait_release:
-                origin = ENTRY[self.key][2]
-                if self.idx in (13,18,21,27,37) and wings.door(self.room,px,py,buttons):
+                origin = self.start
+                if (self.idx in (13,18,21,27,37) or self.idx == origin == 19) and wings.door(self.room,px,py,buttons):
                     # Cross-castle shortcuts only after winning that wing.
                     if self.idx == origin or self.seals & wings.AWARDS[self.room['zone']]:
                         self.depart(self.idx)
@@ -384,7 +416,7 @@ class Expedition(Garden):
                 return
             # NO3 is the initial run. Do not let a visit to the Garden
             # bypass Death or return a later player to the intro overlay.
-            if (not self.inverted and self.idx == 9 and self.key[0] != 65 and abs(px-384) <= 34 and
+            if (not self.inverted and self.idx == 9 and not self.room["intro"] and abs(px-384) <= 34 and
                     buttons & 0x1000 and not self.wait_release):
                 self.depart(9)
                 return
@@ -403,6 +435,8 @@ class Expedition(Garden):
 
 class Portal:
     def __init__(self):
+        self.story = False
+        self.hint = ""
         self.run = None
         self.hold = self.cooldown = self.flags = 0
         self.visible = False
@@ -411,7 +445,17 @@ class Portal:
     def tick(self, e, mailbox, me, size):
         key = me.stage, me.room_id
         self.stairs = False
-        if self.visible and (key not in ENTRY or e.read("g_Tilemap") == B or me.flip_x & FLIP_LOADING):
+        self.hint = ""
+        entry = ENTRY.get(key)
+        bits = 0
+        if self.story:
+            entry = journey.entrance(key, me.x, entry)
+            bits = progress(e)
+            if not me.flip_x & FLIP_LOADING and e.read("g_StageId", "H") == me.stage:
+                updated = journey.synchronize(e, key, bits)
+                if updated != bits:
+                    bits = progress(e, updated)
+        if self.visible and (not entry or e.read("g_Tilemap") == B or me.flip_x & FLIP_LOADING):
             sign(e)
             self.visible = False
         if self.run and (self.run.key != key or e.read('g_Tilemap') != B):
@@ -419,7 +463,7 @@ class Portal:
             self.hold = 0
         if self.cooldown:
             self.cooldown -= 1
-        if key not in ENTRY:
+        if not entry:
             return False
         if (me.flip_x & FLIP_LOADING or me.flags & (CUTSCENE | BUSY | DEAD) or
                 not me.flags & IN_PLAY or not me.room_frames or e.read('g_GameEngineStep') != 1):
@@ -429,14 +473,14 @@ class Portal:
                 slot = e.entity(CONTROL)
                 if e.read(slot+120) == TAG:
                     self.run = Expedition(e, mailbox, key, e.read(slot+146, "B"),
-                                          e.read(slot+125, "B"), mirror=True)
+                                          e.read(slot+125, "B"), mirror=True, story=self.story)
                     if not self.run.resume():
                         self.run = None
                         return False
         elif not self.run:
             self.flags = e.read(journal(key)+8, "B") if e.read(journal(key)) == TAG else 0
         if not self.cooldown and not self.run and me.role == ROLE_GUEST and e.read(e.entity(CONTROL)+120) == TAG:
-            self.run = Expedition(e, mailbox, key, size, self.flags, mirror=True)
+            self.run = Expedition(e, mailbox, key, size, self.flags, mirror=True, story=self.story)
         if self.run:
             self.run.frame(me)
             self.flags = self.run.flags
@@ -445,13 +489,27 @@ class Portal:
                 self.run = None
                 self.cooldown = 180
             return True
-        if sealed(e, me):
+        if sealed(e, me, self.story):
             self.stairs = True
             hold_stairs(e, me)
             sign(e, 1120-me.scroll_x, 976-me.scroll_y, me.frame, down=True)
             self.visible = True
             return False
-        x, y, idx = ENTRY[key]
+        x, y, idx = entry
+        if self.story and not (32 <= key[0] < 64):
+            near = abs(me.x-x) < 104 and abs(me.y-y) < 70
+            allowed = journey.available(key, entry, bits)
+            if near and not self.cooldown:
+                if not allowed:
+                    self.hint = journey.next_step(bits)
+                elif entry == journey.PEDESTALS.get(key) or idx == 37:
+                    self.hint = journey.HINTS[idx]
+            if not allowed:
+                if self.visible:
+                    sign(e)
+                    self.visible = False
+                self.hold = 0
+                return False
         if -20 < x-me.scroll_x < 276 and -20 < y-me.scroll_y < 310 and not self.cooldown:
             sign(e, x-me.scroll_x, y+25-me.scroll_y, me.frame, self.hold)
             self.visible = True
@@ -473,7 +531,7 @@ class Portal:
             return False
         sign(e)
         self.visible = False
-        self.run = Expedition(e, mailbox, key, size, self.flags)
+        self.run = Expedition(e, mailbox, key, size, self.flags, story=self.story, start=idx)
         self.run.load(idx)
         self.run.checkpoint()
         return True

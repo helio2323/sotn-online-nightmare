@@ -55,3 +55,16 @@ and back. `harness/test_nightmare_wings.py` also runs solo encounters at levels
 16, 19, 21 and 38 using stage-appropriate equipment. These profiles and the
 initial castle positions are test fixtures. They do not represent a continuous
 playthrough or a change to campaign relic locations.
+
+### New Ultimate campaigns in local build 9
+
+The launcher marks new Nightmare story castles with the journey flag. An old
+save keeps its previous entrances. The normal castle uses the five routes in
+order. The inverted journal remains independent. The practice launcher skips
+the requirements. The librarian sells the group a single key for 500 gold.
+The Garden, Archive, Aqueduct and Village bosses grant the native door,
+double jump, mist and bat relics. The Observatory opens the staircase.
+
+To generate the offline walkthrough after building the atlas and bestiary,
+run `node experiments/cinzas/jornada.cjs "$OUT"` with playwright-core and
+Chrome available. The guide compares both sets of rules without reading saves.

@@ -266,7 +266,20 @@ def pilgrimage(out):
         setup([g])
         s.step(70)
         level_character(s, g, 'Doppleganger10')
-        travel(s, [g], 7, 2, 596, 169, 258)
+        import nightmare_journey as J
+        setup([g], journey=True)
+        g.write('g_CastleFlags', 1, 'B', 0x72)  # Skip the introductory dialogue
+        travel(s, [g], 2, 4, 236, 120, 252)
+        gold = 0x28c + g.status_shift()
+        cash = g.read('g_Status', 'I', gold)
+        for frames, pad in [(100, 'left'), (130, 'up'), (100, 'cross'), (60, ''),
+                            (50, 'cross'), (55, ''), (20, 'cross'), (60, '')]:
+            s.step(frames, pad)
+        assert g.read('g_Status', 'I', gold) == cash - 500
+        assert g.eclipse()[0] == J.KEY and g.read('g_Status', 'B', 16) == 1
+        for frames, pad in [(60, 'triangle'), (40, ''), (55, 'triangle'), (70, ''),
+                            (34, 'right'), (20, '')]:
+            s.step(frames, pad)
         full = g.snapshot()['hp']
         s.step(22, 'up')
         s.step(37)
@@ -387,9 +400,10 @@ def pilgrimage(out):
         move(128)
         press('down', 32)
         press('', 280)
-        assert g.read('g_Tilemap') != B and g.eclipse()[0] == 15
+        assert g.read('g_Tilemap') != B and g.eclipse()[0] == J.KEY | 15
+        assert g.read('g_Status', 'B', 16) == 3
         p = g.mailbox('self_presence')
-        assert (p.stage, p.room_id) == (7, 16)
+        assert (p.stage, p.room_id) == J.SHOP
         print('PASS level 12, all 12 rooms, no mobility relics, both boss phases, no respawn,',
               'rest', wounded, '->', full, 'return', g.snapshot()['hp'], flush=True)
 

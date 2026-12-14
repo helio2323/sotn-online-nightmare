@@ -262,7 +262,7 @@ def castle_settings(m, name, rules, apply, read_only=False, start=False, mode=No
                 caption(s, "Os saves existentes continuam com suas próprias versões.", 17, 206, 11)
             tip = "Troque em Mod preset. Para jogar online, usem a mesma versão."
             if ult():
-                tip = ("Antes de Richter, conclua o Arquivo, o Aqueduto e o Observatório."
+                tip = ("Vença as cinco alas. Comece com a Chave Jardim do livreiro (500 G)."
                        if rules["edition"] == "nightmare" else "Use Edition para ligar os mapas e os desafios de Nightmare.")
             caption(s, tip, 17, 221, 10, DIM)
         else:

@@ -2388,6 +2388,8 @@ class Launcher:
                 castle, fresh = Castle.new(name=name or None), True
             if not library.is_ultimate(library.current(self.settings)) or not fresh:
                 rules["edition"] = "normal"
+            if fresh and rules["edition"] == "nightmare":
+                castle.info["journey"] = 1
             castle.set_rules(castle_rules.clean(rules))
             return castle, fresh
 

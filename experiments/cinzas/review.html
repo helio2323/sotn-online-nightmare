@@ -31,7 +31,7 @@ section{margin:22px 0 10px;border-top:1px solid var(--line);padding-top:16px}sec
 </div>
 </div>
 <section><h3>O caminho até Richter</h3>
-<p>Na Nightmare, recupere a Lente de Prata no Arquivo e o Contrapeso no Aqueduto, em qualquer ordem. Conclua o Observatório para liberar a escada de Richter. Os óculos sagrados ainda são necessários para resgatá-lo. Jardim e Aldeia são opcionais. O castelo invertido guarda as próprias conquistas.</p></section>
+<p>Em um novo castelo da Nightmare 9, siga do Jardim ao Arquivo, ao Aqueduto, à Aldeia e ao Observatório. As quatro primeiras vitórias entregam as relíquias. A quinta libera a escada de Richter. Para resgatá-lo, você ainda precisa dos Óculos Sagrados. Partidas anteriores mantêm seu roteiro. O castelo invertido guarda as próprias conquistas.</p></section>
 <section><h3>Como entrar</h3>
 <p>Escolha Ultimate 1.5 e Nightmare Edition. Reúna o grupo na mesma sala do castelo. Quem lidera segura ↑ por cerca de um terço de segundo no arco verde. Nas correntes, toque ↑ ou ↓ uma vez para chamar o elevador. Use ↑ nos pontos marcados com ◆.</p>
 <p>Para voltar, use a saída por onde entrou. No Arquivo e no Aqueduto, vencer o chefe abre o outro extremo. Nas quatro alas depois do Jardim, pressione ↑ no centro da arena após a vitória para voltar ao início da ala.</p></section>
@@ -48,6 +48,13 @@ const goals=[
  ['O contrapeso','Abra as válvulas 24, 25 e 23 para elevar as pontes e entrar no porto.','Cavernas ou Muralha Externa.'],
  ['A carta de Lisa','Resgate as memórias 31, 33 e 34. A cada 90 segundos, a praça chama você de volta e preserva os resgates.','Entre pelo retrato na sala 19 do Arquivo.'],
  ['O eclipse','Alinhe os anéis 39, 40 e 42. A cúpula exige a lente do Arquivo e o contrapeso do Aqueduto. No castelo normal, vencer o Eclipse libera a escada de Richter.','Torre de Menagem.']
+];
+const journey=[
+ 'Compre a Chave Jardim por 500 G. Segure ↑ na estante à direita do livreiro. A Jardineira guarda a Joia da Abertura.',
+ 'Torre de Menagem, no antigo pedestal da Leap Stone. O Restaurador entrega o salto duplo e a Lente de Prata.',
+ 'Coliseu, depois do Minotauro e do Lobisomem. O Barqueiro guarda a Forma de Névoa e o Contrapeso.',
+ 'Transponha a grade da Biblioteca com névoa. Use ↑ no pedestal, depois ↑ na moldura da sala 19. O Carrilhoneiro guarda a Alma de Morcego e a Carta de Lisa.',
+ 'Voe até o pilar sobre a patrulha na Torre de Menagem. Vença o Astrônomo para liberar a escada de Richter.'
 ];
 const bosses=['Use ↑ sob os sinos para distraí-la. Atraia a chefe para a luz do vitral.','Saia da mancha de tinta antes que ela se espalhe.','Salte por cima da proa durante a investida.','Espere a segunda badalada antes de avançar.','Afaste-se da estrela antes da queda da coluna.'];
 let side=0,party=1,num=2,token=0,banks;
@@ -99,6 +106,7 @@ async function draw(){
   if(q.id===num&&a.clientWidth<a.scrollWidth)a.scrollLeft=b.offsetLeft-18;
  }
  [$('#quest').textContent,$('#task').textContent,$('#guide').textContent]=goals[z];
+ if(!side)$('#guide').textContent=journey[z];
  $('#room').textContent=zones[z]+'  /  Sala '+id(num)+'  ·  '+r.w+' × '+r.h+' telas';
  $('h2').textContent=r.name;
  const links=$('.links');links.replaceChildren();

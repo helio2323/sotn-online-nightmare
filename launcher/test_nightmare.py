@@ -62,6 +62,18 @@ def test_menu():
         use([], [("mouse", 48, 146, True)], ["ok"], ["back"])
         assert default_id(paths.load_settings()) == version["id"]
         assert paths.load_settings()["game_disc"] == version["id"]
+        # New Ultimate story castles opt into relic routing once, never on resume.
+        for edition in ("nightmare", "normal"):
+            def choose(name, flags, mode):
+                assert flags["edition"] == "nightmare"
+                flags["edition"] = edition
+                return "start"
+
+            with (patch.object(launcher, "ask_text", return_value="Review"),
+                  patch.object(launcher, "new_castle_settings", side_effect=choose)):
+                castle, fresh = launcher.new_castle()
+            assert fresh and castle.info["rules"]["edition"] == edition
+            assert ("journey" in castle.meta()) == (edition == "nightmare")
         old = test_ui.Castle("Original")
         old.info["disc"] = None
         assert saved_version(old) == "Co-op básico"

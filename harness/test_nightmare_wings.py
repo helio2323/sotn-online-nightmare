@@ -262,8 +262,9 @@ def go(n, reverse, zone, combat=False, route=False, levelled=False):
             profile = ("Hippogryph", "Minotaur & Werewolf", "Lesser Demon", "Richter")[zone]
             level_character(s, g, profile)
             initial_hp = g.snapshot()["hp"]
-            if zone == 3:
-                g.eclipse(0xff0)  # Lente and Contrapeso from the two prior wings
+            import nightmare_journey as J
+            setup(games, journey=True)
+            g.eclipse(J.KEY | ((1 << (4 * (zone + 1))) - 1))
 
         def walk(t, pad=""):
             s.step(t, (pad,) * n if n > 1 else pad)
@@ -385,6 +386,11 @@ def go(n, reverse, zone, combat=False, route=False, levelled=False):
         def enter(a, r):
             a += 32 * reverse
             x, y, i = EXTRA[(a, r)]
+            if levelled and zone == 3:
+                x, y, i = J.OBSERVATORY
+            elif levelled:
+                a, r = (J.KEEP, (10, 48), (2, 0))[zone]
+                x, y, i = J.PEDESTALS[a, r]
             if not levelled:
                 for game in games:
                     for off in (0x23C, 0x240):
@@ -426,6 +432,11 @@ def go(n, reverse, zone, combat=False, route=False, levelled=False):
             else:
                 enter(11, 16)
                 steps = [37, 38, 40, 0, 41, 42, 0, 39, 0, 38, 40, 41, 43]
+            if levelled and zone == 2:
+                steps = steps[2:]
+            if levelled and zone < 3:
+                slot, award = J.RELICS[zone + 1]
+                assert not g.read("g_Status", "B", slot)
             i = steps[0]
             for j in steps[1:]:
                 if j:
@@ -450,6 +461,12 @@ def go(n, reverse, zone, combat=False, route=False, levelled=False):
                     assert game.read(game.entity(88) + 62, "h") == hp
                     assert game.read(game.entity(89) + 64, "h") == attack
 
+            if levelled:
+                walk(8)
+                if zone < 3:
+                    assert g.eclipse()[0] & award and g.read("g_Status", "B", slot) == 3
+                else:
+                    assert not J.next_step(g.eclipse()[0])
             if route:
                 walk(65)
                 goal = (8 << (4 * zone))
@@ -587,6 +604,62 @@ def effects(rev):
         print("PASS", a, "shelves, ferry, rings, midnight and return", flush=True)
 
 
+def journey_party(n):
+    """A partner buys from another room. No victory, no relic, even on return."""
+    import nightmare_journey as J
+
+    with Session(ultimate_disc(), ("entrance",) * n) as s:
+        games = s.games
+        setup(games, journey=True)
+        s.step(75)
+        for g in games:
+            g.write("g_CastleFlags", 1, "B", 0x72)
+            g.write("g_Status", 2000, "I", 0x28c + g.status_shift())
+        if n == 2:
+            travel(s, [games[1]], 2, 4, 236, 120, 252)
+            for frames, key in [(100, "left"), (130, "up"), (100, "cross"), (60, ""),
+                                (50, "cross"), (55, ""), (20, "cross"), (60, ""),
+                                (60, "triangle"), (40, ""), (55, "triangle"), (70, "")]:
+                s.step(frames, ("", key))
+            assert all(g.eclipse()[0] == J.KEY for g in games)
+            assert not games[0].read("g_Status", "B", 16)
+        else:
+            for g in games:
+                g.eclipse(J.KEY)
+
+        def inside(room):
+            for g in games:
+                assert g.read("g_Tilemap") == B
+                assert g.read(g.entity(CONTROL) + 124, "B") == room
+
+        expected = J.KEY
+        for stage_room, (x, y, start) in [*J.PEDESTALS.items(), (J.KEEP, J.OBSERVATORY)]:
+            expected |= J.NEEDED[start]
+            for g in games:
+                g.eclipse(expected)
+            stage, room = stage_room
+            travel(s, games, stage, room // 8, x, y - 5, 243)
+            s.step(25, ("up",) * n)
+            s.step(60)
+            inside(start)
+            if start == 19:
+                for target in (29, 19):
+                    s.step(8, ("up",) * n)
+                    s.step(70)
+                    inside(target)
+            s.step(25, ("down",) * n)
+            s.step(286)
+            for g in games:
+                me = g.mailbox("self_presence")
+                assert g.read("g_Tilemap") != B and (me.stage, me.room_id) == stage_room
+                assert abs(me.x - x) < 44 and abs(me.y - y) < 32
+                assert g.eclipse()[0] == expected
+                for slot, award in J.RELICS:
+                    value = g.read("g_Status", "B", slot)
+                    assert value == (3 if expected & award else int(slot == 16 and stage_room == J.SHOP))
+        print("PASS", n, "journey, all five retreats, no early unlocks")
+
+
 def saved_castle():
     """Copy the host's normal and inverted unlocks to a guest, then restart solo."""
     from os import environ
@@ -605,8 +678,10 @@ def saved_castle():
 
     with TemporaryDirectory() as tmp, patch.dict(environ, {"COOP_DATA": tmp}):
         source = Castle.new(name="Local")
-        copy = Castle.new(name="Online", cid=source.info["id"], received=True)
-        awards = 0xf0ff0 | (0xf000f << 20)
+        source.info["journey"] = 1
+        copy = Castle.receive(source.meta())
+        assert copy.info["journey"] == 1
+        awards = 0xf0ff0 | (0xf000f << 20) | (1 << 40)
         with Session(ultimate_disc(), ("entrance",) * 2) as s:
             setup(s.games)
             s.step(145)
@@ -630,6 +705,8 @@ def saved_castle():
             assert s.local.eclipse()[0] == 0
             restored.sync_eclipse()
             assert s.local.eclipse()[0] == awards
+            assert restored.playthrough.info["journey"] == 1
+            assert "journey" not in Castle.new().meta()
             assert "eclipse" not in Castle.new().meta()
         print("PASS independent restart of guest copy, both journals and clean new game")
 
@@ -651,3 +728,5 @@ if __name__ == "__main__":
     go(3, True, 0)
     go(1, False, 0, combat=True, route=True)
     saved_castle()
+    for n in (2, 3):
+        journey_party(n)

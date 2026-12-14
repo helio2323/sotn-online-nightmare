@@ -177,10 +177,14 @@ class Castle:
         same = [c for c in cls.all() if c.info.get("id") == meta["id"]]
         for c in same:
             if c.info.get("received"):
+                if meta.get("journey") == 1:
+                    c.info["journey"] = 1
                 if meta.get("name") and not c.info.get("name"):
                     c.info["name"] = meta["name"]
                 return c
         c = cls.new(meta["id"], meta.get("created"), meta.get("name"), received=True)
+        if meta.get("journey") == 1:
+            c.info["journey"] = 1
         c.info["joined"] = True  # for the list: it began as the partner's castle
         c.save_info()
         if same:
@@ -191,6 +195,8 @@ class Castle:
     def meta(self):
         """What a host tells its partner about this castle (in its HELO)."""
         meta = {"id": self.info["id"], "name": self.info.get("name"), "created": self.info["created"]}
+        if self.info.get("journey") == 1:
+            meta["journey"] = 1
         if self.info.get("eclipse"):
             meta["eclipse"] = self.info["eclipse"]
         return meta

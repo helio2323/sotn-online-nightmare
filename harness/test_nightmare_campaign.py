@@ -21,10 +21,10 @@ def actors(g):
             if struct.unpack_from("<H", data, k * 188 + 38)[0]]
 
 
-def setup(games, night=True):
+def setup(games, night=True, journey=False):
     config = rules.clean({"edition": "nightmare" if night else "normal", "max_players": 3})
     for k, g in enumerate(games):
-        g.host("set_rules", rules.encode(config), config if k == 0 else None, nightmare=night)
+        g.host("set_rules", rules.encode(config), config if k == 0 else None, nightmare=night, journey=journey)
 
 
 def travel(s, games, stage, room, x, y, frames=230):

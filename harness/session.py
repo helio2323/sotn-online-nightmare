@@ -111,7 +111,7 @@ class _Worker:
                 portal.run.seals |= (field >> 4) & 65535
                 if 'zone' in getattr(portal.run, 'room', {}):
                     portal.run.combat.seals = portal.run.seals
-            return bits, portal.stairs
+            return bits, portal.hint or portal.stairs
         if cmd == "host_ms":
             out = list(self.host_ms)
             self.host_ms.clear()
@@ -149,11 +149,14 @@ class _Worker:
         elif cmd == "call":  # any Emu, Mailbox, Host, or UdpTransport method
             target, name, a, kw = args
             if target == "host" and name == "set_rules":
+                journey = kw.pop("journey", False)
                 enabled = kw.pop("nightmare", False) or (len(a) > 1 and isinstance(a[1], dict)
                                                         and a[1].get("edition") == "nightmare")
                 if enabled and self.campaign is None:
                     from nightmare import Campaign
                     self.campaign = Campaign(self.disc)
+                if self.campaign:
+                    self.campaign.portal.story = enabled and journey
             if target == "host" and name in self.HOST_SETTINGS:  # every partner's link gets them (M17)
                 self.host_settings[name] = (a, kw)
                 for h in self.room.all_hosts() if self.room else ():

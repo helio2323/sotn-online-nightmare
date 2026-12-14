@@ -485,13 +485,15 @@ class GameView:
         self.music = None  # couch: the control word is written again, with the music's bit
         words = castle_rules.encode(self.rules)
         for g in self.games:
-            g.host("set_rules", words, None if self.joiner else self.rules, nightmare=self.rules["edition"] == "nightmare")
+            g.host("set_rules", words, None if self.joiner else self.rules,
+                   nightmare=self.rules["edition"] == "nightmare",
+                   journey=bool(self.playthrough and self.playthrough.info.get("journey") == 1))
         if self.s.joint:
             self.s.joint.shared_level = self.rules["shared_level"]
 
     @staticmethod
     def valid_earnings(value):
-        return value if type(value) is int and 0 <= value < 1 << 40 else 0
+        return value if type(value) is int and 0 <= value < 1 << 41 else 0
 
     def sync_eclipse(self):
         """Objective unlocks last for this castle, including deaths and new partners."""
@@ -504,10 +506,15 @@ class GameView:
             if isinstance(meta, dict) and meta.get("id") == self.playthrough.info.get("id"):
                 bits |= self.valid_earnings(meta.get("eclipse"))
         blocked = False
+        hint = ""
+        story = self.playthrough.info.get("journey") == 1
         for g in self.games:
             current, stairs = g.eclipse(bits)
             bits |= current
-            blocked |= stairs
+            if isinstance(stairs, str):
+                hint = hint or stairs
+            else:
+                blocked |= stairs
         if bits != self.earned:
             gained = bits & ~self.earned
             self.earned = bits
@@ -519,6 +526,14 @@ class GameView:
                           (3, "A Jardineira repousa. Use a lápide para voltar à galeria."))
                 for shift in (0, 20):
                     line = next((msg for bit, msg in awards if gained & (1 << (bit + shift))), "")
+                    if story and not shift:
+                        prizes = ((19, "Eclipse vencido. A escada de Richter está livre."),
+                                  (15, "Alma de Morcego e Carta de Lisa. Voe até a Torre de Menagem."),
+                                  (11, "Forma de Névoa e Contrapeso. Volte à grade da Biblioteca."),
+                                  (7, "Salto duplo e Lente de Prata. Siga para o Coliseu."),
+                                  (3, "Joia da Abertura. As portas azuis estão liberadas."),
+                                  (40, "Chave Jardim. Segure ↑ na estante à direita do livreiro."))
+                        line = next((msg for bit, msg in prizes if gained & (1 << bit)), "")
                     if line:
                         if shift and gained & (1 << 39):
                             line = "Eclipse invertido concluído. O céu voltou a girar."
@@ -528,9 +543,12 @@ class GameView:
             self.playthrough.save_info()
             if self.online and not self.joiner:
                 self.games[0].host("set_castle", self.playthrough.meta())
-        self.eclipse_hint = ""
+        self.eclipse_hint = hint
         if blocked:
-            if not bits & (8 << 4):
+            if story:
+                from nightmare_journey import next_step
+                self.eclipse_hint = next_step(bits)
+            elif not bits & (8 << 4):
                 self.eclipse_hint = "Escada selada. Busque a Lente de Prata no Arquivo, pela Biblioteca."
             elif not bits & (128 << 4):
                 self.eclipse_hint = "Escada selada. Busque o Contrapeso no Aqueduto, pelas Cavernas."

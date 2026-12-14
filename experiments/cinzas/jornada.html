@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>O caminho até Richter · Nightmare Edition</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--paper:#f8eed7;--gold:#f0c483;--green:#85e6ca;--rule:#494052;--muted:#c2b9ce}
+body{margin:0;color:var(--paper);background:radial-gradient(ellipse at 73% 30%,#231836,transparent 68%),#0a0911;font:16px/1.48 system-ui,sans-serif}
+main{margin:auto;max-width:1300px;padding:32px 4vw}h1,h2,h3,p{margin:0}h1,h2,h3{font:normal 3.3rem/1.15 Georgia,serif}h2{font-size:2.15rem}h3{font-size:1.5rem}
+header,section,.row,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+small,b,em{font:normal 12px/1.5 ui-monospace,monospace;text-transform:uppercase;color:var(--gold);letter-spacing:.13em}
+p{color:var(--muted)}button{cursor:pointer;color:inherit;background:transparent;font:inherit;border:1px solid var(--rule);padding:10px 15px;border-radius:3px}
+button:hover,a:hover{color:white;border-color:var(--green)}button:focus-visible,a:focus-visible{outline:2px solid var(--green)}
+button[aria-pressed=true]{color:var(--green);background:#19302e;border-color:#4d8d80}section{margin:24px 0 18px;border-block:1px solid var(--rule);padding:14px 0}
+section p{max-width:78ch;flex:1 1 400px}a,em{color:var(--green)}a{text-underline-offset:4px}a{font-size:14px}
+.layout{display:grid;grid-template-columns:35% 1fr;gap:3.6%}nav button{display:grid;width:100%;text-align:left;align-items:center;grid-template-columns:62px 1fr;gap:12px;padding:14px 10px;border:1px solid transparent;border-top-color:var(--rule)}
+nav button[aria-pressed=true]{color:var(--paper);background:linear-gradient(90deg,#3a273e,#1d192a);border-color:#b18b66}
+img{image-rendering:pixelated}nav img{width:62px;height:70px;object-fit:contain}nav strong{display:block;font:normal 21px/1.4 Georgia,serif}nav span{font-size:14px;color:var(--muted)}nav b{letter-spacing:.07em;font-size:11px}
+article{min-width:0}h2{margin-bottom:10px}#scene{width:100%;display:block;border:1px solid #8b7588;background:black}figcaption{font-size:13px;color:var(--muted);padding:6px 0}
+dl{margin:10px 0}dl div{display:grid;grid-template-columns:112px 1fr;gap:12px;border-top:1px solid var(--rule);padding:10px 0}dt{font:13px/1.7 ui-monospace,monospace;color:var(--gold)}dd{margin:0}
+#play{background:var(--gold);color:#140d1f;font-weight:600}#play[disabled]{background:#262233;color:var(--muted);cursor:default}#clear{font-size:14px}
+aside{margin:22px 0;display:grid;grid-template-columns:1fr 1fr;gap:24px;border-block:1px solid var(--rule);padding:18px 0}aside p{font-size:15px;margin-top:6px}
+footer{color:var(--muted);font-size:13px}
+@media(max-width:900px){.layout,aside{grid-template-columns:1fr;gap:16px}nav{display:flex;overflow-x:auto}nav button{min-width:246px;grid-template-columns:44px 1fr;padding:9px}nav img{width:44px;height:54px}nav strong{font-size:17px}nav span{font-size:13px}h1{font-size:36px}h2{font-size:28px}main{padding:20px 5vw}section{margin:16px 0}section p{font-size:14px}dl div{grid-template-columns:1fr;gap:3px}.row{gap:6px}button{padding:9px 10px;font-size:14px}}
+</style>
+<main>
+<header><div><small>Nightmare Edition &nbsp; / &nbsp; Castelo normal</small><h1>O caminho até Richter</h1></div>
+<div class="row"><button id="old">Versão local 8</button><button id="new">Versão local 9</button></div></header>
+<section><p id="desc"></p><div class="row"><em id="progress"></em><button id="clear">Reiniciar simulação</button></div></section>
+<div class="layout">
+<nav aria-label="Escolha uma ala para ver a rota"></nav>
+<article aria-live="polite">
+<small id="kicker"></small><h2 id="title"></h2>
+<img id="scene" alt="">
+<div class="row"><figcaption></figcaption><div class="row"><a id="boss">Ver ataques ↗</a><a id="link">Ver sala no atlas ↗</a></div></div>
+<dl></dl>
+<div class="row"><button id="play"></button><em id="result"></em></div>
+</article>
+</div>
+<aside><div><h3 id="end"></h3><p id="ending"></p></div><div><h3 id="coop"></h3><p id="note"></p></div></aside>
+<footer>Simulação de roteiro. Não lê nem altera o save. As arenas são as mesmas nas duas versões.<a href="Atlas-Jogavel.html">Explorar as cinco alas ↗</a></footer>
+</main>
+<script>
+const art=/*ART*/null;
+const areas=['Jardim das Cinzas','Arquivo das Molduras','Aqueduto dos Afogados','Aldeia sem Amanhã','Observatório do Eclipse'];
+const tasks=[
+'Acenda as árvores da Fonte dos Leões, do Pátio das Brasas e do Viveiro de Vidro. Entre pela varanda da sala 06.',
+'Ative as estantes 14, 16 e 18. Atravesse a pintura entre passado e presente. O retrato da sala 19 leva à Aldeia.',
+'Abra as válvulas 24, 25 e 23. Use as pontes que sobem com a água para alcançar o porto.',
+'Resgate as três memórias nas salas 31, 33 e 34. A cada 90 segundos você volta à praça, mas os resgates ficam salvos.',
+'Alinhe os três anéis nas salas 39, 40 e 42. Suba até a cúpula pela sala 43.'
+];
+const now=[
+['Árvores e atalhos','Entre pela Entrada ou pelo Laboratório. A introdução protege a passagem para o Laboratório.','A vitória abre o atalho da nave até a Galeria. A Joia da Abertura continua à venda.'],
+['Lente de Prata','Entre pela Biblioteca ou pela Torre do Relógio.','A vitória abre a passagem do outro lado da ala. A Lente é uma das duas peças do Observatório.'],
+['Contrapeso','Entre pelas Cavernas ou pela Muralha Externa.','O Contrapeso abre a outra saída e completa o mecanismo com a Lente.'],
+['Carta de Lisa','Atravesse o retrato na sala 19 do Arquivo. A vitória no Arquivo não é necessária para chegar ao quadro.','A Carta encerra a história da Aldeia. Ela não interfere na escada.'],
+['Escada de Richter','Entre pela Torre de Menagem. A porta do chefe exige a Lente e o Contrapeso, em qualquer ordem.','A escada fica livre. Os poderes originais continuam nos locais habituais.']
+];
+const plan=[
+['Joia da Abertura','Na Biblioteca, compre a Chave Jardim por 500 G. Saia da loja e segure ↑ na estante à direita do livreiro.','A Jardineira guarda a Joia da Abertura. As portas azuis se abrem e a entrada do Laboratório vira um atalho.','Use o salto simples. Para recuar, pressione ↓ no centro da sala 01 e volte à Biblioteca.'],
+['Salto duplo','Depois da Capela, encontre o antigo pedestal da Leap Stone na Torre de Menagem. Segure ↑ sob o arco verde para entrar no Arquivo.','O Restaurador entrega a Leap Stone e a Lente de Prata. Procure agora a rota para o Coliseu.','A subida usa os elevadores. Para voltar ao pedestal, pressione ↓ na entrada da sala 13.'],
+['Forma de Névoa','Depois do Minotauro e do Lobisomem no Coliseu, segure ↑ no antigo pedestal da névoa. A comporta leva ao Aqueduto.','O Barqueiro de Chumbo entrega a Forma de Névoa e o Contrapeso. Volte à grade da Biblioteca.','A ida dispensa névoa e mergulho. Para voltar ao Coliseu, use ↓ no início da sala 21.'],
+['Alma de Morcego','Na Biblioteca, atravesse a grade com a névoa. Segure ↑ no antigo pedestal do morcego. Solte e toque ↑ de novo na moldura da sala 19.','O Carrilhoneiro entrega a Alma de Morcego e a Carta de Lisa. Voe até a Torre de Menagem.','Para recuar, use ↑ no retrato da praça. De volta à sala 19, pressione ↓ para sair na Biblioteca.'],
+['Escada de Richter','Na Torre de Menagem, voe até o pilar acima da patrulha de armadura. Com os quatro chefes anteriores derrotados, segure ↑ no arco verde.','A queda do Astrônomo Cego libera a escada. A escolha de como enfrentar Richter continua nas suas mãos.','Use ↓ na entrada da sala 37 para voltar ao pilar. Depois da vitória, toque ↑ no centro da arena para retornar à sala 37.']
+];
+const $=q=>document.querySelector(q);
+let proposal=true, idx=0;
+const marks=[new Set(),new Set()];
+function show(){
+ const done=marks[+proposal], required=proposal?[0,1,2,3,4]:[1,2,4],data=proposal?plan:now;
+ const count=required.filter(j=>done.has(j)).length,open=count===required.length;
+ const waiting=j=>(proposal?required.slice(0,j):j===4?[1,2]:[]).filter(i=>!done.has(i));
+ $('#old').setAttribute('aria-pressed',!proposal);$('#new').setAttribute('aria-pressed',proposal);
+ $('#desc').textContent=proposal?'Novos castelos na Nightmare Edition. Cada vitória abre uma nova rota. Selecione uma ala e simule a derrota do chefe.':'Na versão local 8, o Arquivo e o Aqueduto podem ser feitos em qualquer ordem. O Jardim e a Aldeia são opcionais.';
+ $('#progress').textContent=count+' / '+required.length+' obrigatórias';
+ const nav=$('nav');
+ if(!nav.children.length)areas.forEach((a,i)=>{let b=document.createElement('button');b.onclick=()=>{idx=i;show()};nav.append(b)});
+ areas.forEach((a,i)=>{
+  const button=nav.children[i];button.setAttribute('aria-pressed',i===idx);
+  let label=done.has(i)?'✓ Concluída':!required.includes(i)?'Opcional':proposal?'Etapa 0'+(i+1):'Obrigatória';
+  button.innerHTML='<img alt="" src="'+art[i].sprite+'"><div><b>'+label+'</b><strong>'+a+'</strong><span>'+data[i][0]+'</span></div>';
+ });
+ const a=art[idx],d=data[idx],room=12+8*idx;
+ $('#kicker').textContent=(proposal?'Local 9 · ':'Local 8 · ')+areas[idx];$('#title').textContent=d[0];
+ $('#scene').src=a.image;$('#scene').alt=a.room+' com '+a.boss;
+ $('figcaption').textContent='Sala '+room+' · '+a.boss;$('#link').href='Atlas-Jogavel.html#0-'+room+'-1';$('#boss').href='Bestiario-Nightmare.html#'+(4*idx+3);
+ const detail=[['Acesso',d[1]],['Exploração',proposal && idx===1 ? tasks[idx].replace('O retrato da sala 19 leva à Aldeia.','O retrato da sala 19 só abre pelo pedestal da Biblioteca na primeira visita à Aldeia.') : tasks[idx]],['Vitória',d[2]]];
+ if(proposal)detail.push(['Travessia',d[3]]);
+ $('dl').innerHTML=detail.map(([label,s])=>'<div><dt>'+label+'</dt><dd>'+s+'</dd></div>').join('');
+ const left=waiting(idx);
+ $('#play').disabled=!!left.length||done.has(idx);
+ $('#play').textContent=done.has(idx)?'Vitória registrada':left.length?'Falta obter '+data[left[0]][0]:'Simular vitória';
+ $('#result').textContent=open?'Escada liberada':done.has(idx)?d[0]:'';
+ $('#end').textContent=open?'A caminho de Richter':'A escada permanece selada';
+ $('#ending').textContent='Para salvar Richter, use os anéis de Ouro e Prata na sala do relógio para chegar aos Óculos Sagrados. Equipe-os e destrua o orbe que controla Richter para chegar ao castelo invertido.';
+ $('#coop').textContent=proposal?'Uma conquista para o grupo':'Regras da versão 8';
+ $('#note').textContent=proposal?'A chave vale para o grupo. Quem voltar à sessão recebe os poderes já conquistados. Cada entrada permite recuar antes do chefe. Os acessos antigos viram atalhos abertos por dentro, sem pular etapas. Castelos antigos mantêm suas regras.':'O grupo se reúne no arco verde e o líder segura ↑. A campanha guarda os objetivos do castelo normal e do invertido separadamente. O treino ignora requisitos de entrada.';
+}
+$('#play').onclick=()=>{
+ const done=marks[+proposal];done.add(idx);show();
+ const next=(proposal?[0,1,2,3,4]:[1,2,4]).find(i=>!done.has(i));
+ if(next!==undefined && matchMedia('(max-width:900px)').matches)
+  $('nav').children[next].scrollIntoView({block:'nearest',inline:'center'});
+};
+$('#clear').onclick=()=>{marks[+proposal].clear();idx=0;show()};
+$('#old').onclick=()=>{proposal=false;show()};$('#new').onclick=()=>{proposal=true;show()};show();
+</script></html>
