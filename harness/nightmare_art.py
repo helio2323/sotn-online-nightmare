@@ -94,23 +94,34 @@ def frames(data, bank, count, dest=POSES):
     return bytes(poses)
 
 
-class DuelistArt:
-    def __init__(self, disc):
-        data = overlay(disc, "ARE")
-        self.poses = frames(data, 24, 19)
-        self.colors = palette(data, 553)
-        layout = pointer(data, pointer(data, 36) + 9*4)
-        self.tiles = [tile(data, pointer(data, layout + 12*i)) for i in (1, 2)]
+# stage, sprite bank, last pose, palette, number of palettes, graphics
+# group and zero-based entries in that group, in local sprite page order.
+SOURCES = {
+    111: ("ARE", 24, 19, 553, 1, 9, (0, 1)),
+    239: ("NZ1", 4, 10, 518, 2, 7, (0, 1)),
+    284: ("RDAI", 6, 6, 557, 1, 1, (5,)),
+}
+
+
+class EnemyArt:
+    def __init__(self, disc, number):
+        stage, bank, count, color, total, group, pages = SOURCES[number]
+        data = overlay(disc, stage)
+        self.poses = frames(data, bank, count)
+        self.colors = [palette(data, color+i) for i in range(total)]
+        layout = pointer(data, pointer(data, 36) + group*4)
+        self.tiles = [tile(data, pointer(data, layout + 12*(i+1))) for i in pages]
 
     def load(self, e, base):
-        # A private table keeps the existing stage's banks untouched. The
-        # two free top pages in the last Warg corridor are 80 and 81.
+        # A private table keeps the existing stage's banks untouched. Pages
+        # 80 and 81 are free in NO3 02/07 and DAI 14.
         e.write_bytes(BANKS, e.read_bytes(base, 4 * BANK_ID))
         e.write(BANKS + BANK_ID * 4, POSES)
         e.write_bytes(POSES, self.poses)
         for i, page in enumerate(self.tiles):
             e.write_vram(256 + i*32, 256, page)
-        clut = e.read("g_ClutIds", "<H", 2*PALETTE)
-        e.write_bytes("g_Clut", pack("<16H", *self.colors), 32*PALETTE)
-        e.write_vram((clut & 63)*16, clut >> 6, [self.colors])
+        for i, row in enumerate(self.colors, PALETTE):
+            clut = e.read("g_ClutIds", "<H", 2*i)
+            e.write_bytes("g_Clut", pack("<16H", *row), 32*i)
+            e.write_vram((clut & 63)*16, clut >> 6, [row])
         e.write(API_BANKS, BANKS)

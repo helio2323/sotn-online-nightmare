@@ -170,6 +170,31 @@ def test_duelist(out, bypass):
             assert g.read("g_api", "<I", 20) == 0x8018002c
 
 
+def test_fliers(n, out):
+    with Session(ultimate_disc(), ("nz0",)*n) as s:
+        setup(s.games)
+        s.step(65)
+        for card in ([4] if n == 2 else [4, 44]):
+            stage, room, slot, _, _, x, y = TARGETS[card]
+            if card == 44:
+                x, y = 455, 578  # land on the balcony above the shaft
+            travel(s, s.games, stage, room // 8, x, y, 250)
+            expected = (239, 52, 27) if n == 2 else (284, 129, 20)
+            health = [g.snapshot()["hp"] for g in s.games]
+            for g in s.games:
+                assert_actor(g, *expected)
+                assert g.read("g_Entities", "<H", 188*slot+58) == expected[0]
+                if card == 4:
+                    assert all(g.read("g_Entities", "<H", 188*i+58) == 64 for i in (99, 100, 101))
+            s.step(60)
+            for g in s.games:
+                g.screenshot().save(out / f"flight-{card}-{n}-{g.name}.png")
+            s.step(40)
+            for g, hp in zip(s.games, health):
+                assert 0 < g.snapshot()["hp"] < hp, (card, n, g.name, hp, g.snapshot()["hp"])
+            print("Flight", card, n, "players, enemy", expected[0], "dive OK", flush=True)
+
+
 def test_sources():
     # No substitutions in Normal. Check the exact live source actor first,
     # including the limbs/parts that share IDs with their parents.
@@ -239,6 +264,7 @@ if __name__ == "__main__":
         test_combat(size, out)
     for size in (2, 3):
         test_resident(size, out)
+        test_fliers(size, out)
     test_duelist(out, True)
     test_duelist(out, False)
     test_normal()
