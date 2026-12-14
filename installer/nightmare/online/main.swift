@@ -8,6 +8,22 @@ final class Installer: NSObject, ObservableObject, NSWindowDelegate {
     @Published var fraction = 0.0
     @Published var working = false
     @Published var installed = false
+    @Published var desktop = true
+    var playURL: URL {
+        URL(fileURLWithPath: directory).appendingPathComponent("Nightmare Edition.app")
+    }
+
+    func finish() {
+        let source = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/Nightmare Edition.app")
+        do {
+            let desk = desktop ? try FileManager.default.url(for: .desktopDirectory, in: .userDomainMask,
+                                                             appropriateFor: nil, create: true) : nil
+            _ = try Shortcuts.install(source: source, destination: URL(fileURLWithPath: directory), desktop: desk)
+            status = desktop ? "Instalado. Abra Nightmare Edition pelo atalho na Mesa." : "Instalação concluída."
+        } catch {
+            status = "Jogo instalado. Falha ao criar o atalho. Use Mostrar no Finder para abrir o jogo."
+        }
+    }
     private var output = ""
 
     func windowShouldClose(_ sender: NSWindow) -> Bool { !working }
@@ -69,7 +85,7 @@ final class Installer: NSObject, ObservableObject, NSWindowDelegate {
                 self.installed = task.terminationStatus == 0
                 if self.installed {
                     self.fraction = 1
-                    self.status = "Instalação concluída. Seus dados estão na pasta escolhida."
+                    self.finish()
                 } else {
                     self.fraction = 0
                     self.status = self.output.split(whereSeparator: { $0.isNewline }).last.map(String.init)
@@ -103,6 +119,8 @@ struct Panel: View {
                     Button("Alterar…") { model.pick() }.disabled(model.working || model.installed)
                 }
                 Text("O instalador preserva seus saves. Na primeira abertura, selecione os seus discos de PlayStation, Saturn e PSP para montar o Ultimate.").foregroundColor(.secondary).fixedSize(horizontal:false,vertical:true)
+                Toggle("Criar atalho na Mesa", isOn: $model.desktop)
+                    .disabled(model.working || model.installed)
                 ProgressView(value:model.fraction).tint(.mint)
                 Text(model.status).font(.callout).lineLimit(3).frame(height:44,alignment:.topLeading)
                 HStack {
@@ -113,7 +131,9 @@ struct Panel: View {
                     Button("Fechar") { NSApp.terminate(nil) }.disabled(model.working)
                     Button(model.installed ? "Jogar agora" : "Baixar e instalar") {
                         if model.installed {
-                            let url = URL(fileURLWithPath:model.directory).appendingPathComponent("Jogar SOTN Nightmare.command")
+                            let url = Bundle(url: model.playURL)?.bundleIdentifier == Shortcuts.gameID
+                                ? model.playURL
+                                : URL(fileURLWithPath:model.directory).appendingPathComponent("Jogar SOTN Nightmare.command")
                             if NSWorkspace.shared.open(url) { NSApp.terminate(nil) }
                         } else { model.start() }
                     }.disabled(model.working).keyboardShortcut(.defaultAction)

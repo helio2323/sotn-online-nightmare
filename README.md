@@ -8,15 +8,21 @@
 
 ## Instalação
 
+Os instaladores da revisão 2 incluem o ícone da lua vermelha e permitem criar um atalho **Nightmare Edition** na Mesa ou na área de trabalho. No Linux, o arquivo baixado é um script. O ambiente gráfico escolhe o ícone desse tipo de arquivo.
+
 | Sistema | Instalador interativo | Como abrir |
 | --- | --- | --- |
-| Windows 10 ou 11 x64 | [Nightmare-Windows.exe](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1/Nightmare-Windows.exe) | Abra o executável e escolha a pasta. |
-| macOS 13 ou posterior · Apple Silicon | [Nightmare-Mac.zip](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1/Nightmare-Mac.zip) | Descompacte e abra **Instalar Nightmare**. |
-| Linux x64 | [Nightmare-Linux.sh](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1/Nightmare-Linux.sh) | Na pasta do arquivo, execute `sh Nightmare-Linux.sh`. Com Zenity há uma janela. Sem ele, use o terminal. |
+| Windows 10 ou 11 x64 | [Nightmare-Windows.exe](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r2/Nightmare-Windows.exe) | Abra o executável e escolha a pasta. |
+| macOS 13 ou posterior · Apple Silicon | [Nightmare-Mac.zip](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r2/Nightmare-Mac.zip) | Descompacte e abra **Instalar Nightmare**. |
+| Linux x64 | [Nightmare-Linux.sh](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r2/Nightmare-Linux.sh) | Na pasta do arquivo, execute `sh Nightmare-Linux.sh`. Com Zenity há uma janela. Sem ele, use o terminal. |
 
-O instalador baixa o pacote pela internet e confere o SHA-256 antes de executá-lo. Em uma atualização, feche o jogo e selecione a pasta anterior do **Nightmare**. Os saves ficam em `data/`. Mantenha uma cópia de segurança durante a beta. Os instaladores ainda não têm assinatura comercial. [Conferir os hashes dos instaladores](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1/SHA256SUMS.txt).
+O instalador baixa o pacote pela internet e confere o SHA-256 antes de executá-lo. Em uma atualização, feche o jogo e selecione a pasta anterior do **Nightmare**. Os saves ficam em `data/`. Mantenha uma cópia de segurança durante a beta. Os instaladores ainda não têm assinatura comercial. [Conferir os hashes dos instaladores](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r2/SHA256SUMS.txt).
 
 Os arquivos dos jogos não acompanham o mod. Para montar o **SOTN Ultimate 1.5** pela primeira vez, use suas próprias imagens de *Symphony of the Night* de PlayStation (EUA), *Dracula X* de Saturn (Japão, T-9527G) e *The Dracula X Chronicles* de PSP (EUA, ULUS-10277). No Linux, tenha `curl`, `sha256sum` ou `shasum` e `unzip` ou `bsdtar`.
+
+### Aviso do macOS
+
+O aplicativo ainda não tem assinatura Developer ID nem notarização da Apple. Compare o resultado de `shasum -a 256 ~/Downloads/Nightmare-Mac.zip` com o [SHA-256 deste repositório](installer/nightmare/online/SHA256SUMS.txt). Se você conhece e confia na origem, siga as [orientações da Apple](https://support.apple.com/pt-br/102445) em **Ajustes do Sistema → Privacidade e Segurança → Abrir Mesmo Assim** para esse aplicativo. Não desative o Gatekeeper.
 
 ### Começando a campanha
 

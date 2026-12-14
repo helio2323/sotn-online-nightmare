@@ -1,4 +1,5 @@
 // Native downloader. Only start the exact release pinned at build time.
+#define COBJMACROS
 #define _UNICODE
 #include <windows.h>
 #include <winhttp.h>
@@ -11,10 +12,52 @@
 #define UPDATE (WM_APP+2)
 #define TOTAL @SIZE@
 static const wchar_t title[]=L"Nightmare Edition  /  Beta v0.1";
-static HWND win, folder, pick, action, bar, label;
+static HWND desk, win, folder, pick, action, bar, label;
 static wchar_t dest[MAX_PATH];
 static BOOL busy, ready;
 static HFONT font, heading;
+
+// Store the icon with the installed game, so deleting the installer is safe.
+static BOOL shortcut(void) {
+    wchar_t icon[MAX_PATH], script[MAX_PATH], path[MAX_PATH], old[MAX_PATH];
+    if (FAILED(SHGetFolderPathW(NULL,CSIDL_DESKTOPDIRECTORY,NULL,0,path)) ||
+        wcslen(path)+32 >= MAX_PATH) return FALSE;
+    wcscat_s(path,MAX_PATH,L"\\Nightmare Edition.lnk");
+    swprintf(icon,MAX_PATH,L"%ls\\Nightmare-v01.ico",dest);
+    swprintf(script,MAX_PATH,L"%ls\\Jogar SOTN Nightmare.bat",dest);
+    HRSRC res=FindResourceW(NULL,MAKEINTRESOURCEW(102),RT_RCDATA);
+    if (!res) return FALSE;
+    const void *bytes=LockResource(LoadResource(NULL,res));
+    DWORD size=SizeofResource(NULL,res), written=0;
+    if (!bytes || !size) return FALSE;
+    HANDLE f=CreateFileW(icon,GENERIC_WRITE,0,NULL,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,NULL);
+    if (f!=INVALID_HANDLE_VALUE) {
+        BOOL ok=WriteFile(f,bytes,size,&written,NULL) && written==size;
+        CloseHandle(f);
+        if (!ok) {DeleteFileW(icon);return FALSE;}
+    } else if (GetLastError()!=ERROR_FILE_EXISTS) return FALSE;
+    IShellLinkW *link=NULL;
+    IPersistFile *file=NULL;
+    BOOL ok=FALSE;
+    if (FAILED(CoCreateInstance(&CLSID_ShellLink,NULL,CLSCTX_INPROC_SERVER,&IID_IShellLinkW,(void**)&link)))
+        return FALSE;
+    if (FAILED(IShellLinkW_QueryInterface(link,&IID_IPersistFile,(void**)&file))) goto cleanup;
+    if (GetFileAttributesW(path)!=INVALID_FILE_ATTRIBUTES) {
+        if (FAILED(IPersistFile_Load(file,path,STGM_READ)) ||
+            IShellLinkW_GetPath(link,old,MAX_PATH,NULL,SLGP_RAWPATH)!=S_OK ||
+            _wcsicmp(old,script)) goto cleanup;
+    }
+    ok=SUCCEEDED(IShellLinkW_SetPath(link,script)) &&
+       SUCCEEDED(IShellLinkW_SetWorkingDirectory(link,dest)) &&
+       SUCCEEDED(IShellLinkW_SetDescription(link,L"SOTN Online Nightmare • Beta v0.1")) &&
+       SUCCEEDED(IShellLinkW_SetIconLocation(link,icon,0)) &&
+       SUCCEEDED(IPersistFile_Save(file,path,TRUE));
+    if (ok) SHChangeNotify(SHCNE_UPDATEITEM,SHCNF_PATHW,path,NULL);
+cleanup:
+    if (file) IPersistFile_Release(file);
+    IShellLinkW_Release(link);
+    return ok;
+}
 
 static int download(const wchar_t *path) {
     HINTERNET session=NULL, conn=NULL, req=NULL;
@@ -24,6 +67,7 @@ static int download(const wchar_t *path) {
     DWORD status=0, length=sizeof(status), count=0, got, written;
     BYTE bytes[65536], digest[32];
     wchar_t hex[65];
+    DWORD last=0;
     int result=1;
     session=WinHttpOpen(L"Nightmare/0.1",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,NULL,NULL,0);
     if (!session) goto done;
@@ -46,7 +90,11 @@ static int download(const wchar_t *path) {
         if (got>TOTAL-count || !CryptHashData(hash,bytes,got,0) ||
             !WriteFile(file,bytes,got,&written,NULL) || written!=got) goto done;
         count+=got;
-        PostMessageW(win,UPDATE,(WPARAM)((ULONGLONG)count*92/TOTAL),0);
+        DWORD progress=(DWORD)((ULONGLONG)count*92/TOTAL);
+        if (progress!=last) {
+            last=progress;
+            PostMessageW(win,UPDATE,progress,0);
+        }
     }
     result=3;
     length=sizeof(digest);
@@ -122,7 +170,7 @@ static LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM w,LPARAM l) {
                 return 0;
             }
             while (len>3 && dest[len-1]==L'\\') dest[--len]=0;
-            busy=TRUE;
+            EnableWindow(desk,FALSE);busy=TRUE;
             EnableWindow(action,FALSE); EnableWindow(folder,FALSE); EnableWindow(pick,FALSE);
             SetWindowTextW(label,L"Baixando o pacote…");
             SendMessageW(bar,PBM_SETPOS,0,0);
@@ -144,6 +192,11 @@ static LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM w,LPARAM l) {
             L"Feche o jogo e escolha uma pasta vazia ou uma instalação do Nightmare."};
         busy=FALSE;ready=(w==0);
         SetWindowTextW(label,notes[w<=4?w:4]);
+        if (ready && SendMessageW(desk,BM_GETCHECK,0,0)==BST_CHECKED) {
+            SetWindowTextW(label,shortcut()?L"Pronto! Abra Nightmare Edition na área de trabalho."
+                :L"Jogo instalado. Não foi possível criar o atalho. Use Abrir pasta.");
+        }
+        EnableWindow(desk,!ready);
         EnableWindow(folder,!ready);EnableWindow(pick,!ready);EnableWindow(action,TRUE);
         SendMessageW(bar,PBM_SETPOS,ready?100:0,0);
         SetWindowTextW(action,ready?L"Abrir pasta":L"Tentar novamente");
@@ -156,6 +209,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,LPWSTR args,int show) {
     InitCommonControls();
     WNDCLASSW wc={0};
     wc.lpfnWndProc=handle;wc.hInstance=instance;wc.lpszClassName=L"SotnNetSetup";
+    wc.hIcon=LoadIconW(instance,MAKEINTRESOURCEW(101));
     wc.hbrBackground=(HBRUSH)(COLOR_BTNFACE+1);wc.hCursor=LoadCursor(NULL,IDC_ARROW);
     if (!RegisterClassW(&wc)) return 1;
     win=CreateWindowW(wc.lpszClassName,title,WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX,
@@ -174,6 +228,8 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,LPWSTR args,int show) {
     control(L"STATIC",L"Seus saves serão preservados. Na primeira abertura, selecione os seus discos de PlayStation, Saturn e PSP para montar o Ultimate.",0,24,169,506,43,0);
     bar=control(PROGRESS_CLASSW,NULL,0,24,219,504,16,0);
     label=control(L"STATIC",L"O download começa quando você confirmar.",0,24,244,503,40,0);
+    desk=control(L"BUTTON",L"Criar atalho na área de trabalho",WS_TABSTOP|BS_AUTOCHECKBOX,24,284,314,30,3);
+    SendMessageW(desk,BM_SETCHECK,BST_CHECKED,0);
     action=control(L"BUTTON",L"Baixar e instalar",WS_TABSTOP|BS_DEFPUSHBUTTON,350,283,178,34,2);
     ShowWindow(win,show);
     MSG m;

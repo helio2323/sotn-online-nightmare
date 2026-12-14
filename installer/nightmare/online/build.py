@@ -1,9 +1,8 @@
 """Generate small interactive clients for a fixed HTTPS release on an Apple Silicon build Mac."""
 import argparse
+import base64
 import hashlib
-import plistlib
 import re
-import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -39,13 +38,18 @@ def build(folder, base, out, shell_only=False):
     if not re.fullmatch(r"https://[a-zA-Z0-9.-]+/[a-zA-Z0-9_./-]+", base):
         raise ValueError("Use a versioned HTTPS directory")
     out.mkdir(exist_ok=True, parents=True)
+    out = out.resolve()
+    icons = out / "icons"
+    if not shell_only:
+        subprocess.run(["sh", HERE / "icons.sh", icons], check=True)
     for system in ("macos", "linux", "windows"):
         file, digest = package(folder, system)
         url = base.rstrip("/") + "/" + file.name
         fields = dict(URL=url, SIZE=file.stat().st_size, SHA=digest,
                       HOST=urlsplit(url).hostname, PATH=urlsplit(url).path)
         if system != "windows":
-            fields.update(PLATFORM="Darwin:arm64" if system == "macos" else "Linux:x86_64",
+            logo = base64.encodebytes((HERE / "linux.png").read_bytes()).decode().strip()
+            fields.update(LOGO=logo if system == "linux" else "", PLATFORM="Darwin:arm64" if system == "macos" else "Linux:x86_64",
                           INSTALL=(HERE.parent / "instalar.sh").read_text())
             script = out / ("Nightmare-Linux.sh" if system == "linux" else "download-mac.sh")
             script.write_text(render("download.sh", fields), encoding="utf8")
@@ -56,27 +60,17 @@ def build(folder, base, out, shell_only=False):
         with tempfile.TemporaryDirectory() as temp:
             tmp = Path(temp)
             if system == "macos":
-                app = tmp / "Instalar Nightmare.app"
-                bin_dir = app / "Contents/MacOS"
-                resources = app / "Contents/Resources"
-                for d in (bin_dir, resources):
-                    d.mkdir(parents=True)
-                shutil.copyfile(script, resources / "download.sh")
-                shutil.copyfile(HERE.parents[2] / "launcher/assets/nightmare/eclipse.png", resources / "eclipse.png")
-                info = dict(CFBundleIdentifier="site.nightmare.installer", CFBundleName="Instalar Nightmare",
-                            CFBundleExecutable="Nightmare", CFBundlePackageType="APPL",
-                            CFBundleVersion="9", CFBundleShortVersionString="0.1.9",
-                            LSMinimumSystemVersion="13.0", NSHighResolutionCapable=True)
-                (app / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
-                subprocess.run(["swiftc", "-target", "arm64-apple-macosx13.0", "-O",
-                                HERE / "main.swift", "-o", bin_dir / "Nightmare"], check=True)
-                subprocess.run(["codesign", "-s", "-", "--force", app], check=True)
-                subprocess.run(["ditto", "-c", "-k", "--keepParent", "--norsrc", app, out / "Nightmare-Mac.zip"], check=True)
+                from mac_bundle import build_mac
+                build_mac(tmp, icons, script, out)
             if system == "windows":
+                (tmp / "Nightmare.ico").write_bytes((icons / "Nightmare.ico").read_bytes())
+                (tmp / "icon.rc").write_text('101 ICON "Nightmare.ico"\n102 RCDATA "Nightmare.ico"\n')
+                subprocess.run(["x86_64-w64-mingw32-windres", "icon.rc", "-O", "coff", "-o", "icon.o"],
+                               cwd=tmp, check=True)
                 src = tmp / "installer.c"
                 src.write_text(render("windows.c", fields), encoding="utf8")
                 subprocess.run(["x86_64-w64-mingw32-gcc", "-Os", "-Wall", "-Werror", "-municode",
-                                "-mwindows", "-s", src, "-lwinhttp", "-ladvapi32", "-lole32",
+                                "-mwindows", "-s", src, tmp / "icon.o", "-luuid", "-lwinhttp", "-ladvapi32", "-lole32",
                                 "-lshell32", "-lcomctl32", "-lgdi32", "-o", out / "Nightmare-Windows.exe"], check=True)
 
 

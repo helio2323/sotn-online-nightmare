@@ -28,12 +28,66 @@ if [ "$platform" = 'Darwin:arm64' ]; then
     install_package
     exit
 fi
+icon="$work/Nightmare.png"
+base64 -d >"$icon" <<'ICON_BASE64'
+@LOGO@
+ICON_BASE64
+dialog() {
+    if zenity --help-all 2>&1 | grep -q -- '--window-icon'; then
+        zenity --window-icon="$icon" "$@"
+    elif zenity --help-all 2>&1 | grep -q -- '--icon='; then
+        zenity --icon="$icon" "$@"
+    else
+        zenity "$@"
+    fi
+}
+shortcuts() {
+    "$dest/python/bin/python3" -I - "$dest" "$icon" "$1" <<'PYTHON'
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+root = Path(sys.argv[1]).resolve()
+logo = root / "Nightmare-v01.png"
+source = root / "SOTN Online Nightmare.desktop"
+if not source.is_file() or any(x in str(root) for x in "%\\\n\r"):
+    sys.exit("O caminho não é compatível com atalhos. Use jogar-sotn-nightmare.sh.")
+
+def put(path, content, mode):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        tmp.write(content)
+    Path(tmp.name).chmod(mode)
+    os.replace(tmp.name, path)
+
+put(logo, Path(sys.argv[2]).read_bytes(), 0o644)
+data = source.read_text(encoding="utf8")
+data = "\n".join(line for line in data.splitlines() if not line.startswith("Icon=")) + "\nIcon=" + str(logo) + "\n"
+put(source, data.encode(), 0o755)
+if sys.argv[3] == "yes":
+    desktop = Path.home() / "Desktop"
+    try:
+        name = subprocess.check_output(["xdg-user-dir", "DESKTOP"], text=True).strip()
+        if name:
+            desktop = Path(name)
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        pass
+    if not desktop.is_dir() or desktop.resolve() == Path.home():
+        sys.exit("Use o atalho na pasta de instalação.")
+    link = desktop / "Nightmare Edition.desktop"
+    if link.is_symlink() or (link.exists() and link.read_bytes() != data.encode()):
+        sys.exit("Já existe outro atalho na área de trabalho. O anterior foi mantido.")
+    put(link, data.encode(), 0o755)
+PYTHON
+}
 dest="${XDG_DATA_HOME:-$HOME/.local/share}/sotn-nightmare"
 if [ "${1:-}" = --destino ] && [ -n "${2:-}" ] && [ "${3:-}" = --sim ]; then
     dest=$2
     install_package
+    shortcuts "${4:-no}" || :
 elif command -v zenity >/dev/null && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
-    dest=$(zenity --entry --title='Nightmare Edition • Linux' --width=520 \
+    dest=$(dialog --entry --title='Nightmare Edition • Linux' --width=520 \
         --text='Pasta do Nightmare • 158 MB de download. Os saves serão preservados.\nNa primeira abertura, selecione seus discos.' --entry-text="$dest") || exit 0
     [ -n "$dest" ] || exit 0
     (install_package >"$work/log" 2>&1) &
@@ -43,11 +97,14 @@ elif command -v zenity >/dev/null && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; 
         echo "$((bytes*95/size))"
         if [ "$bytes" -ge "$size" ]; then echo '# Conferindo e instalando…'; fi
         sleep 1
-    done; echo 100) | zenity --progress --title='Nightmare Edition' --text='Baixando…' --no-cancel --auto-close || :
+    done; echo 100) | dialog --progress --title='Nightmare Edition' --text='Baixando…' --no-cancel --auto-close || :
     if ! wait "$job"; then
-        zenity --error --no-markup --text="$(tail -c 450 "$work/log")"; exit 1
+        dialog --error --no-markup --text="$(tail -c 450 "$work/log")"; exit 1
     fi
-    if zenity --question --text='Instalação concluída. Abrir o jogo agora?'; then
+    make_link=no
+    if dialog --question --text='Criar um atalho do Nightmare na área de trabalho?'; then make_link=yes; fi
+    shortcuts "$make_link" || dialog --warning --text='Instalação concluída. Use o atalho na pasta do jogo.'
+    if dialog --question --text='Instalação concluída. Abrir o jogo agora?'; then
         "$dest/jogar-sotn-nightmare.sh" >/dev/null 2>&1 &
     fi
 else
@@ -57,4 +114,7 @@ else
     printf 'Instalar em "%s"? [s/N] ' "$dest"
     read -r answer
     case "$answer" in [sSyY]|sim) install_package;; *) exit 0;; esac
+    printf 'Criar atalho na área de trabalho? [S/n] '
+    read -r answer || answer=n
+    case "$answer" in [nN]|nao) shortcuts no || :;; *) shortcuts yes || :;; esac
 fi
