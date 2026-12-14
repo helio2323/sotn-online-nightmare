@@ -34,6 +34,29 @@ def stats(zone, kind, size, reverse):
 EMPTY = Rect(0, 0, 0, 0)
 
 
+def patrol_limits(room, home):
+    """Flat part of the keeper's own ledge. A ramp or doorway ends the patrol."""
+    kind, x, feet = home
+    if kind != 2:
+        return None
+    lo, hi = 16, room["w"] * 256 - 16
+    for col, row, count, *_ in room["blocks"] + room["ramps"]:
+        left, right = col * 16, (col + count) * 16
+        if left <= x < right and row * 16 == feet:
+            lo, hi = left, right
+            break
+        if row * 16 < feet:
+            if right <= x:
+                lo = max(lo, right)
+            elif left > x:
+                hi = min(hi, left)
+    return max(lo + 14, x - 60), min(hi - 14, x + 60)
+
+
+def hover(home, clock):
+    return home[1] + round(43 * sin(clock / 38)), home[2] + round(16 * sin(clock / 23))
+
+
 @dataclass
 class Fighter:
     kind: int
@@ -66,20 +89,26 @@ class Fighter:
         k, x, y, d, t, tx, ty, pose, frame, *r = STATE.unpack(raw)
         return cls(k, x, y, d, t, tx, ty, pose, frame, Rect(*r))
 
-    def step(self, zone, width, home, time, players, phase, reverse):
+    def step(self, zone, width, home, time, players, phase, reverse, patrol=None):
         if self.pose == DEAD:
             return
         self.rect = EMPTY
         k = self.kind
         speed = 2 if reverse or phase else 1
         if self.pose == IDLE:
-            self.timer += 1
+            self.timer = min(65535, self.timer + 1)
             px, py = min(players, key=lambda p: abs(p[0] - self.x))
-            self.facing = 1 if px > self.x else -1
+            if k != 2 or patrol is None:
+                self.facing = 1 if px > self.x else -1
             self.frame = (time // 9) % (3 if k == 3 else 4)
             if k == 1:
-                self.x = home[1] + round(43 * sin(time / 38))
-                self.y = home[2] + round(16 * sin(time / 23))
+                self.x, self.y = hover(home, time)
+            elif k == 2 and patrol is not None:
+                lo, hi = patrol
+                if self.x <= lo or self.x >= hi:
+                    self.facing = 1 if self.x <= lo else -1
+                if speed == 2 or time % 2 == 0:
+                    self.x = max(lo, min(hi, self.x + self.facing))
             elif k == 4:
                 self.y = home[2] - 13 + round(8 * sin(time / 19))
             elif k == 3 and abs(self.x - px) > 104:
@@ -89,6 +118,7 @@ class Fighter:
                 delay -= 15
             if self.timer < delay or abs(px - self.x) > (122 if k == 2 else 211):
                 return
+            self.facing = 1 if px > self.x else -1
             self.target, self.height = px, py
             self.pose, self.timer = WARNING, 0
         self.timer += 1
@@ -104,9 +134,12 @@ class Fighter:
             # Lock the landing point before diving. Rise on a different arc.
             length = 45
             if active:
-                reach = min(1, t / 20, (length - t) / 25)
-                self.x = round(home[1] + (tx - home[1]) * reach)
-                self.y = round(home[2] + (ty - home[2] - 5) * reach)
+                # Start from the actual hovering position. Rejoin the moving
+                # path on the last tick without a teleport at either end.
+                goal = (tx, ty - 5) if t <= 20 else hover(home, (time + length - t) & 65535)
+                remaining = (20 if t <= 20 else length) - t + 1
+                self.x += round((goal[0] - x) / remaining)
+                self.y += round((goal[1] - y) / remaining)
                 self.rect = Rect(self.x - 11, self.y - 18, 22, 15)
             else:
                 self.rect = Rect(tx - 14, ty - 8, 28, 8)
@@ -262,6 +295,7 @@ class Ensemble:
         self.reverse = bool(room.get("inverted"))
         self.width = room["w"] * 256
         self.actors, self.maximum = [], []
+        self.patrols = [patrol_limits(room, home) for home in room["enemies"]]
         self.clock, self.seals = 0, seals
         # The lift and spark sheet stays on page 13. The four new sets
         # take turns on the flower page. A room never needs both.
@@ -399,6 +433,7 @@ class Ensemble:
                     group,
                     hp * 2 <= self.maximum[j],
                     self.reverse,
+                    patrol=self.patrols[j],
                 )
             w, h = ((0, 0), (26, 28), (26, 50), (46, 66), (28, 32))[actor.kind]
             body = (

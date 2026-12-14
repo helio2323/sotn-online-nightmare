@@ -17,6 +17,51 @@ from nightmare_garden import CONTROL, EXTRA, NORMAL, REVERSE, B
 from experiments.cinzas import mechanisms, wing_combat, wings
 
 
+def movement(reverse):
+    """Test the patrol edges and both ends of each dive, including net state restore."""
+    layout = REVERSE if reverse else NORMAL
+    tested = set()
+    for room in layout[13:]:
+        for home in room['enemies']:
+            kind, x, y = home
+            if kind not in (1, 2):
+                continue
+            zone, width = room['zone'], room['w'] * 256
+            actor = wing_combat.Fighter(*home)
+            patrol = wing_combat.patrol_limits(room, home)
+
+            def advance(t, target):
+                actor.step(zone, width, home, t, [target], False, reverse, patrol=patrol)
+                assert wing_combat.Fighter.decode(actor.encode()) == actor
+
+            if kind == 2:
+                lo, hi = patrol
+                assert lo <= x <= hi
+                actor.timer = 65530
+                seen = set()
+                for t in range(500):
+                    advance(t, (-300, y))
+                    assert lo <= actor.x <= hi and actor.y == y
+                    seen.add(actor.x)
+                assert min(seen) == lo and max(seen) == hi
+                advance(500, (x, y))
+                stop = actor.x
+                for t in range(501, 532):
+                    advance(t, (x, y))
+                    assert actor.x == stop and actor.pose != wing_combat.IDLE
+            else:
+                hit = False
+                for t in range(1, 210):
+                    before = actor.x, actor.y
+                    advance(t, (x + 60, 224))
+                    assert abs(actor.x - before[0]) <= 7 and abs(actor.y - before[1]) <= 12
+                    hit |= actor.x == x + 60 and actor.y == 219
+                assert hit
+            tested.add((zone, kind))
+    assert len(tested) == 8
+    print("PASS", reverse, "keeper patrol bounds, idle timer saturation and continuous dives")
+
+
 def verify(reverse):
     stage = 34 if reverse else 2
     with OnlineSession(
@@ -95,6 +140,32 @@ def verify(reverse):
             "door directions, all sites, simulated final hits",
             flush=True,
         )
+
+
+def lethal_hit(reverse):
+    """A lethal strike can land one frame before the co-op module sees DEAD."""
+    from link.mailbox import DEAD
+
+    with OnlineSession(ultimate_disc(), "entrance", bind_host="127.0.0.1", in_process=True) as s:
+        g = s.local
+        setup([g])
+        s.step(70)
+        travel(s, [g], 34 if reverse else 2, 6, 358 if reverse else 389, 159, 245)
+        s.step(22, "up")
+        s.step(35)
+        run = g.w.campaign.portal.run
+        run.load(20, 384, 199)
+        s.step(8)
+        g.write("g_Status", 1, "i", 0x23c + g.status_shift())
+        dead = False
+        for _ in range(480):
+            s.step(1)
+            dead |= bool(g.mailbox("self_presence").flags & DEAD)
+            if g.read("g_GameState") == 3:
+                break
+        assert dead and g.snapshot()["hp"] == 0 and g.read("g_GameState") == 3
+        assert not run.seals & wings.AWARDS[0]
+        print("PASS", reverse, "native death in a room with no castle exit")
 
 
 def back(n):
@@ -517,6 +588,8 @@ if __name__ == "__main__":
     out = Path(sys.argv[1])
     out.mkdir(exist_ok=True, parents=True)
     for reverse in (False, True):
+        movement(reverse)
+        lethal_hit(reverse)
         verify(reverse)
         story(reverse)
         effects(reverse)

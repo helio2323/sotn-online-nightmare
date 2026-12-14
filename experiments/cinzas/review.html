@@ -111,6 +111,7 @@ async function draw(){
  if([14,16].includes(num))link(30-num,'Estante elevada');
  if(z&&num===starts[z+1]-1)link(starts[z],'Após a vitória');
  $('#note').textContent=r.sites.length?'◆ '+['Acenda a árvore','Ative a estante','Abra a válvula','Recupere a memória','Alinhe o anel'][z]+' com ↑.':num===starts[z+1]-1?bosses[z]:!side&&r.desc?r.desc:'';
+ if(num===5)$('#note').textContent='Fique sob o cristal para recuperar HP. Cada jogador se cura no próprio ritmo. O cristal não cria um save.';
  const raw=await unpack(r.raw);if(t!==token)return;
  const n=r.w*r.h*256,c=$('#view');c.style.width=(r.w*512)+'px';c.setAttribute('aria-label',r.name);
  const back=document.createElement('canvas');

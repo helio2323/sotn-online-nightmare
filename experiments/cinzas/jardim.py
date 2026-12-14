@@ -383,7 +383,11 @@ class Garden:
             self.grace -= 1
         prev = e.snapshot()
         if prev["hp"] <= 0 or (advance and prev["stage"] != 12) or e.read("g_Tilemap") != B:
-            self.load(self.idx)
+            # Only the standalone practice loop may reset its own room. In
+            # campaign mode a lethal hit can precede the native DEAD flag by
+            # a frame. Stay out of the way of native death and co-op revival.
+            if advance:
+                self.load(self.idx)
             return
         if self.lift:
             self.ride_frame(advance)

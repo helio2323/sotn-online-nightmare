@@ -86,6 +86,41 @@ def route(n, out):
         print('PASS', n, 'both portals, two lifts, native return and intact equipment', flush=True)
 
 
+def cooperation():
+    with Session(ultimate_disc(), ('entrance',)*3) as s:
+        games = s.games
+        setup(games)
+        s.step(69)
+        travel(s, games, 65, 2, 596, 169, 253)
+
+        def walk(frames, pad=''):
+            s.step(frames, (pad,)*3)
+
+        hp = [g.snapshot()['hp'] for g in games]
+        for pad, frames in [('up', 32), ('', 26), ('right', 120), ('', 22),
+                            ('up', 31), ('', 80), ('up', 32), ('', 85)]:
+            walk(frames, pad)
+        # Descend to the oratory. Two guests step out from under the
+        # crystal, then rejoin. HP and maximum HP are private per core.
+        for _ in range(44):
+            delta = games[0].snapshot()['world_x'] - 128
+            if abs(delta) <= 8:
+                break
+            walk(min(12, abs(delta)//2), 'left' if delta > 0 else 'right')
+        walk(15, 'down')
+        walk(140)
+        assert all(g.read(g.entity(CONTROL)+124, 'B') == 5 for g in games)
+        s.step(36, ('', 'right', 'right'))
+        for j, g in enumerate(games):
+            g.write('g_Status', 10+j, 'i', 0x23c+g.status_shift())
+        s.step(230)
+        assert [g.snapshot()['hp'] for g in games] == [hp[0], 11, 12]
+        s.step(36, ('', 'left', 'left'))
+        s.step(230)
+        assert [g.snapshot()['hp'] for g in games] == hp
+        print('PASS local healing only under crystal, three cores', flush=True)
+
+
 def reverse(n, out):
     with (Session(ultimate_disc(), ('entrance',)*n) if n > 1 else
           OnlineSession(ultimate_disc(), 'entrance', bind_host='127.0.0.1', in_process=True)) as s:
@@ -181,9 +216,189 @@ def quest(inverted, out):
         print('PASS', stage, 'three lights, boss gate, simulated KO, four shortcuts', flush=True)
 
 
+def early_character(s, g):
+    """Create a pre-library character in memory. Reload so the core derives attack and defense."""
+    import bossstarts as starts
+    from link.mailbox import CMD_LOAD_SAVE, CMD_SAVE_NOW
+
+    e = g.w.emu
+    shift = e.status_shift()
+    assert shift == 0x14  # Ultimate's larger inventory
+
+    class Profile:
+        # bossstarts assumes the smaller US inventory. Only copy the scalar
+        # status and gear fields from its temporary buffer, never item arrays.
+        read, write = e.read, e.write
+
+        def write_bytes(self, key, data):
+            assert key == 'g_Status'
+            e.write_bytes(key, data[0x23c:0x2b8], 0x23c + shift)
+            for relic in profile['relics']:
+                e.write(key, 3, 'B', starts.RELICS.index(relic))
+
+    profile = next(b for b in starts.B if b['name'] == 'Doppleganger10')
+    starts.apply(Profile(), profile, e.read_bytes('g_Status', 0x334, shift), {})
+    seq = g.mailbox('save_seq')
+    p = g.mailbox('self_presence')
+    g.mailbox('command', CMD_SAVE_NOW, p.stage, 0, p.room_left, p.room_top)
+    for _ in range(600):
+        s.step(1)
+        if g.mailbox('save_seq') != seq:
+            break
+    assert g.mailbox('save_seq') != seq
+    g.mailbox('put_save', g.mailbox('save_out'))
+    g.mailbox('command', CMD_LOAD_SAVE)
+    s.step(720)
+    assert g.snapshot()['game_state'] == 2
+    for name in ('soul of bat', 'form of mist', 'leap stone', 'jewel of open'):
+        assert not e.read('g_Status', 'B', starts.RELICS.index(name))
+    assert e.read('g_Status', 'i', shift + starts.STATUS_LEVEL) == 12
+    assert e.read('g_Status', 'i', shift + starts.STATUS_EQUIP) == starts.HAND['gladius']
+    assert g.snapshot()['hp'] == e.read('g_Status', 'i', shift + starts.STATUS_HP + 4)
+
+
+def pilgrimage(out):
+    """No room loads, HP overrides or forced kills after reaching the native entrance."""
+    from experiments.cinzas import garden_moves as moves
+
+    with OnlineSession(ultimate_disc(), 'entrance', bind_host='127.0.0.1', in_process=True) as s:
+        g = s.local
+        setup([g])
+        s.step(70)
+        early_character(s, g)
+        travel(s, [g], 7, 2, 596, 169, 258)
+        full = g.snapshot()['hp']
+        s.step(22, 'up')
+        s.step(37)
+        run = g.w.campaign.portal.run
+        assert run.idx == 1 and not run.flags
+
+        def press(pad='', frames=1):
+            s.step(frames, pad)
+            assert g.snapshot()['hp'] > 0
+
+        def x():
+            return g.snapshot()['world_x']
+
+        def move(goal):
+            before = run.idx
+            for _ in range(110):
+                diff = goal - x()
+                if abs(diff) <= 3:
+                    return
+                press('right' if diff > 0 else 'left', min(8, max(1, abs(diff)//2)))
+                assert run.idx == before
+            raise AssertionError((run.idx, goal, g.snapshot()))
+
+        def door(pad, idx):
+            before = run.idx
+            for _ in range(100):
+                press(pad, 6)
+                if run.idx != before or run.lift:
+                    break
+            for _ in range(40):
+                if not run.lift:
+                    break
+                press('', 6)
+            press('', 32)
+            assert not run.lift and run.idx == idx, (idx, run.idx, g.snapshot())
+
+        def light(goal, bit):
+            move(goal)
+            press('up', 5)
+            press('', 4)
+            assert run.flags & bit
+
+        def balcony():
+            door('left', 6)
+            move(54)
+            press('right+cross', 35)
+            press('', 42)
+            assert g.snapshot()['world_y'] + 25 == 176
+
+        def rest():
+            move(128)
+            door('down', 5)
+            before = g.snapshot()['hp']
+            press('', 145)
+            assert g.snapshot()['hp'] == full
+            g.screenshot().save(out / 'oratory.png')
+            door('up', 4)
+            return before
+
+        door('right', 2)
+        move(128)
+        door('up', 3)
+        door('up', 4)
+        light(384, 1)
+        rest()
+        balcony()
+        light(256, 2)
+        move(128)
+        door('up', 7)
+        door('right', 8)
+        door('right', 9)
+        move(384)
+        door('down', 10)
+        move(384)
+        door('down', 11)
+        light(280, 4)
+        move(64)
+        door('up', 4)
+        wounded = rest()
+        assert wounded < full
+        balcony()
+        door('right', 12)
+        assert run.visited == set(range(1, 13)) and run.flags == 7
+        assert g.read(g.entity(88)+62, 'h') == 480
+        move(355)
+        # Approach on foot, dodge the marked lane, jump the sweep and punish recovery.
+        phases = set()
+        for _ in range(1200):
+            state = run.combat.states[0]
+            if run.flags & 8:
+                break
+            phases.add(state.phase)
+            diff = state.x - x()
+            face = 'right' if diff > 0 else 'left'
+            if state.mode == moves.G_ERUPT_WARN:
+                press('left' if state.target_x > 384 else 'right', 7)
+            elif state.mode == moves.G_SWEEP_WARN and state.timer > 12:
+                press('cross', 31)
+                press('', 4)
+            elif state.mode in (moves.G_RECOVER, moves.G_STUNNED, moves.G_DISTRACTED) and abs(diff) < 44:
+                press(face, 3)
+                press('square', 3)
+                press('', 12)
+            elif abs(diff) > 25:
+                press(face, 6)
+            else:
+                press('left' if diff > 0 else 'right', 6)
+        assert run.flags == 15 and phases == {0, 1}
+        move(722)
+        door('up', 2)
+        press('', 44)
+        door('up', 12)
+        assert g.read(g.entity(88)+62, 'h') == 0
+        assert run.combat.states[0].mode == moves.DEAD
+        press('', 44)
+        door('up', 2)
+        door('left', 1)
+        move(128)
+        press('down', 32)
+        press('', 280)
+        assert g.read('g_Tilemap') != B and g.eclipse()[0] == 15
+        p = g.mailbox('self_presence')
+        assert (p.stage, p.room_id) == (7, 16)
+        print('PASS level 12, all 12 rooms, no mobility relics, both boss phases, no respawn,',
+              'rest', wounded, '->', full, 'return', g.snapshot()['hp'], flush=True)
+
+
 if __name__ == '__main__':
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
+    pilgrimage(out)
+    cooperation()
     for inverted in (False, True):
         quest(inverted, out)
     for count in range(1, 4):

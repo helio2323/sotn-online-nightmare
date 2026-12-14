@@ -1,15 +1,15 @@
 """Bridge deterministic Garden moves to native enemy and strike hitboxes."""
-from struct import pack_into, Struct
+from struct import iter_unpack, pack_into, Struct
 
 if __package__:
     from .garden_moves import PlayerInput, TickInput, Rect, Room, spawn, step, WARDEN
     from .scene import Scene, install
-    from . import ritual, garden_moves as moves
+    from . import wings, ritual, garden_moves as moves
     from .flor import put
 else:
     from garden_moves import PlayerInput, TickInput, Rect, Room, spawn, step, WARDEN
     from scene import Scene, install
-    import ritual, garden_moves as moves
+    import wings, ritual, garden_moves as moves
     from flor import put
 
 STATS = ((32, 10), (44, 12), (78, 15), (480, 22))
@@ -42,6 +42,12 @@ class Combat:
         self.states, self.maximum, self.plants = [], [], {}
         self.clock, self.events = 0, []
         install(e, assets)
+        self.rest_ticks = 0
+        if self.room.id == 5:
+            # The empty oratory can reuse the wing font on the flower page.
+            raw = wings.bank("actors0.4bpp")
+            e.write_vram(896, 15, iter_unpack("<16H", raw[:32]))
+            e.write_vram(768, 24, iter_unpack("<64H", raw[32:]))
         lilies = iter(plants)
         for j, (kind, x, y) in enumerate(self.room.enemies):
             self.states.append(spawn(kind, x, y) if kind else None)
@@ -57,6 +63,26 @@ class Combat:
                           32767 if off else hp, atk, 1)
             if not mirror:
                 e.write_bytes(e.entity(88+2*j), pair)
+
+    def rest(self, e, s, scene, lift):
+        """Each core restores only its own living character at the crystal."""
+        if self.room.id != 5 or not self.atlas.get("origin"):
+            return
+        close = abs(s["world_x"] - 128) <= 40 and abs(s["world_y"] - 199) <= 6
+        self.rest_ticks = self.rest_ticks + 1 if close and not lift else 0
+        if lift or s["hp"] <= 0:
+            return
+        hp = s["hp"]
+        offset = 0x23c + e.status_shift()
+        maximum = e.read("g_Status", "i", offset + 4)
+        if self.rest_ticks >= 36 and self.rest_ticks % 6 == 0 and hp < maximum:
+            hp = min(maximum, hp + (maximum + 29) // 30)
+            e.write("g_Status", hp, "i", offset)
+        if close and self.rest_ticks >= 36 and hp < maximum:
+            for dx in (-25, 25):
+                scene.sparks(128 + dx - scene.x, 210 - scene.y, True)
+        text = "HP COMPLETO" if hp >= maximum else f"HP {hp}/{maximum}"
+        wings.ribbon(scene, text if close else "VOLTE AO CRISTAL")
 
     def update(self, e, s, harm, lift=None, players=None, bell=None, flags=0):
         self.clock += 1
@@ -75,6 +101,12 @@ class Combat:
         for j in order:
             a = e.entity(88+2*j)
             hp = e.read(a+62, '<h')
+            if self.room.id == 12 and flags & ritual.WON and hp > 0:
+                # The castle journal can also arrive after loading this room.
+                hp = 0
+                e.write(a+62, 0, '<h')
+                self.states[j].mode = moves.DEAD
+                self.states[j].timer = 50
             if e.read(a+52) & 256:
                 hp = 0
             if j in self.plants:
@@ -99,10 +131,11 @@ class Combat:
             box(e, a+188, strike, ox, oy, int(harm and not lift))
         if lift:
             scene.lift(*lift)
+        self.rest(e, s, scene, lift)
         scene.finish(e)
 
     def mirror(self, e, s, flags, clock, lift):
-        """Draw the authority's poses in this camera. Never update a guest's HP."""
+        """Draw the authority's poses in this camera. Only local crystal recovery can change HP here."""
         ox, oy = s['world_x']-s['x'], s['world_y']-s['y']
         scene = Scene(ox, oy, clock)
         if not lift:
@@ -131,6 +164,7 @@ class Combat:
             scene.actor(state, out)
         if lift:
             scene.lift(*lift)
+        self.rest(e, s, scene, lift)
         scene.finish(e)
 
 
