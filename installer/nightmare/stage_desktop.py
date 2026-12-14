@@ -37,7 +37,7 @@ def stage(folder, release, runtime, wheels, core):
     for source in (ROOT/"harness").glob("nightmare*.py"):
         add(source)
     garden = ROOT/"experiments/cinzas"
-    for name in ("jardim.py", "flor.py", "combat.py", "scene.py", "ritual.py", "garden_moves.py", "atlas.json"):
+    for name in ("jardim.py", "flor.py", "combat.py", "scene.py", "ritual.py", "reflection.py", "garden_moves.py", "atlas.json"):
         add(garden/name)
     for source in (garden/"tiles").glob("*"):
         if source.suffix in (".tiles", ".4bpp") and source.name != "0.tiles":

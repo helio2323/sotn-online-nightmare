@@ -77,6 +77,9 @@ def stage(e, r, campaign=False, mirror=False):
     n = w * h * 256
     rows = [(x, y) for y in range(h * 16) for x in range(w * 16)]
     tex = (assets / "tiles" / f"{r['id']}.tiles").read_bytes()
+    if r.get("inverted"):
+        from .reflection import turn
+        tex = turn(tex, r["id"], w, h)
     assert len(tex) == n + 8192 + 131072
     e.write_bytes(B, pack(f"<{n}H", *range(1, n + 1)))
     e.write_bytes(B + 0x1101, bytes((x // 16) + (y // 16) * w for x, y in rows))
@@ -163,6 +166,8 @@ CONTACT_X = (61, 212, 350, 548)
 
 
 class Garden:
+    layout = rooms
+
     def __init__(self, e):
         self.e = e
         self.seed = boot(e)
@@ -281,7 +286,7 @@ class Garden:
         for gate in self.room.get("links", []):
             if gate["to"] != to:
                 continue
-            target = next(k for k in rooms[to]["links"] if k["to"] == self.idx)
+            target = next(k for k in self.layout[to]["links"] if k["to"] == self.idx)
             self.opened.add(gate["icon"])
             self.load(to, target["x"], target["y"] - 25, True)
             self.lock = 55
@@ -290,12 +295,17 @@ class Garden:
             )
             self.wait_release = True
             return
-        side, off, _ = next(d for d in rooms[to]["doors"] if d[2] == self.idx)
-        w, h = rooms[to]["w"] * 256, rooms[to]["h"] * 256
+        side, off, _ = next(d for d in self.layout[to]["doors"] if d[2] == self.idx)
+        w, h = self.layout[to]["w"] * 256, self.layout[to]["h"] * 256
         if side in ("r", "l"):
             x, y = (w - 39 if side == "r" else 39), off - 25
         else:
             x, y = off, (h - 57 if side == "d" else 69)
+        if self.room.get("inverted"):
+            if side == "u":
+                y = 199
+            self.load(to, x, y, True)
+            return
         if to == 11:
             x, y = 450, 199
         elif to == 6 and side == "u":
@@ -316,7 +326,7 @@ class Garden:
         # Keep the player on the car through each frame of the ride.
         # No input repeat is needed once the platform is called.
         self.lift = (to, s["world_x"], s["world_y"], passage,
-                     49 if side == "u" else self.height-32, 0, side)
+                     49 if side == "u" else self.height-52, 0, side)
         return True
 
     def ride_frame(self, advance=True):
@@ -372,7 +382,7 @@ class Garden:
         self.message_time = max(0, self.message_time-1)
         bell = None
         if "up" in buttons and not self.wait_release and not self.lock:
-            action = ritual.interaction(self.idx, prev["world_x"], prev["world_y"]+25)
+            action = ritual.interaction(self.idx, prev["world_x"], prev["world_y"]+25, self.room.get("inverted"))
             if action:
                 self.wait_release = True
                 if action > 8:

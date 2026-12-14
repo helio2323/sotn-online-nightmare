@@ -18,5 +18,6 @@ This manual fixture requires an existing Ultimate Co-op installation with the 8 
 | garden_moves.py | Deterministic movement and attack state machines. |
 | test_garden_moves.py | Unit tests for movement, counters and snapshots. |
 | combat.py | Native body and attack collision boxes, health, scaling and visual cues. |
+| reflection.py | Inverted Garden, rotated 4bpp pages, accessible landings and enemy placement. |
 | ritual.py | Interactive lights, bell positions and visual effects. |
 | confrontos.py | Exercises the four attacks, native player hits, lift, three switches and boss phases. |

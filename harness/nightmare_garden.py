@@ -5,15 +5,21 @@ from struct import pack, pack_into, unpack
 from experiments.cinzas.jardim import Garden, B, ROOM_CLUTS, assets, rooms, place, stage, Encounter, Combat
 from experiments.cinzas.scene import FIRST, CAPACITY
 from experiments.cinzas import ritual
+from experiments.cinzas.reflection import invert
+
+REVERSE = [rooms[0]] + [invert(r) for r in rooms[1:]]
 from experiments.cinzas.garden_moves import PlayerInput, ActorState, STATE_SIZE
 from link.mailbox import (CMD, CMD_ARRIVE, FLIP_LOADING, IN_PLAY, ROLE_GUEST, COOP_PARTNERS, CUTSCENE, BUSY, DEAD)
 from nightmare_visitors import body
 
 # A curtain in NO3 and the brass door next to the NZ0 furnace.
-ENTRY = {(65, 16): (596, 183, 1), (7, 16): (596, 183, 1), (12, 80): (660, 151, 9)}
+ENTRY = {(65, 16): (596, 183, 1), (7, 16): (596, 183, 1), (12, 80): (660, 151, 9),
+         (39, 16): (1630, 183, 1), (44, 40): (128, 167, 9)}
 RETURN = {1: (65, 16, 596, 180), 9: (12, 80, 660, 128)}
+BACK = {1: (39, 16, 1630, 180), 9: (44, 40, 128, 156)}
 TAG = 0x47444e31
 CONTROL = 151
+STAGE_SPAWNER = 0x80180008
 # Survives a core savestate. Never borrow castle flags or inventory slots.
 BACKUP = B+0x3100
 PROGRESS = B+0x3400
@@ -62,9 +68,15 @@ def sign(e, x=0, y=0, clock=None, hold=0, down=False):
     e.write_bytes("g_PrimBuf", bytes(buf), SIGN*52)
 
 
+def journal(key):
+    return PROGRESS + (16 if key[0] in (39, 44) else 0)
+
+
 class Expedition(Garden):
     def __init__(self, e, mailbox, key, size, flags, mirror=False):
         self.e, self.mailbox, self.key, self.size = e, mailbox, key, size
+        self.inverted = key[0] in (39, 44)
+        self.layout = REVERSE if self.inverted else rooms
         self.harm, self.flags = True, flags
         self.opened, self.visited = set(), set()
         self.notice = self.message = self.last_hit = ""
@@ -84,6 +96,10 @@ class Expedition(Garden):
             self.cluts = e.read_bytes(BACKUP+84, 512)
         else:
             e.write_bytes(BACKUP, pack("<II", TAG, self.callback) + self.origin + self.cluts)
+            e.write(BACKUP+616, e.read(STAGE_SPAWNER))
+        # WidescreenStage also calls the overlay header directly when
+        # partner cameras separate. The corridor must stay asleep there too.
+        e.write(STAGE_SPAWNER, B+0x3000)
         if mirror:
             return
         # The co-op engine shares encounters over the whole room. A passive
@@ -100,16 +116,17 @@ class Expedition(Garden):
         e = self.e
         if hasattr(self, "idx"):
             e.write_bytes("g_PrimBuf", bytes(52*(FIRST+CAPACITY-832)), 52*832)
-        self.idx, self.room = idx, rooms[idx]
+        self.idx, self.room = idx, self.layout[idx]
         self.visited.add(idx)
         self.width, self.height = self.room['w']*256, self.room['h']*256
+        self.room = dict(self.room, intro=self.key[0] == 65)
         self.notice, self.message_time = '', 0
         self.wait_release, self.lock, self.lift = True, 30, None
         stage(e, self.room, campaign=True, mirror=self.mirror)
         left, top = e.read('g_Tilemap', 'i', 44), e.read('g_Tilemap', 'i', 48)
         e.write('g_Tilemap', left+self.room['w']-1, 'i', 52)
         e.write('g_Tilemap', top+self.room['h']-1, 'i', 56)
-        x = x or (128 if idx == 1 else 384)
+        x = x or (128 if idx == 1 or self.inverted else 384)
         y = y or 199
         place(e, x, y, max(0, min(x-128, self.width-256)), max(4, min(y-128, self.height-257)))
         self.encounter = Encounter(e, assets, self.room)
@@ -123,8 +140,9 @@ class Expedition(Garden):
         idx = e.read(self.ctrl+124, 'B')
         if not 1 <= idx < len(rooms):
             return False
-        self.idx, self.room = idx, rooms[idx]
+        self.idx, self.room = idx, self.layout[idx]
         self.width, self.height = self.room["w"]*256, self.room["h"]*256
+        self.room = dict(self.room, intro=self.key[0] == 65)
         self.lock, self.wait_release, self.lift = 15, True, None
         self.opened = {v for i, v in enumerate(("mirror", "tomb")) if e.read(self.ctrl+126, "B") & 1<<i}
         e.write_bytes("g_PrimBuf", bytes(52*(FIRST+CAPACITY-832)), 52*832)
@@ -142,7 +160,7 @@ class Expedition(Garden):
 
     def checkpoint(self):
         self.serial = (self.serial+1) & 0xffffffff
-        self.e.write_bytes(PROGRESS, pack("<IIB", TAG, self.serial, self.flags))
+        self.e.write_bytes(journal(self.key), pack("<IIB", TAG, self.serial, self.flags))
         if self.lift:
             self.e.write_bytes(BACKUP+600, pack("<IB5hB", 1, *self.lift[:-1], self.lift[-1] == "u"))
         else:
@@ -170,10 +188,13 @@ class Expedition(Garden):
         e.write_bytes('g_Tilemap', self.origin)
         e.write_bytes('g_ClutIds', self.cluts)
         e.write(0x8003c77c, self.callback)
+        e.write(STAGE_SPAWNER, e.read(BACKUP+616))
         e.write_bytes('g_PrimBuf', bytes(52*(FIRST+CAPACITY-832)), 52*832)
         e.write_bytes(e.entity(64), bytes(128*188))
         target = RETURN[dest]
-        if dest == 1 and self.key[0] != 65:
+        if self.inverted:
+            target = BACK[dest]
+        elif dest == 1 and self.key[0] != 65:
             target = (7, *target[1:])
         mailbox.command(CMD_ARRIVE, *target)
         self.leaving = dest
@@ -243,12 +264,19 @@ class Expedition(Garden):
         px, py = s['world_x'], s['world_y']
         self.clamp(px, py)
         if not self.lock and not self.lift:
-            if self.idx == 1 and abs(px-128) <= 34 and buttons & 0x4000 and py > 157:
+            if self.inverted and abs(px-128) <= 34 and py > 157:
+                if self.idx == 1 and buttons & 0x1000 and not self.wait_release:
+                    self.depart(1)
+                    return
+                if self.idx == 9 and buttons & 0x4000:
+                    self.depart(9)
+                    return
+            if not self.inverted and self.idx == 1 and abs(px-128) <= 34 and buttons & 0x4000 and py > 157:
                 self.depart(1)
                 return
             # NO3 is the initial run. Do not let a visit to the Garden
             # bypass Death or return a later player to the intro overlay.
-            if (self.idx == 9 and self.key[0] != 65 and abs(px-384) <= 34 and
+            if (not self.inverted and self.idx == 9 and self.key[0] != 65 and abs(px-384) <= 34 and
                     buttons & 0x1000 and not self.wait_release):
                 self.depart(9)
                 return
@@ -283,7 +311,7 @@ class Portal:
                 not me.flags & IN_PLAY or not me.room_frames or e.read('g_GameEngineStep') != 1):
             return self.run is not None
         if e.read("g_Tilemap") == B and e.read(BACKUP) == TAG:
-            if not self.run or self.run.serial != e.read(PROGRESS+4):
+            if not self.run or self.run.serial != e.read(journal(key)+4):
                 slot = e.entity(CONTROL)
                 if e.read(slot+120) == TAG:
                     self.run = Expedition(e, mailbox, key, e.read(slot+146, "B"),
@@ -292,7 +320,7 @@ class Portal:
                         self.run = None
                         return False
         elif not self.run:
-            self.flags = e.read(PROGRESS+8, "B") if e.read(PROGRESS) == TAG else 0
+            self.flags = e.read(journal(key)+8, "B") if e.read(journal(key)) == TAG else 0
         if not self.cooldown and not self.run and me.role == ROLE_GUEST and e.read(e.entity(CONTROL)+120) == TAG:
             self.run = Expedition(e, mailbox, key, size, self.flags, mirror=True)
         if self.run:

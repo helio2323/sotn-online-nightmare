@@ -15,8 +15,11 @@ else:
 STATS = ((32, 10), (44, 12), (78, 15), (480, 22))
 
 
-def stats(kind, players):
-    hp, atk = STATS[kind]
+LATE = ((140, 28), (180, 32), (310, 42), (3100, 48))
+
+
+def stats(kind, players, inverted=False):
+    hp, atk = (LATE if inverted else STATS)[kind]
     return hp*((1, 3, 6)[players-1] if kind == 3 else players), (atk*(players+1)+1)//2
 
 
@@ -33,6 +36,8 @@ def box(e, a, rect, ox, oy, mode):
 
 class Combat:
     def __init__(self, e, assets, room, idle, plants, size=1, mirror=False):
+        self.inverted = room.get("inverted", False)
+        self.atlas = room
         self.room = Room.from_atlas(room)
         self.states, self.maximum, self.plants = [], [], {}
         self.clock, self.events = 0, []
@@ -42,7 +47,7 @@ class Combat:
             self.states.append(spawn(kind, x, y) if kind else None)
             if not kind:
                 self.plants[j] = next(lilies)
-            hp, atk = stats(kind, size)
+            hp, atk = stats(kind, size, self.inverted)
             self.maximum.append(hp)
             pair = bytearray(376)
             for off in (0, 188):
@@ -62,8 +67,10 @@ class Combat:
         if players is None:
             players = (PlayerInput(px, py+25, e.read(e.entity(0)+8, 'i')>>16,
                                    e.read(e.entity(0)+12, 'i')>>16, s['hp'], max(1, s['hp'])),)
-        ritual.decorate(scene, self.room.id, flags)
-        light = ritual.light(self.room.id, flags)
+        if not lift:
+            ritual.navigation(scene, self.atlas, flags)
+        ritual.decorate(scene, self.room.id, flags, self.inverted)
+        light = ritual.light(self.room.id, flags, self.inverted)
         order = sorted(range(len(self.states)), key=lambda j: self.room.enemies[j][0] != WARDEN)
         for j in order:
             a = e.entity(88+2*j)
@@ -98,7 +105,9 @@ class Combat:
         """Draw the authority's poses in this camera. Never update a guest's HP."""
         ox, oy = s['world_x']-s['x'], s['world_y']-s['y']
         scene = Scene(ox, oy, clock)
-        ritual.decorate(scene, self.room.id, flags)
+        if not lift:
+            ritual.navigation(scene, self.atlas, flags)
+        ritual.decorate(scene, self.room.id, flags, self.inverted)
         for j, state in enumerate(self.states):
             a = e.entity(88+2*j)
             if j in self.plants:
