@@ -22,6 +22,7 @@ for _f in sorted((ROOT / "link").glob("test_*.py")):  # the NAT matrix and route
 COMMANDS["patcher_round_trip"] = ([str(ROOT / "patcher" / "test_patcher.py")], {})
 COMMANDS["patcher_layer"] = ([str(ROOT / "patcher" / "test_layer.py")], {})
 COMMANDS["sotn_ultimate_nightmare_waves"] = ([str(ROOT / "harness" / "test_nightmare_waves.py"), "{out}"], {})
+COMMANDS["sotn_ultimate_nightmare_keep"] = ([str(ROOT / "harness" / "test_nightmare_keep.py"), "{out}"], {})
 COMMANDS["sotn_ultimate_nightmare_campaign"] = ([str(ROOT / "harness" / "test_nightmare_campaign.py"), "{out}"], {})
 COMMANDS["patcher_modded"] = ([str(ROOT / "patcher" / "test_modded.py")], {})
 # No fixed DRA address in our code points at something SOTN Ultimate moved (D243): its maps, no game

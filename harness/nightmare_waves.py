@@ -128,7 +128,7 @@ def move(e, at, who, room, me, mailbox, target, hold):
             t = 39
     d = e.read(at+132, "<h")
     length = e.read(at+134, "<H")
-    e.write(at+128, x, "<h")
+    e.write(at+128, max(left, min(right, x)), "<h")
     y = floor-rise
     if card == 132:
         y = max(85, min(360, prey.y-94))
@@ -348,3 +348,90 @@ def update(e, me, mailbox, size, room, art, body, target, idle, mark):
                 hold |= step == 10 or any(e.read(e.entity(j)+58, "<H") == 364
                                           for j in range(160, 176))
         move(e, e.entity(first+2*idx), who[idx], room, me, mailbox, target, hold)
+
+
+# TOP 02 includes the lower keep and an upper approach to BO6. No native
+# victory or time-attack event belongs to the guards. Only protect the left
+# exit while they live. The stairs to the right always remain open.
+KEEP = (135, 0x80180034, 0, 0, 1156, 1492, 976)
+
+
+def approaching(me):
+    return 1024 <= me.x <= 1516 and 768 <= me.y <= 1016
+
+
+def guard_room(e, me, size, mailbox):
+    from link.mailbox import COOP_PARTNERS, IN_PLAY
+    ctrl = e.entity(control(135))
+    if e.read(ctrl+120) == TAG:
+        return not e.read(ctrl+DONE, "B")
+    if size not in (2, 3) or e.read("g_Settings", "<I", 0x30+4*14):
+        return False
+    if approaching(me):
+        return True
+    for k in range(COOP_PARTNERS):
+        if mailbox.partner_age(k) < 20:
+            p = mailbox.partner_presence(k)
+            if p.flags & IN_PLAY and p.room == me.room and approaching(p):
+                return True
+    return False
+
+
+def guard(e, me, mailbox, size, art, body, target, mark):
+    if me.flags & CUTSCENE:
+        return
+    ctrl = e.entity(control(135))
+    if me.role != ROLE_GUEST:
+        if e.read(ctrl+120) != TAG:
+            if any(e.read(e.entity(j)+38, "<H") for j in range(138, 143)):
+                return
+            raw = body(e, 64, 5, 0)
+            bank, palette, page = art.bank[328]
+            pack_into("<H", raw, 22, palette)
+            pack_into("<H", raw, 36, 175)
+            pack_into("<I", raw, 52, 0x0c000000)
+            pack_into("<HH", raw, 60, 0, 32767)
+            pack_into("<HHHH", raw, 84, 0x8000|bank, 14, 0, page)
+            pack_into("<IB", raw, 120, TAG, size)
+            e.write_bytes(ctrl, raw)
+        e.write(ctrl+2, 1118-me.scroll_x, "<h")
+        e.write(ctrl+6, KEEP[-1]-me.scroll_y, "<h")
+        count = e.read(ctrl+PARTY, "B")-1
+        spawned = e.read(ctrl+NEXT, "B")
+        wait = e.read(ctrl+WAIT, "B")
+        who = pair(135)
+        if wait:
+            e.write(ctrl+WAIT, wait-1, "B")
+        elif spawned < count:
+            at = e.entity(139+2*spawned)
+            if e.read(at+38, "<H") or e.read(at+188+38, "<H"):
+                e.write(ctrl+PARTY, spawned+1, "B")
+            else:
+                spawn(e, at, who[spawned], art, KEEP, me, body)
+                e.write(at+128, (1320, 1198)[spawned], "<h")
+                spawned += 1
+                e.write(ctrl+NEXT, spawned, "B")
+                e.write(ctrl+WAIT, 68, "B")
+        living = []
+        for i in range(spawned):
+            at = e.entity(139+2*i)
+            if e.read(at+120) == mark:
+                if dead(e, at):
+                    e.write_bytes(at, EMPTY*2)
+                else:
+                    living.append(i)
+        if not living and spawned == count:
+            e.write(ctrl+84, 0)
+            e.write(ctrl+DONE, 1, "B")
+            return
+        for i in living:
+            other = e.entity(139+2*(1-i))
+            hold = 1-i in living and 40 < e.read(other+130, "<H") < 122
+            move(e, e.entity(139+2*i), who[i], KEEP, me, mailbox, target, hold)
+    if e.read(ctrl+120) == TAG and not e.read(ctrl+DONE, "B") and approaching(me) and me.x < 1136:
+        player = e.entity(0)
+        dx = 1136-me.x
+        e.write(player+2, e.read(player+2, "<h")+dx, "<h")
+        e.write("g_PlayerX", e.read("g_PlayerX", "<i")+dx, "<i")
+        if e.read(player+8, "<i") < 0:
+            e.write(player+8, 0, "<i")

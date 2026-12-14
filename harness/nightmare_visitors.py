@@ -295,6 +295,8 @@ class Visitors:
         self.surprises = surprises.Visits()
         self.rematch = False
         self.dream_guest = False
+        self.rescue_guest = False
+        self.followed = False
         self.keep = None
         self.leaving_lab = False
         self.gallery_return = None
@@ -303,6 +305,22 @@ class Visitors:
         self.library_room = None
         self.defense = None
         self.loaded = None
+
+    def post_richter(self, e, mailbox, me):
+        # A guest can inherit another player's automated walk and stop
+        # short of the portal. Follow only after the shared rescue and
+        # a real crossing. The floor loads as the player falls to y=1351.
+        if self.followed or me.flip_x & FLIP_LOADING or not e.read("g_Settings", "<I", 0x30+4*14):
+            return
+        if e.read(mailbox.address+CMD) != mailbox.command_done():
+            return
+        for k in range(COOP_PARTNERS):
+            if mailbox.partner_age(k) < 20:
+                p = mailbox.partner_presence(k)
+                if p.stage == 43 and p.flags & IN_PLAY:
+                    mailbox.command(CMD_ARRIVE, 43, 16, 1728, 1184)
+                    self.followed = True
+                    break
 
     def tick(self, e, mailbox, me, size):
         # The new room ID can coexist with the previous frame counter
@@ -380,6 +398,18 @@ class Visitors:
                 room = (111, room[1], (1, 2, 3))
         else:
             self.keep = None
+        # Winning with the glasses splits BO6. The follower would otherwise
+        # reload a fresh fight. Start the native castle movie (ending 0)
+        # only after the rescue record is shared. Don't touch story flags.
+        if me.stage != 24:
+            self.rescue_guest = self.followed = False
+        elif me.role == ROLE_GUEST:
+            self.rescue_guest = True
+        elif self.rescue_guest and e.read("g_Settings", "<I", 0x30+4*14):
+            if e.read("g_GameStep") == 3 and e.read(0x800978b4, "B") == 0:
+                e.write("g_GameState", 9)
+                e.write("g_GameStep", 0)
+            return
         if me.stage != 18:
             self.dream_guest = False
         elif me.role == ROLE_GUEST:
@@ -394,6 +424,8 @@ class Visitors:
                     self.dream_guest = False
             return
         wave = waves.ROOMS.get((me.stage, me.room_id))
+        if (me.stage, me.room_id) == (11, 16) and waves.guard_room(e, me, size, mailbox):
+            wave = waves.KEEP
         if wave:
             room = (*wave[:2], (2, 3))
         table = e.read(API_BANKS)
@@ -416,8 +448,12 @@ class Visitors:
                     self.cache[key] = PairArt(self.disc, card, waves.pair(card))
                 self.cache[key].load(e, original)
                 e.write_bytes(IDLE, pack("<II", 0x03e00008, 0))
-                waves.install(e, card, IDLE)
+                if card != 135:
+                    waves.install(e, card, IDLE)
                 self.loaded = key
+            if card == 135:
+                waves.guard(e, me, mailbox, size, self.cache[key], body, target, MARK)
+                return
             waves.update(e, me, mailbox, size, wave, self.cache[key], body, target, IDLE, MARK)
             if card == 127 and e.read(e.entity(waves.control(card))+120) == waves.TAG and e.read(e.entity(waves.control(card))+waves.NEXT, "B"):
                 self.surprises.gaibon = True

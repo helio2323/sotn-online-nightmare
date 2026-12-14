@@ -38,6 +38,8 @@ def baseline(disc):
 
 def scale(i, hp, attack, size, nightmare=True):
     if nightmare:
+        if i == 327:  # Shaft's orb is the rescue objective, not a boss.
+            return hp, attack
         factor = (1, 3, 6)[size - 1] if i in BOSSES else size
         if 0 < hp < MAX_HP:
             hp = min(MAX_HP - 1, hp * factor)
@@ -63,7 +65,13 @@ class Campaign:
         me = mailbox.self_presence()
         size = 1 + sum(mailbox.partner_age(k) < 600 for k in range(COOP_PARTNERS))
         self.rooms.tick(e, me, size)
-        if not me.flags & IN_PLAY or me.stage != e.read("g_StageId", "<H"):
+        # TOP_ALT is the link's logical stage. On Ultimate, guests can
+        # still report TOP in g_StageId throughout the scripted walk.
+        stage = e.read("g_StageId", "<H")
+        if me.flags & IN_PLAY and me.stage == 75 and stage in (11, 75):
+            self.visitors.post_richter(e, mailbox, me)
+            return
+        if not me.flags & IN_PLAY or me.stage != stage:
             return
         self.visitors.tick(e, mailbox, me, size)
         active = me.stage in NORMAL and size <= 3

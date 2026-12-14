@@ -37,10 +37,32 @@ PAGES = {
 }
 
 
+def seal(page, color):
+    # Two linked chains and a faceted ruby. Use the spare strip below the
+    # double's last pose, never a streamed player page.
+    def ink(x, y):
+        if x >= 16:
+            r = abs(x-24)+abs(y-8)
+            return 0 if r > 8 else 5 if r >= 7 else 4 if r == 6 else 6 if x+y < 30 else 2 if x < 24 else 1
+        dx, dy = abs(x-8), abs(y-7)
+        if dy >= 5 and dx < 2:
+            return 5 if x < 8 else 4
+        if 3 <= dx+max(0, dy-3) <= 4:
+            return 3 if x < 8 else 4
+        return 0
+    rows = [tuple(sum(ink(x+j, y) << (4*j) for j in range(4))
+                  for x in range(0, 32, 4)) for y in range(16)]
+    parts = []
+    for j in range(13):
+        u = 16 if j in (2, 6, 10) else 0
+        parts.append(pack("<11h", 0, -8, -16*(j+1), 16, 16, color, page, u, 112, u+16, 128))
+    return rows, (0, 0x140f, 0x281f, 0x637f, 0x1c4b, 0x31b5, 0x7fff)+(0,)*9, pack("<H", len(parts))+b"".join(parts)
+
+
 class PairArt:
     def __init__(self, disc, card, party):
         self.tiles, self.colors, self.bank = {}, [], {}
-        self.double = None
+        self.double = self.seal = None
         pages = list(PAGES[card])
         tables = []
         cursor = POSES
@@ -81,6 +103,10 @@ class PairArt:
                 self.tiles[page], color, shots = effects(337, page-base, len(self.colors))
                 self.colors.append(color)
                 frames.extend(shots)
+            if card == 135 and who == 328:
+                self.seal, color, frame = seal(80-base, len(self.colors))
+                self.colors.append(color)
+                frames.append(frame)
             blob = bytearray(4*(len(frames)+1))
             for j, raw in enumerate(frames, 1):
                 pack_into("<I", blob, 4*j, cursor+len(blob))
@@ -97,6 +123,8 @@ class PairArt:
             self.double.load(e, original)
         else:
             e.write_bytes(BANKS, e.read_bytes(original, 4*BANK_ID))
+        if self.seal:
+            e.write_vram(256, 368, self.seal)
         for idx, address, frames in self.tables:
             e.write(BANKS+4*idx, address)
             e.write_bytes(address, frames)

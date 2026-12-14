@@ -19,6 +19,7 @@ Headless SOTN games for testing, plus the tests that drive them.
 | `nightmare_native.py` | Guarded room spawns, sprite pages and solo volley logic for Ultimate actors in their own stage. |
 | `nightmare_v5.py` | Approved normal-castle encounter parties, stats and choreography. |
 | `test_nightmare_waves.py` | Scripted arena falls, replicated party and native victory checks across UDP cores. |
+| `test_nightmare_keep.py` | Stair approach, shared guards, native ending and landing after the rescue. |
 | `test_nightmare_campaign.py` | V5 checks on one, two and three cores, including native actors and the Normal Version control. |
 | `bots.py` | Scripted players. |
 | `categories.py` | The test categories, which source files touch which, and the PR gate's list (D179). |
