@@ -70,7 +70,8 @@ def motion(e, me, at, strike, card, number, x, y, t, d, distance, prey):
             f = t-56
             frame = 7+f//5 if number == 61 else 12
             y -= f*(38-f)//8
-        x = max(157, min(231, x+d*path(t, 56, 148, 55)))
+        leap = d*path(t, 56, 148, 55)
+        x = x+leap if isinstance(card, tuple) else max(157, min(231, x+leap))
         if number == 153 and 90 <= t < 108:
             frame = 16+(t-90)//6
             sx, sy, w, h = x, y+16, 27, 6

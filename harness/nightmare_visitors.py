@@ -11,6 +11,7 @@ import nightmare_caverns as caves
 import nightmare_encounters as encounters
 import nightmare_patrols as patrols
 import nightmare_surprises as surprises
+import nightmare_inverted as reverse
 from nightmare_v5 import TARGETS, ENCOUNTERS
 
 # Permanent, empty update for host-directed actors. AI state lives in the
@@ -22,6 +23,7 @@ ENTRANCE = 0x801bdb78
 # (stage, room byte offset) -> source card, stage sprite table, supported
 # party sizes. Capture the spawn once, never replace it during combat.
 ROOMS = {
+    **reverse.ROOMS,
     (11, 16): (110, 0x80180034, (2, 3)),
     (13, 32): (99, 0x80180040, (2, 3)),
     (13, 80): (100, 0x80180040, (2, 3)),
@@ -511,7 +513,7 @@ class Visitors:
             if me.role != ROLE_GUEST:
                 arena.update(e, me, mailbox, size, body, target, IDLE, MARK)
             return
-        _, _, slot, kind, before, *_ = TARGETS[116 if card == 145 else card]
+        _, _, slot, kind, before, *_ = (reverse.TARGETS[card] if card in reverse.TARGETS else TARGETS[116 if card == 145 else card])
         if card == 146:
             slot = self.surprises.soldier(e, MARK)
             if not slot:
@@ -527,13 +529,15 @@ class Visitors:
             if card == 86 and not active and e.read(at+376+0x78) == MARK:
                 e.write_bytes(at+376, bytes(188))
             if present and not active:
-                count = 3 if card in (51, 78) and e.read(helper+124, "<H") in (136, 138) else 1
+                count = 3 if e.read(helper+124, "<H") in (136, 138) else 1
                 e.write_bytes(helper, bytes(188*count))
             elif active and not present:
                 e.write_bytes(at, bytes(188))
                 return
         if active:
             number = e.read(at + (0x7c if patrol_room else 58), "<H")
+        elif size in sizes and card in reverse.SWAPS:
+            number = reverse.SWAPS[card][5][size-1]
         elif size in sizes:
             source = {86: 142, 98: 143, 111: 144}.get(card, card) if size == 1 else card
             if card == 98 and size == 2 and e.read("g_Settings", "<I", 0x30+4):

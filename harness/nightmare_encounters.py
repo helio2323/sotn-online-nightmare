@@ -10,11 +10,13 @@ from nightmare_art import BANK_ID, PALETTE
 import nightmare_patrols as patrols
 import nightmare_caverns as caves
 import nightmare_surprises as surprises
+import nightmare_inverted as reverse
 from nightmare_v5 import TARGETS
 
 
 # Card: world x, floor top, first free sprite page.
 PLACEMENTS = {
+    **reverse.PLACEMENTS,
     **surprises.PLACEMENTS,
     110: (1584, 1960, 76), 111: (1584, 1960, 76),
     112: (426, 1848, 82),
@@ -62,12 +64,15 @@ PROFILES = {
 def companion(at, card):
     # The adjacent Marionettes are independent. Keep both of them.
     # TOP 02 has another Flea Rider in slot 118. Slot 133 is spare.
+    if card in reverse.SWAPS:
+        return at + (reverse.STRIKE - reverse.SWAPS[card][0])*188
     return at + {17: 6, 112: 16, 141: 6}.get(card, 1)*188
 
 
 # Child slots occupied by the actor being replaced. An unexpected slot
 # belongs to someone else, so leave the original encounter untouched.
 CHILDREN = {
+    **reverse.CHILDREN,
     139: (76,), 146: (39,), 147: (60, 61, 61),
     110: (42,), 111: (42,),
     99: (60, 61, 61), 100: (71,), 117: (86,)*14+(91, 91, 0, 86),
@@ -80,6 +85,11 @@ CHILDREN = {
 
 
 def available(e, at, card):
+    if card in reverse.SWAPS:
+        if any(e.read(e.entity(i)+38, "<H") for i in range(reverse.STRIKE, reverse.STRIKE+3)):
+            return False
+        return all(e.read(at+i*188+38, "<H") in (0, kind)
+                   for i, kind in enumerate(CHILDREN.get(card, ()), 1))
     if card in CHILDREN:
         return all(e.read(at+i*188+38, "<H") in (0, kind)
                    for i, kind in enumerate(CHILDREN[card], 1))
@@ -92,7 +102,7 @@ def available(e, at, card):
 
 
 def init(e, at, card, number, body):
-    _, _, _, kind, before, *_ = TARGETS[116 if card == 145 else card]
+    _, _, _, kind, before, *_ = (reverse.TARGETS[card] if card in reverse.TARGETS else TARGETS[116 if card == 145 else card])
     _, _, page = PLACEMENTS[card]
     _, width, height, _ = PROFILES[number]
     actor = body(e, kind, number, e.read(at+50, "<H"))
@@ -130,7 +140,7 @@ def init(e, at, card, number, body):
         pack_into("<H", actor, 22, PALETTE+6)
     if card in (14, 137):
         e.write_bytes(at+188, bytes(188*18))
-    if len(CHILDREN.get(card, ())) > 1:
+    if len(CHILDREN.get(card, ())) > 1 or card in reverse.CHILDREN:
         e.write_bytes(at+188, bytes(188*len(CHILDREN[card])))
     e.write_bytes(at, actor)
     e.write_bytes(companion(at, card), strike*(3 if number in (136, 138) else 1))
