@@ -1,0 +1,123 @@
+# Instalador do SOTN Online Nightmare (`installer/nightmare/`)
+
+Instalador desktop para macOS, Windows e Linux do pacote oficial de release do fork. Funciona
+100% offline com o pacote ao lado, usa o Python que vem no próprio pacote (o jogador não precisa de
+Python nem de pip) e segue o modelo do instalador Inno do upstream: tudo numa pasta só, uma
+atualização troca `app/` e `python/` e **nunca mexe em `data/`**.
+
+| Arquivo | Para quê |
+|---|---|
+| `nightmare_install.py` | o instalador (só stdlib; janela Tk em PT-BR quando há Tk, senão terminal) |
+| `build_package.py` | gera o pacote a partir do stage do release (integração no build) |
+| `instalar.sh` | inicializador macOS (copiado como `instalar.command`) e Linux |
+| `instalar.bat` + `instalar.ps1` | inicializador Windows sem Inno (o caminho oficial continua sendo o `.exe`) |
+| `sotn-nightmare.iss` | o `installer/sotn-coop.iss` do upstream adaptado (AppId próprio, PT-BR) |
+| `nightmare-distribuicao.exemplo.json` | modelo, vazio, da distribuição futura por HTTPS |
+| `tests/test_nightmare_install.py` | testes com pacotes sintéticos |
+
+## O pacote
+
+`SOTN-Nightmare-<versão>-<windows|macos|linux>.zip` + `SHA256SUMS.txt` (o formato do
+`scripts/release.py`). Dentro: o stage do release sem alterações (`app/`, `python/`), o instalador em
+`app/installer/nightmare/` (para o launcher poder se atualizar depois) e `nightmare-manifest.json`
+(produto, formato, versão, plataforma, SHA256 e tamanho de cada arquivo, caminhos a preservar).
+
+O instalador recusa: SHA256 do zip diferente do `SHA256SUMS.txt`/`--sha256`, arquivo cujo SHA256
+não bate com o manifesto, zip truncado, caminhos com `..`/absolutos/links, qualquer coisa fora de
+`app/` e `python/` (um pacote nunca traz `data/`), dados de jogo (`.cue`, `.iso`, `.bin` que não
+seja a OpenBIOS, savestates, cartões), produto diferente (pacotes do SOTN Co-op) e outra
+plataforma. Também recusa instalar numa pasta com outra instalação (o SOTN Co-op do upstream) ou
+com arquivos alheios. Tudo é conferido numa pasta temporária dentro do destino antes da troca; se a
+troca falha, a versão anterior volta; uma instalação interrompida é arrumada na próxima execução.
+
+Discos: nada muda no fluxo original. O pacote não traz nem baixa jogo; o launcher pede o
+`.cue + .bin` do próprio jogador na primeira vez.
+
+## Preparar o pacote local de macOS ou Linux
+
+Use uma pasta nova para cada montagem. O diretório de release contém os patches, a OpenBIOS,
+o mapa e os símbolos da mesma versão do co-op. A pasta de dependências deve conter pygame-ce,
+libretro.py, Pillow e certifi compatíveis com o Python portátil e o sistema de destino.
+
+```sh
+NM=installer/nightmare
+python3 "$NM/stage_desktop.py" --folder "$STAGE" --release "$RELEASE" \
+  --runtime "$RUNTIME" --wheels "$WHEELS" --core "$SWANSTATION"
+python3 "$NM/build_package.py" --stage "$STAGE" --versao 0.1.0-local2 \
+  --plataforma macos --arquitetura arm64 --saida "$OUT"
+```
+
+Para Linux, altere a plataforma e a arquitetura e use o núcleo .so. A pasta data do jogador
+fica fora do pacote. O jogo solicita os discos do jogador na primeira configuração. A montagem
+do Ultimate pode exigir acesso à rede para ferramentas adicionais. Os testes com o pacote
+local de macOS usam um disco Ultimate já montado.
+
+## Integração no build
+
+No `scripts/build_release.sh`, depois de "no game data in the installer":
+
+```sh
+NM="$MOD/installer/nightmare"
+python3 "$NM/build_package.py" --stage "$STAGE" --versao "$VERSION" --plataforma windows \
+    --saida "$OUT/nightmare" --iss "$OUT"
+mkdir -p "$STAGE/app/installer/nightmare" && cp "$NM/nightmare_install.py" "$STAGE/app/installer/nightmare/"
+(cd "$OUT" && "$EMU/InnoSetup/ISCC.exe" /Q "/DVersion=$VERSION" "/DStage=$(W "$STAGE")" "/DOut=$(W "$OUT")" "sotn-nightmare.iss" </dev/null)
+```
+
+Para macOS e Linux, o mesmo `build_package.py --plataforma macos|linux` com um stage cujo
+`python/` seja um Python relocável da plataforma (com `python/bin/python3` e as dependências do
+launcher em `site-packages`). Sem ele, o `build_package.py` recusa o pacote. Opções:
+`--arquitetura arm64 --arquitetura x86_64` (o instalador confere) e `--preservar app/<caminho>` (um
+caminho que a atualização leva da versão anterior, se o launcher gravar algo dentro de `app/`).
+
+No `scripts/release.py`, envie como assets do release o zip, o inicializador da plataforma e o
+`COMO-INSTALAR.txt`; junte as linhas do `SHA256SUMS.txt` gerado ao `SHA256SUMS.txt` do release.
+
+## Como o jogador instala
+
+Baixa o zip, o `SHA256SUMS.txt` e o inicializador para a mesma pasta e abre: `instalar.command`
+(macOS, botão direito › Abrir), `./instalar.sh` (Linux) ou o `SOTN-Nightmare-setup.exe`/`instalar.bat`
+(Windows). O inicializador confere o SHA256 com ferramentas do sistema (`shasum`/`sha256sum`,
+`Get-FileHash`) antes de executar qualquer coisa do pacote, extrai só `python/` e o instalador para
+uma pasta temporária e roda `python -I nightmare_install.py`. Pasta padrão: `C:\Games\sotn-nightmare`,
+`~/Games/sotn-nightmare` ou `~/.local/share/sotn-nightmare`. Na pasta ficam `Jogar SOTN Nightmare.command`
+/ `jogar-sotn-nightmare.sh` (+ `.desktop`) / `Jogar SOTN Nightmare.bat`, ou os atalhos do Inno.
+
+## Distribuição futura por HTTPS (opcional)
+
+`nightmare_install.py instalar --url https://.../SOTN-Nightmare-X-plat.zip --sha256 <sha>`, ou um
+`nightmare-distribuicao.json` ao lado do instalador (copie o exemplo). Sem URL e SHA256 fixado, não
+há rede. Só `https://` (redirecionamentos para http são recusados), o nome precisa ser de um pacote e
+o download é descartado se o SHA256 não bater. Nenhum endereço está no código. O uso natural é o
+launcher instalado chamar `app/installer/nightmare/nightmare_install.py instalar --url ... --sha256 ... --destino <pasta> --sim`
+depois de fechar o jogo.
+
+## Testes (rodam no Mac, sem rede)
+
+```sh
+python3 installer/nightmare/tests/test_nightmare_install.py -v
+```
+
+Montam stages sintéticos (texto, sem jogo nem binário; o "Python do jogo" é um script que repassa ao
+Python dos testes) e cobrem: pacote determinístico e verificável; instalação nova (e o atalho
+abrindo o launcher com o `PYTHONPATH` certo); atualização com `data/` intacta byte a byte e com as
+mesmas datas; reparo; caminho preservado; recusa de pacote corrompido, adulterado com somas refeitas,
+truncado, sem somas, com conteúdo perigoso, de outro produto/plataforma/formato; não misturar com
+o upstream; falha no meio da troca devolvendo a versão anterior; recuperação de instalação
+interrompida; HTTPS com rede simulada; linha de comando; `instalar.command`/`instalar.sh` de ponta a
+ponta; o `.iss` e os BOMs. Precisam de Python 3.8+.
+
+## Limites
+
+- O runtime Python de macOS/Linux não existe no upstream: o build do fork precisa fornecê-lo (e o
+  launcher precisa rodar nessas plataformas). Este instalador só o exige e o usa.
+- Nada é assinado: o Gatekeeper do macOS e o SmartScreen avisam (como no upstream). No macOS Apple
+  Silicon, o runtime precisa ao menos de assinatura ad hoc.
+- Os testes de Windows (`instalar.ps1`, `.iss` compilado) não rodam no Mac: o teste do Inno só
+  confere o texto e o BOM. Rode o `scripts/test_installer.py` do upstream adaptado para o `.iss`.
+- A janela Tk não tem teste automático (a lógica que ela chama tem). O Python embeddable do Windows
+  não tem Tk: lá o `instalar.bat` usa o terminal.
+- Sem desinstalador fora do Inno (no macOS/Linux, apagar a pasta; `data/` é dos dados do jogador).
+- Uma atualização de `python/` com o jogo aberto falha no Windows (arquivos travados): a versão
+  anterior volta e a mensagem pede para fechar o jogo.
+- O instalador Python usa uma trava por destino. Feche o jogo antes de iniciar o Inno Setup.

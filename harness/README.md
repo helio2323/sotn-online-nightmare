@@ -5,6 +5,28 @@ Headless SOTN games for testing, plus the tests that drive them.
 ## Files
 | File | What it does |
 |---|---|
+| `nightmare.py` | Nightmare Edition campaign scaling, once per worker with the player’s Ultimate 1.5 disc. |
+| `nightmare_art.py` | Read guest frames from the local disc into the stage renderer. |
+| `nightmare_caverns.py` | Water, mine and crypt encounters with safe passage between landings. |
+| `nightmare_surprises.py` | Return conditions and optional encounters outside arenas. |
+| `nightmare_poses.py` | Assemble joint sprites for multi-part guards at load time. |
+| `nightmare_patrols.py` | Mid-castle moves, return encounters and recovery windows. |
+| `nightmare_arena.py` | V5 reinforcements and native reward timing in the Laboratory. |
+| `nightmare_boss_art.py` | Compact per-arena sprite banks for boss reinforcements from the local disc. |
+| `nightmare_inverted_plan.py` | Survey, party choices and second-castle reinforcements. |
+| `nightmare_inverted.py` | Inverted room bindings, stage banks, child guards and floor positions. |
+| `test_inverted_plan.py` | Offline survey and scale invariants. |
+| `test_nightmare_reserve.py` | Shared Galamoth and Dracula health beyond the 16-bit bar. |
+| `test_nightmare_escorts.py` | Inverted escort stats, native phase changes and final transitions on independent cores. |
+| `test_nightmare_inverted.py` | Live checks for 73 party variations in the inverted castle. |
+| `nightmare_waves.py` | V5 arena triggers, shared boss moves and release of the original fight. |
+| `nightmare_encounters.py` | Patrols, attack tells and projectiles for routed encounters. |
+| `nightmare_visitors.py` | Visiting enemies with host-directed movement and native collision. |
+| `nightmare_native.py` | Guarded room spawns, sprite pages and solo volley logic for Ultimate actors in their own stage. |
+| `nightmare_v5.py` | Approved normal-castle encounter parties, stats and choreography. |
+| `test_nightmare_waves.py` | Scripted arena falls, replicated party and native victory checks across UDP cores. |
+| `test_nightmare_keep.py` | Stair approach, shared guards, native ending and landing after the rescue. |
+| `test_nightmare_campaign.py` | V5 checks on one, two and three cores, including native actors and the Normal Version control. |
 | `bots.py` | Scripted players. |
 | `categories.py` | The test categories, which source files touch which, and the PR gate's list (D179). |
 | `commands.py` | Registers the launcher checks, UI flows and patcher test with the runner. |

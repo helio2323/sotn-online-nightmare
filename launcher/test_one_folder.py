@@ -112,6 +112,19 @@ def main():
         check(left == sorted(["launcher.log", move.NOTE]) and str(new) in (old / move.NOTE).read_text(),
               f"the old folder keeps a note saying where everything went (and its old log): {left}")
         check(not move.needed(), "and it moves once")
+
+        # An installed fork must neither inherit a dev checkout's data path
+        # nor move the original installation or fetch its Windows updater.
+        import update
+        fork = tmp / "Nightmare"
+        fork.mkdir()
+        (fork / "nightmare-install.json").write_text('{"produto":"sotn-online-nightmare"}')
+        (old / "settings.json").write_text("{}")
+        os.environ["COOP_INSTALL_ROOT"] = str(fork)
+        check(not move.needed(), "Nightmare leaves the upstream profile alone")
+        os.environ["COOP_DATA"] = str(old)
+        check(paths.data_dir() == fork / "data", "the installed fork uses its own saves")
+        check(not update.Checker({}, "0.0.0").wanted(), "do not update a fork with the upstream installer")
     print(f"\n{'all passed' if not failures else f'{len(failures)} FAILED'}")
     return 1 if failures else 0
 

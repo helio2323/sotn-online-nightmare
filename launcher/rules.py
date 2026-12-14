@@ -100,7 +100,7 @@ LEVELS = tuple(n for n, _ in DIFFICULTIES) + (CUSTOM,)
 # 3 and 4 (M17) are a choice, so a two-player castle plays as before.
 MAX_PLAYERS = (2, 3, 4)
 MAX_PLAYERS_HINT = "Online. With 3 or 4, anyone with the room code can drop in while you play."
-DEFAULTS = {"difficulty": "Medium", "max_players": 2, **{s[0]: s[3] for s in SLIDERS}, **{t[0]: t[3] for t in TOGGLES},
+DEFAULTS = {"edition": "normal", "difficulty": "Medium", "max_players": 2, **{s[0]: s[3] for s in SLIDERS}, **{t[0]: t[3] for t in TOGGLES},
             **{u[0]: u[3] for u in ULTIMATE}, "remap_map": {}}
 # The settings screen's groups, in order: (heading, the rules under it)
 GROUPS = (
@@ -162,6 +162,11 @@ def clean(stored):
     for key, *_, choices, _ in ULTIMATE:
         if stored.get(key) in [c[0] for c in choices]:
             out[key] = stored[key]
+    if stored.get("edition") == "nightmare":
+        # V5 owns the multipliers. A second damage/HP preset would stack.
+        out["edition"] = "nightmare"
+        out["max_players"] = min(out["max_players"], 3)
+        set_difficulty(out, "Medium")
     if "alucard_stats" not in stored and stored.get("growth") is False:
         out["alucard_stats"] = False  # a castle from before the split: growth was both
     remap = stored.get("remap_map")
@@ -253,6 +258,8 @@ def changed(rules):
     rules = clean(rules)
     level = rules["difficulty"]
     out = [] if level == "Medium" else [f"{level} difficulty"]
+    if rules["edition"] == "nightmare":
+        out.insert(0, "Nightmare Edition")
     if rules["max_players"] != 2:
         out.append(f"Up to {rules['max_players']} players")
     if level == CUSTOM:

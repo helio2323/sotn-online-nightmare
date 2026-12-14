@@ -1757,6 +1757,9 @@ class Launcher:
     def other_versions(self):
         """Options › Help › Install another version (design/older-versions.md): back to an earlier
         release when a new one breaks something for a player, or forward again."""
+        if paths.nightmare_install():
+            self.ui.message("Nightmare Edition", "Use the Nightmare installer to update this copy.")
+            return
         import update
         if not paths.install_root() and not ANDROID and not os.environ.get("COOP_RELEASES_URL"):
             self.ui.message("Install another version", "This copy wasn't installed (a developer's checkout): use git instead.")
@@ -1802,6 +1805,9 @@ class Launcher:
 
     def check_updates(self):
         """Help › Check for updates: now, whatever the hour."""
+        if paths.nightmare_install():
+            self.ui.message("Nightmare Edition", "Use the Nightmare installer to update this copy.")
+            return
         import update
         release = self.ui_wait("Checking for updates", "On GitHub.", lambda progress: update.latest(self.updates.url))
         if release is None:
@@ -2369,6 +2375,8 @@ class Launcher:
             if self.menus:
                 from ui.screens.nightmare import default_id
                 default = default_id(self.settings)
+                if library.is_ultimate(library.get(self.settings, default)):
+                    rules.update(edition="nightmare", max_players=3)
                 mode = dict(mode or {}, preset=default, presets=[(None, library.PLAIN)] + [(g["id"], library.name(g)) for g in library.discs(self.settings)])
             if self.new_castle_settings(name or "New castle", rules, mode) is None:
                 continue  # back: to its name
@@ -2378,6 +2386,8 @@ class Launcher:
                 castle, fresh = self.new_boss_rush(name or None), False
             else:
                 castle, fresh = Castle.new(name=name or None), True
+            if not library.is_ultimate(library.current(self.settings)) or not fresh:
+                rules["edition"] = "normal"
             castle.set_rules(castle_rules.clean(rules))
             return castle, fresh
 

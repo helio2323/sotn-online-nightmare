@@ -22,7 +22,7 @@ LOGS = {"launcher.log", "launcher-errors.log", "session.log"}  # this run's are 
 
 def needed():
     root = paths.install_root()
-    if not root or os.environ.get("COOP_DATA"):
+    if not root or paths.nightmare_install(root) or os.environ.get("COOP_DATA"):
         return False
     old, new = paths.old_data_dir(), root / "data"
     return (old / "settings.json").exists() and not (new / "settings.json").exists()

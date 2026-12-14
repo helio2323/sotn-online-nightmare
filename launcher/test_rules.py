@@ -91,8 +91,13 @@ def main():
     rules.set_difficulty(r, "Custom")
     check(rules.next_difficulty(r, 1) == "Custom" and rules.next_difficulty(rules.clean({"difficulty": "Easy"}), -1) == "Easy",
           "and they stop at the ends")
+    check(rules.clean({})["edition"] == "normal" and rules.clean({"edition": "bad"})["edition"] == "normal",
+          "old saves and unknown editions keep original game rules")
+    night = rules.clean({"edition": "nightmare", "max_players": 4, "difficulty": "Nightmare"})
+    check(night["max_players"] == 3 and rules.encode(night)[:5] == (0, 0, 0, 0, 0)
+          and rules.changed(night)[0] == "Nightmare Edition", "V5 never stacks with the classic multipliers")
     grouped = [k for _, keys in rules.GROUPS + (rules.ULTIMATE_GROUP,) for k in keys]  # (Ultimate's: on its castles)
-    check(sorted(grouped) == sorted(k for k in rules.DEFAULTS if k not in ("remap_map", "difficulty", "max_players")) and len(grouped) == len(set(grouped)),
+    check(sorted(grouped) == sorted(k for k in rules.DEFAULTS if k not in ("remap_map", "edition", "difficulty", "max_players")) and len(grouped) == len(set(grouped)),
           "every rule is in one group of the settings screen")
     check(rules.clean({})["max_players"] == 2 and rules.clean({"max_players": 4})["max_players"] == 4 and
           rules.clean({"max_players": 9})["max_players"] == 2 and "Up to 3 players" in rules.changed({"max_players": 3}),

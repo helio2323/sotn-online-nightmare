@@ -28,13 +28,22 @@ import os
 from pathlib import Path
 
 
+def nightmare_install(root=None):
+    """The fork has its own saves and release channel, including on Unix."""
+    if root is None:
+        root = install_root()
+    return bool(root and (root / "nightmare-install.json").is_file())
+
+
 def install_root():
     """The folder the player installed to (it holds app/ and python/), or None in a dev checkout.
     COOP_INSTALL_ROOT stands in for it (tests)."""
     if os.environ.get("COOP_INSTALL_ROOT"):
         return Path(os.environ["COOP_INSTALL_ROOT"])
     root = Path(__file__).resolve().parent.parent.parent
-    return root if (root / "python" / "pythonw.exe").exists() and (root / "app").is_dir() else None
+    if (root / "app").is_dir() and (nightmare_install(root) or (root / "python" / "pythonw.exe").exists()):
+        return root
+    return None
 
 
 def old_data_dir():
@@ -44,7 +53,9 @@ def old_data_dir():
 
 
 def data_dir():
-    if os.environ.get("COOP_DATA"):
+    if nightmare_install():
+        d = install_root() / "data"
+    elif os.environ.get("COOP_DATA"):
         d = Path(os.environ["COOP_DATA"])
     elif install_root() and not os.environ.get("COOP_DATA_OLD"):  # (COOP_DATA_OLD: the move from Documents failed)
         d = install_root() / "data"

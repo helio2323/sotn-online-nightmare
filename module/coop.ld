@@ -20,6 +20,6 @@ SECTIONS {
         *(COMMON)
         . = ALIGN(4);
     }
-    ASSERT(. <= 0x80300000, "the module runs into the character blobs (link.h CHAR_BLOB_ADDR)")
+    ASSERT(. <= 0x802FF000, "the module runs into Nightmare graphics descriptors (harness/nightmare_native.py)")
     /DISCARD/ : { *(.MIPS.abiflags) *(.reginfo) *(.pdr) *(.comment) *(.gnu.attributes) }
 }

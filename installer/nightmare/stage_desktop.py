@@ -1,0 +1,67 @@
+"""Stage a local macOS or Linux release from clean runtime and patch inputs.
+
+Only named files from the upstream release are used. Never point the packager
+at an installed game or at the directory containing a player's discs.
+"""
+import argparse
+from pathlib import Path
+from shutil import copy2, copytree, ignore_patterns
+
+ROOT = Path(__file__).resolve().parents[2]
+IGNORE = ignore_patterns("__pycache__", "*.pyc", ".DS_Store", "._*", ".git", "*.log")
+
+
+def stage(folder, release, runtime, wheels, core):
+    if folder.exists():
+        raise ValueError("Choose a new staging directory")
+    if core.suffix not in (".dylib", ".so"):
+        raise ValueError("Expected a macOS or Linux SwanStation core")
+    if not (runtime / "bin/python3").is_file():
+        raise ValueError("Expected a standalone CPython runtime")
+    folder.mkdir(parents=True)
+    python = folder / "python"
+    copytree(runtime, python, ignore=IGNORE)
+    site, = (python / "lib").glob("python3.*/site-packages")
+    copytree(wheels, site, dirs_exist_ok=True, ignore=IGNORE)
+    app = folder / "app"
+
+    def add(source, dest=None):
+        target = app / (dest or source.relative_to(ROOT))
+        target.parent.mkdir(parents=True, exist_ok=True)
+        copy2(source, target)
+
+    for name in ("env.example.toml", "NOTICE", "LICENSE", "launcher/ultimate_builder.mjs"):
+        add(ROOT/name)
+    for name in ("emu", "session", "coop_env", "module", "savestates", "bots"):
+        add(ROOT/f"harness/{name}.py")
+    for source in (ROOT/"harness").glob("nightmare*.py"):
+        add(source)
+    for name in ("launcher", "link", "patcher"):
+        for source in (ROOT/name).glob("*.py"):
+            if not source.name.startswith("test_"):
+                add(source)
+    for name in ("launcher/assets", "launcher/ui"):
+        copytree(ROOT/name, app/name, ignore=IGNORE)
+    copytree(ROOT/"licenses", app/"LICENSES", ignore=IGNORE)
+    for name in ("bios/openbios-fast.bin", "bios/openbios.bin", "build/coop/coop.map",
+                 "config/symbols.us.txt", "config/symbols.us.main.txt", "config/symbols.us.dra.txt"):
+        add(release/name, name)
+    for source in (release/"patcher").rglob("*"):
+        if source.is_file() and source.suffix in (".json", ".bps", ".ppf"):
+            add(source, source.relative_to(release))
+    for required in ("manifest.json", "sotn-coop.bps", "sotn-coop-ultimate-1.5.bps", "mods/ultimate.json"):
+        if not (app/"patcher"/required).is_file():
+            raise ValueError(f"Missing patch input: {required}")
+    add(core, "bin/swanstation_libretro"+core.suffix)
+    (app/"env.toml").write_text(
+        '[paths]\nrepo = "."\ndisks = ".env/out/disc"\nenv = ".env"\n'
+        f'[tools]\nswanstation_core = "bin/swanstation_libretro{core.suffix}"\n'
+        'bios_dir = "bios"\nsavestates = ".env/savestates"\nout = ".env/out"\n',
+        encoding="utf-8")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for key in ("folder", "release", "runtime", "wheels", "core"):
+        parser.add_argument("--"+key, type=Path, required=True)
+    stage(**vars(parser.parse_args()))

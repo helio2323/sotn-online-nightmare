@@ -55,6 +55,7 @@ rm -rf "$STAGE"/python/Lib/site-packages/certifi*
 
 A="$STAGE/app"
 cp "$MOD"/harness/{emu,session,coop_env,module,savestates,bots}.py "$A/harness/"
+cp "$MOD"/harness/nightmare*.py "$A/harness/"
 cp "$MOD"/launcher/*.py "$A/launcher/"
 cp -r "$MOD/launcher/assets" "$A/launcher/"
 cp -r "$MOD/launcher/ui" "$A/launcher/" && find "$A/launcher/ui" -name __pycache__ -prune -exec rm -rf {} +   # the menus in the game's style
