@@ -4,6 +4,8 @@ from jardim import *
 def check():
     with emu.Emu(cue) as e:
         g = Garden(e)
+        assert g.idx == 1 and not g.harm
+        g.set_harm(True)  # Only the separate contact regression enables this.
         for i in range(4):
             g.load(0, CONTACT_X[i])
             for _ in range(25):
@@ -60,9 +62,9 @@ def check():
                 )
                 g.load(r["id"], x, y)
                 g.lock = 0
-                print(r["id"], side, to, g.near(), e.snapshot()["world_y"])
-                assert g.near() and g.near()[1] == to
-                g.tick(g.near()[0])
+                print(r["id"], side, to, g.exits(), e.snapshot()["world_y"])
+                assert to in g.exits().values()
+                g.tick(next(k for k, v in g.exits().items() if v == to))
                 assert g.idx == to and e.read("g_Tilemap") == B
                 count += 1
         assert count == 22

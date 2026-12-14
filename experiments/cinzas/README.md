@@ -5,6 +5,7 @@ This manual fixture requires an existing Ultimate Co-op installation with the 8 
 | Path | Purpose |
 |---|---|
 | jardim.py | Boots a temporary solo session, installs the current tile layer, assigns native contact boxes and runs the room controls. |
+| percurso.py | Walks all 22 directed passages with directional inputs only, starting in room 01. Checks HP on every frame. |
 | validar.py | Tests HP, clean traversal, jumping and the 22 directed transitions in the emulator. Emits screenshots in the working directory. |
 | atlas.json | Room geometry, collision runs, actor foot positions and exits. Room 0 isolates all four contact tests. |
 | tiles/ | Original graphics for each scene. In row order, one CLUT index per tile, then a 256 × 16 BGR555 palette bank, then four horizontal 4bpp pages. |

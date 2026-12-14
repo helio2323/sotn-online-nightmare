@@ -11,7 +11,11 @@ here = Path(__file__).resolve().parent
 base = Path(os.environ.get("JARDIM_GAME_DIR", here.parent / "ultimate-coop"))
 cue = next((base / "data/game-discs").glob("*/sotn_ultimate*.cue"))
 states = next((base / "app/.env/savestates").glob("sotn_ultimate*"))
-assets = here if (here / "tiles").exists() else base.parent / "Planejamento/Jardim-das-Cinzas/Jardim-v2"
+assets = (
+    here
+    if (here / "tiles").exists()
+    else base.parent / "Planejamento/Jardim-das-Cinzas/Jardim-v2"
+)
 data = json.loads((assets / "atlas.json").read_text())
 rooms = [data["test"], *data["rooms"]]
 # Isolated solo, Alucard only. Reserve the empty co-op Maria slot in the 8 MB extension.
@@ -136,14 +140,16 @@ class Garden:
     def __init__(self, e):
         self.e = e
         self.seed = boot(e)
-        self.harm = True
-        self.load(0)
+        self.harm = False
+        self.load(1)
 
     def load(self, idx, x=None, y=None, keep=False):
         prev = self.e.snapshot()["hp"] if keep else 85
         self.idx = idx
         self.room = rooms[idx]
         self.width, self.height = self.room["w"] * 256, self.room["h"] * 256
+        if idx == 1 and x is None and y is None:
+            x, y = 104, 135
         spawn(self.e, self.seed, idx, x or 48, y)
         residents(self.e, self.room)
         self.e.write(emu.SYMBOLS["g_Status"] + 0x23C + self.e.status_shift(), prev, "i")
@@ -158,22 +164,55 @@ class Garden:
         for i in range(len(self.room["enemies"])):
             self.e.write(self.e.entity(88 + i), int(value), "H", 0x3C)
 
-    def near(self):
+    def exits(self):
+        """Read pad directions at the passage. Shafts can be used from below."""
         s = self.e.snapshot()
         x, feet = s["world_x"], s["world_y"] + 25
+        doors = {}
         for side, offset, to in self.room["doors"]:
             if not isinstance(to, int):
                 continue
-            if side == "l" and x <= 30 and abs(feet - offset) < 44:
-                return "left", to
-            if side == "r" and x >= self.width - 30 and abs(feet - offset) < 44:
-                return "right", to
-            if abs(x - offset) <= 36:
-                if side == "u" and feet <= 205:
-                    return "up", to
-                if side == "d" and feet >= self.height - 80:
-                    return "down", to
-        return None
+            if side in ("l", "r"):
+                distance = x if side == "l" else self.width - x
+                if distance <= 34:
+                    if abs(feet - offset) < 46 or self.height == 256:
+                        doors["left" if side == "l" else "right"] = to
+                    elif feet >= offset + 46:
+                        # An optional ascent at the far wall for the high balcony.
+                        doors["up"] = to
+                    elif feet <= offset - 46:
+                        doors["down"] = to
+            elif abs(x - offset) <= 40:
+                if side == "u":
+                    doors["up"] = to
+                elif side == "d":
+                    doors["down"] = to
+        return doors
+
+    def hint(self):
+        labels = {"up": "↑", "down": "↓", "left": "←", "right": "→"}
+        options = self.exits()
+        if options:
+            return "     ".join(
+                f"{labels[key]}  {v:02} {rooms[v]['name']}"
+                for key, v in options.items()
+            )
+        # Keep the direction of every connected room visible between doors.
+        hints = []
+        x = self.e.snapshot()["world_x"]
+        for side, offset, dest in self.room["doors"]:
+            if not isinstance(dest, int):
+                continue
+            if side in ("l", "r"):
+                arrow = "←" if side == "l" else "→"
+                where = (
+                    (" alto" if offset == 224 else " piso") if self.height > 256 else ""
+                )
+            else:
+                arrow = ("←" if offset < x else "→") + (" ↑" if side == "u" else " ↓")
+                where = " abertura"
+            hints.append(f"{arrow}{where}  {dest:02}")
+        return "       ".join(hints)
 
     def enter(self, to):
         side, off, _ = next(d for d in rooms[to]["doors"] if d[2] == self.idx)
@@ -194,10 +233,13 @@ class Garden:
         if prev["hp"] <= 0 or prev["stage"] != 12 or e.read("g_Tilemap") != B:
             self.load(self.idx)
             return
-        door = self.near()
-        if not self.lock and door and door[0] in pad.split("+") and "cross" not in pad:
-            self.enter(door[1])
-            return
+        buttons = set(pad.split("+"))
+        if not self.lock and "cross" not in buttons:
+            doors = self.exits()
+            for direction in ("up", "down", "left", "right"):
+                if direction in doors and direction in buttons:
+                    self.enter(doors[direction])
+                    return
         e.step(1, pad)
         s = e.snapshot()
         if s["hp"] < prev["hp"]:
@@ -229,7 +271,9 @@ def play(demo=False):
     screen = pg.display.set_mode(
         (768, min(800, pg.display.get_desktop_sizes()[0][1] - 92)), pg.RESIZABLE
     )
-    pg.display.set_caption("Nightmare   •   Jardim das Cinzas   |   Teste local")
+    pg.display.set_caption(
+        "Nightmare   •   Jardim das Cinzas   |   Exploração sem dano"
+    )
     font = pg.font.SysFont("arial", 15, True)
     small = pg.font.SysFont("arial", 14)
     title = pg.font.SysFont("georgia", 19)
@@ -243,7 +287,6 @@ def play(demo=False):
     last = set()
     with emu.Emu(cue, audio=True) as e:
         g = Garden(e)
-        sample = -1
         count = 0
         while True:
             command = None
@@ -262,23 +305,12 @@ def play(demo=False):
             buttons = set(pads.mask(0, pg.key.get_pressed()).split("+")) - {""}
             fresh = buttons - last
             last = buttons
-            if command in ("1", "2", "3", "4") or fresh & {"r2", "l2"}:
-                sample = (
-                    int(command) - 1
-                    if command in ("1", "2", "3", "4")
-                    else (sample + (1 if "r2" in fresh else -1)) % 4
-                )
-                g.load(0, CONTACT_X[sample])
-            elif command == "0":
-                g.load(0)
-            elif command == "r" or "start" in fresh:
+            if command == "r" or "start" in fresh:
                 g.load(g.idx)
-            elif command == "h" or "select" in fresh:
-                g.set_harm(not g.harm)
             elif command == "e" or "r1" in fresh:
-                g.load((g.idx + 1) % 13)
+                g.load(g.idx % 12 + 1)
             elif command == "q" or "l1" in fresh:
-                g.load((g.idx - 1) % 13)
+                g.load((g.idx - 2) % 12 + 1)
             pad = "+".join(
                 sorted(
                     buttons
@@ -294,7 +326,7 @@ def play(demo=False):
                     }
                 )
             )
-            g.tick("right" if demo else pad)
+            g.tick("" if demo else pad)
             audio.push(e.take_audio())
             w, h, fmt, pitch, buf = e.raw_frame()
             frame = gameview.frame_surface(frame, fmt, pitch, h)
@@ -313,35 +345,32 @@ def play(demo=False):
                 screen.blit(a, (x - a.get_width() if right else x, y))
 
             label(f"{g.idx:02}    {g.room['name']}", 14, 7, title, "#f1d195")
-            door = g.near()
-            msg = f"{e.snapshot()['hp']} HP" if not g.grace else g.last_hit
-            if door:
-                arrow = dict(left="←", right="→", up="↑", down="↓")[door[0]]
-                msg = arrow + "   " + rooms[door[1]]["name"] + "      " + msg
             label(
-                msg + "    •    " + ("Dano ativo" if g.harm else "Sem dano"),
+                f"{e.snapshot()['hp']} HP    •    Sem dano",
                 width - 14,
                 10,
                 font,
-                "#ffc3a1" if g.grace else "#9ce4c6",
+                "#9ce4c6",
                 True,
             )
             label(
-                "Q / E   Salas     •     1–4   Criaturas     •     H   Dano     •     Z   Pular     •     R   Reiniciar     •     Esc   Sair",
+                "Passagens     " + g.hint(),
                 12,
-                dh + 40,
+                dh + 39,
+                font,
+                "#f1d195" if g.exits() else "#c3b8db",
             )
             label(
-                "Controle     L1 / R1   Salas        L2 / R2   Criaturas        Select   Dano        Start   Reiniciar",
+                "Direcional   Andar e entrar     •     Z / X do controle   Pular     •     Q E / L1 R1   Salas     •     R / Start   Reiniciar",
                 12,
-                dh + 58,
+                dh + 59,
                 small,
                 "#baafc9",
             )
             pg.display.flip()
             count += 1
             if demo and count == 65:
-                pg.image.save(screen, "janela.png")
+                pg.image.save(screen, "explorar.png")
                 audio.close()
                 return
             clock.wait()
