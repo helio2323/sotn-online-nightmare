@@ -13,8 +13,12 @@ atualização troca `app/` e `python/` e **nunca mexe em `data/`**.
 | `build_windows_setup.py` + `windows_setup.c` | Executável x64 único que inclui o ZIP validado e executa o instalador com o Python privado. |
 | `instalar.bat` + `instalar.ps1` | inicializador Windows sem Inno (o caminho oficial continua sendo o `.exe`) |
 | `sotn-nightmare.iss` | o `installer/sotn-coop.iss` do upstream adaptado (AppId próprio, PT-BR) |
-| `nightmare-distribuicao.exemplo.json` | modelo, vazio, da distribuição futura por HTTPS |
+| `nightmare-distribuicao.exemplo.json` | exemplo de configuração para downloads pelo Python |
 | `tests/test_nightmare_install.py` | testes com pacotes sintéticos |
+
+## Instaladores pela internet
+
+A [página da Beta v0.1](https://vmi2988659.contaboserver.net/nightmare/) oferece assistentes leves para os três sistemas. Veja [como gerar os clientes](online/README.md). Eles verificam o download da versão escolhida antes de iniciar o instalador local. Os dois fluxos usam a mesma regra de preservação da pasta `data/`.
 
 ## O pacote
 

@@ -1,0 +1,185 @@
+// Native downloader. Only start the exact release pinned at build time.
+#define _UNICODE
+#include <windows.h>
+#include <winhttp.h>
+#include <wincrypt.h>
+#include <shlobj.h>
+#include <commctrl.h>
+#include <stdio.h>
+#include <wchar.h>
+#define DONE (WM_APP+1)
+#define UPDATE (WM_APP+2)
+#define TOTAL @SIZE@
+static const wchar_t title[]=L"Nightmare Edition  /  Beta v0.1";
+static HWND win, folder, pick, action, bar, label;
+static wchar_t dest[MAX_PATH];
+static BOOL busy, ready;
+static HFONT font, heading;
+
+static int download(const wchar_t *path) {
+    HINTERNET session=NULL, conn=NULL, req=NULL;
+    HCRYPTPROV provider=0;
+    HCRYPTHASH hash=0;
+    HANDLE file=INVALID_HANDLE_VALUE;
+    DWORD status=0, length=sizeof(status), count=0, got, written;
+    BYTE bytes[65536], digest[32];
+    wchar_t hex[65];
+    int result=1;
+    session=WinHttpOpen(L"Nightmare/0.1",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,NULL,NULL,0);
+    if (!session) goto done;
+    WinHttpSetTimeouts(session,15000,15000,30000,60000);
+    conn=WinHttpConnect(session,L"@HOST@",443,0);
+    if (!conn) goto done;
+    req=WinHttpOpenRequest(conn,L"GET",L"@PATH@",NULL,NULL,NULL,WINHTTP_FLAG_SECURE);
+    DWORD policy=WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
+    if (!req || !WinHttpSetOption(req,WINHTTP_OPTION_REDIRECT_POLICY,&policy,sizeof(policy)) ||
+        !WinHttpSendRequest(req,NULL,0,NULL,0,0,0) || !WinHttpReceiveResponse(req,NULL) ||
+        !WinHttpQueryHeaders(req,WINHTTP_QUERY_STATUS_CODE|WINHTTP_QUERY_FLAG_NUMBER,NULL,&status,&length,NULL)
+        || status!=200) goto done;
+    result=2;
+    file=CreateFileW(path,GENERIC_WRITE,0,NULL,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,NULL);
+    if (file==INVALID_HANDLE_VALUE || !CryptAcquireContextW(&provider,NULL,NULL,PROV_RSA_AES,CRYPT_VERIFYCONTEXT)
+        || !CryptCreateHash(provider,CALG_SHA_256,0,0,&hash)) goto done;
+    for (;;) {
+        if (!WinHttpReadData(req,bytes,sizeof(bytes),&got)) {result=1; goto done;}
+        if (!got) break;
+        if (got>TOTAL-count || !CryptHashData(hash,bytes,got,0) ||
+            !WriteFile(file,bytes,got,&written,NULL) || written!=got) goto done;
+        count+=got;
+        PostMessageW(win,UPDATE,(WPARAM)((ULONGLONG)count*92/TOTAL),0);
+    }
+    result=3;
+    length=sizeof(digest);
+    if (count!=TOTAL || !CryptGetHashParam(hash,HP_HASHVAL,digest,&length,0) || length!=32) goto done;
+    for (int i=0;i<32;i++) swprintf(hex+2*i,3,L"%02x",digest[i]);
+    if (!wcscmp(hex,L"@SHA@")) result=0;
+done:
+    if (file!=INVALID_HANDLE_VALUE) CloseHandle(file);
+    if (hash) CryptDestroyHash(hash);
+    if (provider) CryptReleaseContext(provider,0);
+    if (req) WinHttpCloseHandle(req);
+    if (conn) WinHttpCloseHandle(conn);
+    if (session) WinHttpCloseHandle(session);
+    return result;
+}
+
+static DWORD WINAPI install(void *unused) {
+    wchar_t tmp[MAX_PATH],dir[MAX_PATH],path[MAX_PATH],suffix[50],cmd[1024];
+    GUID id;
+    DWORD result=2, n=GetTempPathW(MAX_PATH,tmp);
+    if (!n || n+70>=MAX_PATH || CoCreateGuid(&id)!=S_OK || !StringFromGUID2(&id,suffix,50)) goto finish;
+    swprintf(dir,MAX_PATH,L"%lsNightmare-%ls",tmp,suffix);
+    if (!CreateDirectoryW(dir,NULL)) goto finish;
+    swprintf(path,MAX_PATH,L"%ls\\setup.exe",dir);
+    result=download(path);
+    if (!result) {
+        PostMessageW(win,UPDATE,96,0);
+        STARTUPINFOW startup={0};
+        PROCESS_INFORMATION child={0};
+        startup.cb=sizeof(startup);
+        swprintf(cmd,1024,L"\"%ls\" --sem-gui --sim --destino \"%ls\"",path,dest);
+        result=4;
+        if (CreateProcessW(path,cmd,NULL,NULL,FALSE,CREATE_NO_WINDOW,NULL,dir,&startup,&child)) {
+            DWORD code;
+            WaitForSingleObject(child.hProcess,INFINITE);
+            if (GetExitCodeProcess(child.hProcess,&code) && !code) result=0;
+            CloseHandle(child.hProcess);
+            CloseHandle(child.hThread);
+        }
+    }
+    DeleteFileW(path);
+    RemoveDirectoryW(dir);
+finish:
+    PostMessageW(win,DONE,result,0);
+    return 0;
+}
+
+static HWND control(LPCWSTR cls,LPCWSTR text,DWORD style,int x,int y,int w,int h,int id) {
+    HWND child=CreateWindowW(cls,text,WS_VISIBLE|WS_CHILD|style,x,y,w,h,win,(HMENU)(INT_PTR)id,NULL,NULL);
+    SendMessageW(child,WM_SETFONT,(WPARAM)(id==10?heading:font),TRUE);
+    return child;
+}
+static LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM w,LPARAM l) {
+    if (msg==WM_CLOSE && busy) return 0;
+    if (msg==WM_DESTROY) {PostQuitMessage(0);return 0;}
+    if (msg==WM_COMMAND && !busy) {
+        if (LOWORD(w)==1 && !ready) {
+            BROWSEINFOW info={0};
+            info.hwndOwner=h;
+            info.lpszTitle=L"Escolha uma pasta vazia ou uma instalação anterior do Nightmare.";
+            info.ulFlags=BIF_USENEWUI|BIF_RETURNONLYFSDIRS;
+            LPITEMIDLIST pidl=SHBrowseForFolderW(&info);
+            wchar_t selected[MAX_PATH];
+            if (pidl && SHGetPathFromIDListW(pidl,selected)) SetWindowTextW(folder,selected);
+            if (pidl) CoTaskMemFree(pidl);
+        } else if (LOWORD(w)==2 && ready) {
+            ShellExecuteW(h,L"open",dest,NULL,NULL,SW_SHOWNORMAL);
+        } else if (LOWORD(w)==2) {
+            int len=GetWindowTextLengthW(folder);
+            GetWindowTextW(folder,dest,MAX_PATH);
+            if (len<4 || len>200 || dest[1]!=L':' || dest[2]!=L'\\' || wcschr(dest,L'"')) {
+                MessageBoxW(h,L"Escolha uma pasta local válida, com até 200 caracteres.",title,MB_ICONWARNING);
+                return 0;
+            }
+            while (len>3 && dest[len-1]==L'\\') dest[--len]=0;
+            busy=TRUE;
+            EnableWindow(action,FALSE); EnableWindow(folder,FALSE); EnableWindow(pick,FALSE);
+            SetWindowTextW(label,L"Baixando o pacote…");
+            SendMessageW(bar,PBM_SETPOS,0,0);
+            HANDLE thread=CreateThread(NULL,0,install,NULL,0,NULL);
+            if (thread) CloseHandle(thread); else PostMessageW(h,DONE,2,0);
+        }
+        return 0;
+    }
+    if (msg==UPDATE) {
+        if (w==96) SetWindowTextW(label,L"Integridade confirmada. Instalando…");
+        SendMessageW(bar,PBM_SETPOS,w,0);
+        return 0;
+    }
+    if (msg==DONE) {
+        const wchar_t *notes[]={L"Pronto! Abra Jogar SOTN Nightmare na pasta do jogo.",
+            L"Não foi possível baixar. Confira a conexão e tente novamente.",
+            L"Verifique o espaço livre e o acesso à pasta temporária.",
+            L"Arquivo incompleto ou inválido. Nada foi executado.",
+            L"Feche o jogo e escolha uma pasta vazia ou uma instalação do Nightmare."};
+        busy=FALSE;ready=(w==0);
+        SetWindowTextW(label,notes[w<=4?w:4]);
+        EnableWindow(folder,!ready);EnableWindow(pick,!ready);EnableWindow(action,TRUE);
+        SendMessageW(bar,PBM_SETPOS,ready?100:0,0);
+        SetWindowTextW(action,ready?L"Abrir pasta":L"Tentar novamente");
+        return 0;
+    }
+    return DefWindowProcW(h,msg,w,l);
+}
+int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,LPWSTR args,int show) {
+    CoInitializeEx(NULL,COINIT_APARTMENTTHREADED);
+    InitCommonControls();
+    WNDCLASSW wc={0};
+    wc.lpfnWndProc=handle;wc.hInstance=instance;wc.lpszClassName=L"SotnNetSetup";
+    wc.hbrBackground=(HBRUSH)(COLOR_BTNFACE+1);wc.hCursor=LoadCursor(NULL,IDC_ARROW);
+    if (!RegisterClassW(&wc)) return 1;
+    win=CreateWindowW(wc.lpszClassName,title,WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX,
+        (GetSystemMetrics(SM_CXSCREEN)-570)/2,(GetSystemMetrics(SM_CYSCREEN)-375)/2,
+        570,375,NULL,NULL,instance,NULL);
+    if (!win) return 1;
+    font=CreateFontW(-16,0,0,0,400,0,0,0,1,0,0,5,0,L"Segoe UI");
+    heading=CreateFontW(-30,0,0,0,600,0,0,0,1,0,0,5,0,L"Georgia");
+    if (SUCCEEDED(SHGetFolderPathW(NULL,CSIDL_LOCAL_APPDATA,NULL,0,dest)))
+        wcscat_s(dest,MAX_PATH,L"\\SOTN-Nightmare");
+    control(L"STATIC",L"Nightmare Edition",0,22,16,490,40,10);
+    control(L"STATIC",L"Beta v0.1    •    Windows x64    •    Download de 103 MB",0,24,62,510,25,0);
+    control(L"STATIC",L"Pasta de instalação",0,24,101,470,22,0);
+    folder=control(L"EDIT",dest,WS_BORDER|WS_TABSTOP|ES_AUTOHSCROLL,24,128,392,27,0);
+    pick=control(L"BUTTON",L"Alterar…",WS_TABSTOP,426,126,102,30,1);
+    control(L"STATIC",L"Seus saves serão preservados. Na primeira abertura, selecione os seus discos de PlayStation, Saturn e PSP para montar o Ultimate.",0,24,169,506,43,0);
+    bar=control(PROGRESS_CLASSW,NULL,0,24,219,504,16,0);
+    label=control(L"STATIC",L"O download começa quando você confirmar.",0,24,244,503,40,0);
+    action=control(L"BUTTON",L"Baixar e instalar",WS_TABSTOP|BS_DEFPUSHBUTTON,350,283,178,34,2);
+    ShowWindow(win,show);
+    MSG m;
+    while (GetMessageW(&m,NULL,0,0)>0) {
+        if (!IsDialogMessageW(win,&m)) {TranslateMessage(&m);DispatchMessageW(&m);}
+    }
+    CoUninitialize();
+    return 0;
+}
