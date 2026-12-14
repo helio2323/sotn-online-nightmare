@@ -22,6 +22,7 @@ for _f in sorted((ROOT / "link").glob("test_*.py")):  # the NAT matrix and route
 COMMANDS["patcher_round_trip"] = ([str(ROOT / "patcher" / "test_patcher.py")], {})
 COMMANDS["patcher_layer"] = ([str(ROOT / "patcher" / "test_layer.py")], {})
 COMMANDS["sotn_ultimate_nightmare_waves"] = ([str(ROOT / "harness" / "test_nightmare_waves.py"), "{out}"], {})
+COMMANDS["sotn_ultimate_nightmare_reserve"] = ([str(ROOT / "harness" / "test_nightmare_reserve.py"), "{out}"], {})
 COMMANDS["sotn_ultimate_nightmare_inverted"] = ([str(ROOT / "harness" / "test_nightmare_inverted.py"), "{out}"], {})
 COMMANDS["nightmare_inverted_plan"] = ([str(ROOT / "harness" / "test_inverted_plan.py")], {})
 COMMANDS["sotn_ultimate_nightmare_keep"] = ([str(ROOT / "harness" / "test_nightmare_keep.py"), "{out}"], {})

@@ -32,3 +32,49 @@ FLOOR = {
     45: {3: 256, 4: 272},
 }
 PLACEMENTS = {key: (row[3], FLOOR[key[0]][key[1]], 76) for key, row in SWAPS.items()}
+
+
+# 32767 is the engine's indestructible sentinel. Spend any excess on
+# observed damage before allowing the visible, signed 16-bit bar to fall.
+# The invisible stage entity follows ordinary room replication and saves.
+LONG_FIGHTS = {(54, 0): (198, 12000), (56, 16): (379, 10000)}
+RESERVE_SLOT = 150
+RESERVE_TAG = 0x48505256
+BAR = 32766
+
+
+def reserve(e, me, size, body, idle):
+    from struct import pack, pack_into
+    from link.mailbox import ROLE_GUEST
+
+    who, base = LONG_FIGHTS[me.stage, me.room_id]
+    head, ctrl = e.entity(80), e.entity(RESERVE_SLOT)
+    if me.role == ROLE_GUEST:
+        # Local callbacks are not part of the mirrored entity payload.
+        if e.read(ctrl+120) == RESERVE_TAG and e.read(idle) != 0x03e00008:
+            e.write_bytes(idle, pack("<II", 0x03e00008, 0))
+        return
+    if not e.read(head+38, "<H") or e.read(head+58, "<H") != who:
+        return
+    hp = e.read(head+62, "<h")
+    if hp <= 0 or hp > BAR or e.read(head+52) & 256:
+        return
+    if e.read(ctrl+120) != RESERVE_TAG:
+        if size not in (2, 3) or e.read(ctrl+38, "<H"):
+            return
+        total = base*(3 if size == 2 else 6)
+        if total <= BAR:
+            return
+        raw = body(e, 64, 5, 0)
+        pack_into("<I", raw, 52, 0x0c000000)
+        pack_into("<HH", raw, 60, 0, 32767)
+        pack_into("<III", raw, 120, RESERVE_TAG, who, total-BAR)
+        e.write_bytes(idle, pack("<II", 0x03e00008, 0))
+        e.write_bytes(ctrl, raw)
+    if e.read(ctrl+124) != who:
+        return
+    remaining = e.read(ctrl+128)
+    spent = min(remaining, BAR-hp)
+    if spent:
+        e.write(ctrl+128, remaining-spent)
+        e.write(head+62, hp+spent, "<h")

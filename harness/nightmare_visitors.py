@@ -329,6 +329,8 @@ class Visitors:
         # during a warp. Wait for the engine to finish loading the banks.
         if me.flip_x & FLIP_LOADING:
             return
+        if (me.stage, me.room_id) in reverse.LONG_FIGHTS and me.room_frames:
+            reverse.reserve(e, me, size, body, IDLE)
         room = self.surprises.pick(e, me, ROOMS.get((me.stage, me.room_id)))
         if (me.stage, me.room_id) != (7, 88):
             self.rematch = False
