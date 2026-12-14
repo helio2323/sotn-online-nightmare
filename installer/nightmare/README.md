@@ -10,6 +10,7 @@ atualização troca `app/` e `python/` e **nunca mexe em `data/`**.
 | `nightmare_install.py` | o instalador (só stdlib; janela Tk em PT-BR quando há Tk, senão terminal) |
 | `build_package.py` | gera o pacote a partir do stage do release (integração no build) |
 | `instalar.sh` | inicializador macOS (copiado como `instalar.command`) e Linux |
+| `build_windows_setup.py` + `windows_setup.c` | Executável x64 único que inclui o ZIP validado e executa o instalador com o Python privado. |
 | `instalar.bat` + `instalar.ps1` | inicializador Windows sem Inno (o caminho oficial continua sendo o `.exe`) |
 | `sotn-nightmare.iss` | o `installer/sotn-coop.iss` do upstream adaptado (AppId próprio, PT-BR) |
 | `nightmare-distribuicao.exemplo.json` | modelo, vazio, da distribuição futura por HTTPS |
@@ -53,6 +54,13 @@ com python.exe e pythonw.exe. O script gera o arquivo ._pth para o launcher e se
 O diretório NODE_DIST é a distribuição oficial do Node.js v22.23.4 descompactada, com
 LICENSE e bin/node ou node.exe. O build e o instalador conferem os hashes por plataforma.
 Somente esses binários podem passar do limite de 64 MiB por arquivo.
+
+Para gerar o instalador único do Windows, use a pasta de saída do ZIP de Windows x64.
+Com LLVM-MinGW no PATH e Python 3.11 ou superior, rode `python3 "$NM/build_windows_setup.py" "$OUT"`.
+O arquivo terminado em `-setup.exe` funciona sozinho. O arquivo `.exe.sha256` permite conferir a cópia.
+O processo roda na conta do jogador e usa um diretório temporário exclusivo para o interpretador.
+A instalação interativa pede o destino no terminal. Um teste automatizado pode fornecer
+`--sem-gui --sim --destino "C:\Teste local"`. Para uma atualização, feche o jogo e use o mesmo destino.
 
  A pasta data do jogador
 fica fora do pacote. O jogo solicita os discos do jogador na primeira configuração. Para o Ultimate 1.5, a montagem baixa a ferramenta verificada do projeto e usa as imagens do jogador para PlayStation (EUA), Saturn (Japão) e PSP (EUA).

@@ -26,6 +26,7 @@ from unittest import mock
 
 PASTA = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PASTA))
+import build_windows_setup as ws  # noqa: E402
 import build_package as bp  # noqa: E402
 import nightmare_install as ni  # noqa: E402
 
@@ -561,6 +562,35 @@ class TestInnoSetup(Base):
         self.assertIn("PrepareToInstall", texto)
         self.assertNotIn("DelTree(", texto)
         self.assertNotIn("PrevAppDir", texto)
+
+
+class WindowsStandalone(unittest.TestCase):
+    def test_package_verification_before_compiler(self):
+        with tempfile.TemporaryDirectory() as directory, mock.patch.object(ws.subprocess, "run") as tool:
+            root = Path(directory)
+            target = root / "SOTN-Nightmare-local-windows.zip"
+            target.write_bytes(b"bad")
+            manifest = root / "SHA256SUMS.txt"
+            manifest.write_text(f"{'0' * 64}  {target.name}")
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                ws.build(root)
+            manifest.write_text(f"{ws.sha256(target)}  ../{target.name}")
+            with self.assertRaisesRegex(ValueError, "Windows release"):
+                ws.build(root)
+            tool.assert_not_called()
+
+    def test_missing_runtime(self):
+        with tempfile.TemporaryDirectory() as directory, mock.patch.object(ws.subprocess, "run") as tool:
+            root = Path(directory)
+            target = root / "SOTN-Nightmare-local-windows.zip"
+            with zipfile.ZipFile(target, "w") as archive:
+                archive.writestr("app/installer/nightmare/nightmare_install.py", b"")
+                archive.writestr("python/../python.exe", b"")
+            (root / "SHA256SUMS.txt").write_text(f"{ws.sha256(target)}  {target.name}")
+            with self.assertRaisesRegex(ValueError, "Missing Windows"):
+                ws.build(root)
+            tool.assert_not_called()
+            self.assertFalse(list(root.glob("*.exe")))
 
 
 if __name__ == "__main__":
