@@ -221,6 +221,64 @@ def test_skeletons(n, out):
             print("Guard", card, n, "players, strike and recovery OK", flush=True)
 
 
+def test_arena(n, out):
+    # Send lethal flags for the scripted phase changes only. Normal pad
+    # input checks that guests can wound the extra boss and take damage.
+    with Session(ultimate_disc(), ("entrance",)*n) as s:
+        games = s.games
+        setup(games)
+        s.step(70)
+        travel(s, games, 12, 16, 805, 394, 265)
+        order = ((80,), (88, 89)) if n == 2 else ((88, 89), (80,))
+        hp = 360 if n == 2 else 720
+        for t in range(31):
+            for g in games:
+                g.write("g_Status", 85, "i", 0x23c+g.status_shift())
+                for i in {2: order[0], 10: order[1], 22: (144,), 24: (146,) if n == 3 else ()}.get(t, ()):
+                    at = g.entity(i)
+                    assert g.read(at+38, "<H")
+                    g.write(at+62, 0, "<h")
+                    g.write(at+52, g.read(at+52) | 256)
+            if 11 <= t <= 21:
+                s.step(5, ("left+square",)*n)
+                s.step(15)
+            else:
+                s.step(20)
+            for g in games:
+                if t < (24 if n == 3 else 22):
+                    assert not g.read("g_CastleFlags", "B", 132)
+                    assert g.read(g.entity(208)+44, "<H") == 4
+                if t == 1:
+                    assert not g.read(g.entity(144)+38, "<H")
+                if t == 2:
+                    assert_actor(g, 253, hp, 11 if n == 2 else 14)
+                    g.screenshot().save(out / f"clone-{n}-{g.name}.png")
+                if t == 10:
+                    assert not g.read(g.entity(146)+38, "<H")
+                if t == 12:
+                    assert 0 < g.read(g.entity(144)+62, "<h") < hp
+                    assert 0 < g.snapshot()["hp"] < 85
+                    if n == 3:
+                        assert_actor(g, 206, 1560, 40)
+                if t == 15 and n == 3:
+                    g.screenshot().save(out / f"wolf-{n}-{g.name}.png")
+                if t == 22 and n == 3:
+                    assert g.read(g.entity(146)+58, "<H") == 206
+                    assert not g.read(g.entity(144)+38, "<H")
+                if t == (26 if n == 3 else 24):
+                    assert g.read("g_CastleFlags", "B", 132) == 1
+                    assert g.read(g.entity(208)+44, "<H") == 7
+                    assert [k for k, *_ in actors(g) if g.read(g.entity(k)+38, "<H") == 73] == [160]
+        s.step(190)
+        travel(s, games, 12, 10, 211, 115, 250)
+        travel(s, games, 12, 3, 713, 122, 296)
+        for g in games:
+            assert g.read("g_CastleFlags", "B", 132) == 1
+            assert g.read(g.entity(102)+124, "<H") == 243
+            assert not g.mailbox("self_presence").flags & BOSS
+        print("NZ0 arena", n, "players, staged defeats, live hits, one reward and return OK", flush=True)
+
+
 def test_lab(n, out):
     cue = ultimate_disc()
     with (Session(cue, ("entrance",) * n) if n > 1 else
@@ -360,6 +418,7 @@ if __name__ == "__main__":
         test_combat(size, out)
         test_lab(size, out)
     for size in (2, 3):
+        test_arena(size, out)
         test_resident(size, out)
         test_fliers(size, out)
         test_skeletons(size, out)

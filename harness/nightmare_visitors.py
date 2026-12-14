@@ -4,6 +4,7 @@ from struct import pack, pack_into, unpack_from
 from link.mailbox import COOP_PARTNERS, IN_PLAY, ROLE_GUEST
 from nightmare_art import EnemyArt, BANKS, BANK_ID, API_BANKS, PALETTE
 from nightmare_native import QUEUE_DATA
+import nightmare_arena as arena
 import nightmare_encounters as encounters
 from nightmare_v5 import TARGETS, ENCOUNTERS
 
@@ -16,6 +17,7 @@ ENTRANCE = 0x801bdb78
 # (stage, room byte offset) -> source card, stage sprite table, supported
 # party sizes. Capture the spawn once, never replace it during combat.
 ROOMS = {
+    (12, 128): (124, 0x8018002c, (2, 3)),
     (12, 160): (6, 0x8018002c, (2, 3)),
     (12, 152): (9, 0x8018002c, (2, 3)),
     (12, 80): (10, 0x8018002c, (2, 3)),
@@ -286,6 +288,21 @@ class Visitors:
         if not room or not me.room_frames:
             return
         card, original, sizes = room
+        if card == 124:
+            if size not in sizes and e.read(e.entity(208)+0xa8) != arena.TAG:
+                return
+            key = card, original, 0
+            if self.loaded != key or table != BANKS:
+                if table not in (original, BANKS):
+                    return
+                if "arena" not in self.cache:
+                    self.cache["arena"] = arena.ArenaArt(self.disc)
+                self.cache["arena"].load(e, original)
+                e.write_bytes(IDLE, pack("<II", 0x03e00008, 0))
+                self.loaded = key
+            if me.role != ROLE_GUEST:
+                arena.update(e, me, mailbox, size, body, target, IDLE, MARK)
+            return
         _, _, slot, kind, before, *_ = TARGETS[card]
         at = e.entity(slot)
         active = e.read(at + 0x78) == MARK and e.read(at + 40) == IDLE

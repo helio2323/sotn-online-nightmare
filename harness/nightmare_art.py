@@ -107,6 +107,7 @@ def frames(data, bank, count, dest=POSES, *, selected=None, effects=()):
 # stage, sprite bank, last pose, palette, number of palettes, graphics
 # group and zero-based entries in that group, in local sprite page order.
 SOURCES = {
+    206: ("BO2", 3, 22, 528, 6, 2, (10, 11)),
     6: ("NO1", 3, 50, 512, 2, 6, (0, 1)),
     102: ("NO1", 9, 30, 534, 4, 2, (6,)),
     126: ("RNO0", 8, 36, 532, 5, 1, (0, 1)),
