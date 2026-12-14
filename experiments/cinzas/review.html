@@ -38,6 +38,7 @@ section{margin:22px 0 10px;border-top:1px solid var(--line);padding-top:16px}sec
 <footer>Posições iniciais e atributos de ataque antes da defesa. Este guia não lê seu save.<span>◆ Objetivo &nbsp; ✦ Chefe &nbsp; · &nbsp; ← → Navegar</span></footer>
 </main>
 <script>
+const bestiary=/*BESTIARY*/false;
 const [pages,art,names]=/*BANK*/null;
 const $=s=>document.querySelector(s), id=n=>String(n).padStart(2,'0');
 const starts=[1,13,21,29,37,45],zones=['Jardim','Arquivo','Aqueduto','Aldeia','Observatório'];
@@ -129,6 +130,14 @@ async function draw(){
   const tactic=k===3?bosses[z]:!z?['Mordida e disparo','Mergulho marcado','Varredura de luz'][k]:['','Mergulho marcado','Golpe frontal','','Disparo em arco'][k];
   const e=document.createElement('article');
   e.innerHTML='<div></div><div><strong>'+(count>1?count+' × ':'')+names[z][k]+'</strong><b>'+hp+' HP · '+atk+' ATQ</b><p>'+tactic+'</p></div>';
+  if(bestiary){
+   const link=document.createElement('a');
+   const id=z*4+(z?[1,2,4,3].indexOf(k):k);
+   link.href='Bestiario-Nightmare.html#'+id+'-'+side;
+   link.textContent='Ver movimentos e sprites →';
+   link.setAttribute('aria-label','Movimentos e sprites de '+names[z][k]);
+   e.lastChild.appendChild(link);
+  }
   e.firstChild.appendChild(sprite(z,k));roster.appendChild(e);
   frames[k]=Array.from({length:z?(k===3?3:4):1},(_,i)=>sprite(z,k,i));
  }

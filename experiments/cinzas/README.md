@@ -28,3 +28,30 @@ This manual fixture requires an existing Ultimate Co-op installation with the 8 
 | review.py | Builds the offline room guide from the runtime assets and stat functions. |
 | review.html | Portuguese room inspector template. Run `python -m experiments.cinzas.review atlas.html` from the project root. |
 | catalogue.py | Room geometry, sprite decoding and party stats for both atlas views. |
+| bestiario.py, bestiario.html | Builds the offline move viewer using the actor sheets, recorded draw calls and combat logic for both castles. |
+
+### Offline review
+
+Run from the project root. Generate the bestiary first so the atlas can detect
+the sibling file and link every encounter to its movement study.
+
+```sh
+python -m experiments.cinzas.bestiario "$OUT/Bestiario-Nightmare.html"
+python -m experiments.cinzas.review "$OUT/Atlas-Jogavel.html"
+python -m unittest experiments.cinzas.test_bestiario
+```
+
+The viewer uses scripted targets to demonstrate each action. An action can use
+a single body pose with movement, facing, light or particle changes. A frame
+in the timeline is a simulation tick, not necessarily a distinct drawing.
+The roster, attacks and HP are independent of any playthrough or disc.
+
+### In-core checks
+
+In the Ultimate test environment, `harness/test_nightmare_garden.py` checks
+all twelve rooms at level 12, including the crystal, two boss phases and return
+through the tomb. The three-core check moves two guests away from the crystal
+and back. `harness/test_nightmare_wings.py` also runs solo encounters at levels
+16, 19, 21 and 38 using stage-appropriate equipment. These profiles and the
+initial castle positions are test fixtures. They do not represent a continuous
+playthrough or a change to campaign relic locations.

@@ -32,4 +32,8 @@ def catalog():
 
 if __name__ == "__main__":
     template = (HERE / "review.html").read_text(encoding="utf-8")
-    Path(sys.argv[1]).write_text(template.replace("/*BANK*/null", catalog()), encoding="utf-8")
+    dest = Path(sys.argv[1])
+    # The standalone atlas can also ship by itself in a portable install.
+    if dest.with_name("Bestiario-Nightmare.html").is_file():
+        template = template.replace("/*BESTIARY*/false", "true")
+    dest.write_text(template.replace("/*BANK*/null", catalog()), encoding="utf-8")
