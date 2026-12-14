@@ -399,6 +399,20 @@ def test_depths(n, out):
                     assert not g.mailbox("self_presence").flags & BOSS
                     assert g.read(g.entity(96)+124, "<H") == enemy
             print("Depths", card, n, "players, enemy", enemy, "OK", flush=True)
+        if n == 2:
+            travel(s, games, 4, 7, 1022, 153, 260)
+            for g in games:
+                g.write("g_Settings", 1, "<I", 0x30+4)
+                g.write("g_Status", 85, "i", 0x23c+g.status_shift())
+            travel(s, games, 4, 8, 954, 891, 260)
+            for g in games:
+                at = g.entity(96)
+                assert g.read(at+124, "<H") == 372 and g.read(at+120) == MARK
+                assert g.read(at+62, "<h") == 3*next(v[1] for v in UNITS.values() if v[0] == 372)
+                assert g.read(at+58, "<H") == 133
+                assert not g.mailbox("self_presence").flags & BOSS
+                g.screenshot().save(out / f"extra-143-2-{g.name}.png")
+            print("NO2 return after Olrox, 2 players OK", flush=True)
 
 
 # card, position, frames to capture. Walk-up cameras and ground levels differ

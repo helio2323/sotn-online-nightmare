@@ -293,7 +293,7 @@ class Visitors:
         self.surprises = surprises.Visits()
         self.rematch = False
         self.keep = None
-        self.last_arena = 0
+        self.leaving_lab = False
         self.gallery_return = None
         self.seen_double = False
         self.library_return = None
@@ -347,11 +347,11 @@ class Visitors:
                 room = None
         elif self.loaded and self.loaded[0] == 138:
             self.seen_double = True
-        if me.stage == 12 and me.room_id == 128:
-            self.last_arena = 300
-        elif self.last_arena:
-            self.last_arena -= 1
-        if room and room[0] == 136 and (self.last_arena or not e.read("g_CastleFlags", "B", 132)):
+        # Suppress the rematch on the immediate exit, independent of how
+        # long the player waits in the corridor or a stage takes to load.
+        if me.room_frames and (me.stage, me.room_id) != (12, 24):
+            self.leaving_lab = (me.stage, me.room_id) == (12, 128)
+        if room and room[0] == 136 and (self.leaving_lab or not e.read("g_CastleFlags", "B", 132)):
             room = None
         # The Tin Man has 36 DEF in the inverted library. Apply the V5
         # introductory reduction only here, apart from any HP rewrites.
@@ -464,6 +464,9 @@ class Visitors:
             number = e.read(at + (0x7c if patrol_room else 58), "<H")
         elif size in sizes:
             source = {86: 142, 98: 143, 111: 144}.get(card, card) if size == 1 else card
+            if card == 98 and size == 2 and e.read("g_Settings", "<I", 0x30+4):
+                # After Olrox the duplicate takes over the duo detour.
+                source = 143
             number = ENCOUNTERS[source][3][size-1][0][0]
         else:
             return
