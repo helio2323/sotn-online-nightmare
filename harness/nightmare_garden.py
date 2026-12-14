@@ -4,10 +4,12 @@ from struct import pack, pack_into, unpack
 
 from experiments.cinzas.jardim import Garden, B, ROOM_CLUTS, assets, rooms, place, stage, Encounter, Combat
 from experiments.cinzas.scene import FIRST, CAPACITY
-from experiments.cinzas import ritual
+from experiments.cinzas import ritual, wings
+from experiments.cinzas.wing_combat import Ensemble
 from experiments.cinzas.reflection import invert
 
-REVERSE = [rooms[0]] + [invert(r) for r in rooms[1:]]
+NORMAL = rooms + wings.ROOMS
+REVERSE = [rooms[0]] + [invert(r) for r in rooms[1:]] + [wings.reverse(r) for r in wings.ROOMS]
 from experiments.cinzas.garden_moves import PlayerInput, ActorState, STATE_SIZE
 from link.mailbox import (CMD, CMD_ARRIVE, FLIP_LOADING, IN_PLAY, ROLE_GUEST, COOP_PARTNERS, CUTSCENE, BUSY, DEAD)
 from nightmare_visitors import body
@@ -15,6 +17,16 @@ from nightmare_visitors import body
 # A curtain in NO3 and the brass door next to the NZ0 furnace.
 ENTRY = {(65, 16): (596, 183, 1), (7, 16): (596, 183, 1), (12, 80): (660, 151, 9),
          (39, 16): (1630, 183, 1), (44, 40): (128, 167, 9)}
+# Leave the original room completely traversable unless the party
+# deliberately holds Up in front of its entrance.
+EXTRA = {
+    (2,48): (389,167,13), (34,48): (358,183,13),
+    (13,24): (299,135,18), (45,24): (299,183,18),
+    (9,72): (368,183,21), (41,72): (362,183,21),
+    (1,72): (612,167,27), (33,72): (621,167,27),
+    (11,16): (1526,1935,37), (43,16): (192,135,37),
+}
+ENTRY.update(EXTRA)
 RETURN = {1: (65, 16, 596, 180), 9: (12, 80, 660, 128)}
 BACK = {1: (39, 16, 1630, 180), 9: (44, 40, 128, 156)}
 TAG = 0x47444e31
@@ -69,14 +81,15 @@ def sign(e, x=0, y=0, clock=None, hold=0, down=False):
 
 
 def journal(key):
-    return PROGRESS + (16 if key[0] in (39, 44) else 0)
+    return PROGRESS + (16 if 32 <= key[0] < 64 else 0)
 
 
 class Expedition(Garden):
     def __init__(self, e, mailbox, key, size, flags, mirror=False):
         self.e, self.mailbox, self.key, self.size = e, mailbox, key, size
-        self.inverted = key[0] in (39, 44)
-        self.layout = REVERSE if self.inverted else rooms
+        self.inverted = 32 <= key[0] < 64
+        self.layout = REVERSE if self.inverted else NORMAL
+        self.seals = e.read(journal(key)+12) if e.read(journal(key)) == TAG else 0
         self.harm, self.flags = True, flags
         self.opened, self.visited = set(), set()
         self.notice = self.message = self.last_hit = ""
@@ -119,37 +132,47 @@ class Expedition(Garden):
         self.idx, self.room = idx, self.layout[idx]
         self.visited.add(idx)
         self.width, self.height = self.room['w']*256, self.room['h']*256
-        self.room = dict(self.room, intro=self.key[0] == 65)
+        self.room = dict(self.room, intro=self.key[0] == 65, origin=ENTRY[self.key][2])
         self.notice, self.message_time = '', 0
         self.wait_release, self.lock, self.lift = True, 30, None
         stage(e, self.room, campaign=True, mirror=self.mirror)
         left, top = e.read('g_Tilemap', 'i', 44), e.read('g_Tilemap', 'i', 48)
         e.write('g_Tilemap', left+self.room['w']-1, 'i', 52)
         e.write('g_Tilemap', top+self.room['h']-1, 'i', 56)
+        if not x and "zone" in self.room:
+            x = wings.landing(self.room)
         x = x or (128 if idx == 1 or self.inverted else 384)
         y = y or 199
         place(e, x, y, max(0, min(x-128, self.width-256)), max(4, min(y-128, self.height-257)))
         self.encounter = Encounter(e, assets, self.room)
-        self.combat = Combat(e, assets, self.room, B+0x3000, self.encounter.flowers, self.size, self.mirror)
+        self.start_combat(self.mirror)
         if not self.mirror:
             e.write(self.ctrl+124, idx, 'B')
             e.write_bytes(self.ctrl+128, pack("<4h", x, y, 0, 0))
 
+    def start_combat(self, mirror):
+        if 'zone' in self.room:
+            self.combat = Ensemble(self.e, assets, self.room, B+0x3000, self.size, mirror, self.seals)
+        else:
+            self.combat = Combat(self.e, assets, self.room, B+0x3000, self.encounter.flowers, self.size, mirror)
+
     def resume(self):
         e = self.e
         idx = e.read(self.ctrl+124, 'B')
-        if not 1 <= idx < len(rooms):
+        if not 1 <= idx < len(self.layout):
             return False
         self.idx, self.room = idx, self.layout[idx]
         self.width, self.height = self.room["w"]*256, self.room["h"]*256
-        self.room = dict(self.room, intro=self.key[0] == 65)
+        self.room = dict(self.room, intro=self.key[0] == 65, origin=ENTRY[self.key][2])
         self.lock, self.wait_release, self.lift = 15, True, None
         self.opened = {v for i, v in enumerate(("mirror", "tomb")) if e.read(self.ctrl+126, "B") & 1<<i}
         e.write_bytes("g_PrimBuf", bytes(52*(FIRST+CAPACITY-832)), 52*832)
         self.encounter = Encounter(e, assets, self.room)
-        self.combat = Combat(e, assets, self.room, B+0x3000, self.encounter.flowers, self.size, True)
+        self.start_combat(True)
         self.combat.clock = e.read(self.ctrl+136, "H")
-        for j, state in enumerate(self.combat.states):
+        if 'zone' in self.room:
+            self.combat.restore(e)
+        for j, state in enumerate(getattr(self.combat, 'states', ())):
             at = e.entity(88+2*j)
             if state and e.read(at+120, "B") == state.kind:
                 self.combat.states[j] = ActorState.unpack(e.read_bytes(at+120, STATE_SIZE))
@@ -160,7 +183,7 @@ class Expedition(Garden):
 
     def checkpoint(self):
         self.serial = (self.serial+1) & 0xffffffff
-        self.e.write_bytes(journal(self.key), pack("<IIB", TAG, self.serial, self.flags))
+        self.e.write_bytes(journal(self.key), pack("<IIB3xI", TAG, self.serial, self.flags, self.seals))
         if self.lift:
             self.e.write_bytes(BACKUP+600, pack("<IB5hB", 1, *self.lift[:-1], self.lift[-1] == "u"))
         else:
@@ -172,7 +195,7 @@ class Expedition(Garden):
             doors = {k: v for k, v in doors.items() if v != 12}
         if not self.flags & ritual.WON:
             doors = {k: v for k, v in doors.items() if not (self.idx == 12 and v == 2)}
-        return doors
+        return {k:v for k,v in doors.items() if wings.allowed(v,self.seals)}
 
     def depart(self, dest):
         if self.size > 1 and not self.mirror and not self.exit_wait:
@@ -191,8 +214,14 @@ class Expedition(Garden):
         e.write(STAGE_SPAWNER, e.read(BACKUP+616))
         e.write_bytes('g_PrimBuf', bytes(52*(FIRST+CAPACITY-832)), 52*832)
         e.write_bytes(e.entity(64), bytes(128*188))
-        target = RETURN[dest]
-        if self.inverted:
+        if self.key in EXTRA:
+            dest_key = next(k for k,(_,_,idx) in EXTRA.items()
+                            if idx == dest and (32 <= k[0] < 64) == self.inverted)
+            x, y, _ = EXTRA[dest_key]
+            target = (*dest_key, x, y-4)
+        else:
+            target = RETURN[dest]
+        if self.key not in EXTRA and self.inverted:
             target = BACK[dest]
         elif dest == 1 and self.key[0] != 65:
             target = (7, *target[1:])
@@ -218,13 +247,14 @@ class Expedition(Garden):
         self.mirror = me.role == ROLE_GUEST
         if self.mirror:
             dest = e.read(self.ctrl+127, "B")
-            if dest in RETURN:
+            self.seals = e.read(self.ctrl+140)
+            if dest in RETURN or dest in (13,18,21,27,37):
                 self.exit_wait += 1
                 if self.exit_wait >= 18:
                     self.finish(dest)
                 return
             idx = e.read(self.ctrl+124, "B")
-            if not 1 <= idx < len(rooms):
+            if not 1 <= idx < len(self.layout):
                 return
             if getattr(self, "idx", None) != idx:
                 self.load(idx, e.read(self.ctrl+128,"h"), e.read(self.ctrl+130,"h"))
@@ -239,6 +269,8 @@ class Expedition(Garden):
                 e.write("g_Player", 1, "I", 0x350)
                 e.write("g_Player", 1, "I", 0x354)
                 lift = x, y
+            if 'zone' in self.room:
+                self.combat.seals = self.seals
             self.combat.mirror(e, e.snapshot(), self.flags, e.read(self.ctrl+136, "H"), lift)
             return
         if self.exit_wait:
@@ -264,6 +296,19 @@ class Expedition(Garden):
         px, py = s['world_x'], s['world_y']
         self.clamp(px, py)
         if not self.lock and not self.lift:
+            if 'zone' in self.room and not self.wait_release:
+                origin = ENTRY[self.key][2]
+                if self.idx in (13,18,21,27,37) and wings.door(self.room,px,py,buttons):
+                    # Cross-castle shortcuts only after winning that wing.
+                    if self.idx == origin or self.seals & wings.AWARDS[self.room['zone']]:
+                        self.depart(self.idx)
+                        return
+                if buttons & 0x1000:
+                    bit = wings.site(self.room,px,py+25)
+                    if bit and not self.seals & bit:
+                        self.seals |= bit
+                        self.combat.seals = self.seals
+                        self.wait_release = True
             if self.inverted and abs(px-128) <= 34 and py > 157:
                 if self.idx == 1 and buttons & 0x1000 and not self.wait_release:
                     self.depart(1)
@@ -282,6 +327,9 @@ class Expedition(Garden):
                 return
         self.tick(pad, advance=False)
         if not self.leaving:
+            if 'zone' in self.room:
+                self.seals = self.combat.seals
+            e.write(self.ctrl+140, self.seals)
             bits = int("mirror" in self.opened) | 2*int("tomb" in self.opened)
             e.write_bytes(self.ctrl+125, bytes((self.flags, bits)))
             now = e.snapshot()

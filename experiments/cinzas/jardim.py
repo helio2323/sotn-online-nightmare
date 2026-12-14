@@ -76,10 +76,14 @@ def stage(e, r, campaign=False, mirror=False):
     e.write(0x8003C77C, B + 0x3000)
     n = w * h * 256
     rows = [(x, y) for y in range(h * 16) for x in range(w * 16)]
-    tex = (assets / "tiles" / f"{r['id']}.tiles").read_bytes()
-    if r.get("inverted"):
-        from .reflection import turn
-        tex = turn(tex, r["id"], w, h)
+    if "zone" in r:
+        from .wings import texture
+        tex = texture(r)
+    else:
+        tex = (assets / "tiles" / f"{r['id']}.tiles").read_bytes()
+        if r.get("inverted"):
+            from .reflection import turn
+            tex = turn(tex, r["id"], w, h)
     assert len(tex) == n + 8192 + 131072
     e.write_bytes(B, pack(f"<{n}H", *range(1, n + 1)))
     e.write_bytes(B + 0x1101, bytes((x // 16) + (y // 16) * w for x, y in rows))
@@ -104,6 +108,12 @@ def stage(e, r, campaign=False, mirror=False):
             fill(
                 x + i, y + (k - 1 - i if sign == 1 else i), 0x80 if sign == 1 else 0x83
             )
+    if campaign:
+        # Heavy hit recoil waits for a real wall or ceiling contact before
+        # the engine restores gravity. A position clamp alone traps the player.
+        for a,(x,y) in enumerate(rows):
+            if x in (0, w*16-1) or y < 2:
+                collision[a] = 3
     e.write_bytes(B + 0x2001, collision)
     # Use the room CLUT bank only. Preserve the HUD and player palettes.
     e.write_bytes("g_ClutIds", ROOM_CLUTS)
@@ -230,10 +240,10 @@ class Garden:
             elif abs(x - offset) <= 40:
                 if side == "u" and (self.height == 256 or feet <= 285):
                     doors["up"] = to
-                elif side == "d" and feet >= self.height - 80:
+                elif side == "d" and feet >= self.height - (112 if "zone" in self.room else 80):
                     doors["down"] = to
         for gate in self.room.get("links", []):
-            if abs(gate["x"] - x) <= 32 and abs(gate["y"] - feet) <= 38:
+            if abs(gate["x"] - x) <= 32 and abs(gate["y"] - feet) <= (76 if "zone" in self.room else 38):
                 if gate["opens"] or gate["icon"] in self.opened:
                     doors["up"] = gate["to"]
         return doors
@@ -301,7 +311,7 @@ class Garden:
             x, y = (w - 39 if side == "r" else 39), off - 25
         else:
             x, y = off, (h - 57 if side == "d" else 69)
-        if self.room.get("inverted"):
+        if self.room.get("inverted") or "zone" in self.room:
             if side == "u":
                 y = 199
             self.load(to, x, y, True)

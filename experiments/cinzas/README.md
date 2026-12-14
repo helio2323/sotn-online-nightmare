@@ -21,3 +21,6 @@ This manual fixture requires an existing Ultimate Co-op installation with the 8 
 | reflection.py | Inverted Garden, rotated 4bpp pages, accessible landings and enemy placement. |
 | ritual.py | Interactive lights, bell positions and visual effects. |
 | confrontos.py | Exercises the four attacks, native player hits, lift, three switches and boss phases. |
+| wings.json | Door graph, balconies, lifts, sites and initial actors for the Archive, Aqueduct, Village and Observatory. |
+| wings.py | Mirrored route, awards, site and entrance interaction, in-game labels. |
+| wing_combat.py | Four rosters of enemies, party scaling, hit boxes, attack cues and network pose records. |

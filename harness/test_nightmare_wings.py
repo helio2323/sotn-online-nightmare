@@ -1,0 +1,331 @@
+"""Exercise the four new routes on disposable cores with native input.
+
+Coordinates on isolated sections and initial stage arrivals are test fixtures.
+Travel between doors, combat hits and the return route run through the core.
+"""
+
+import sys
+from pathlib import Path
+from test_nightmare_campaign import OnlineSession, Session, setup, ultimate_disc, travel
+from nightmare_garden import B, CONTROL, EXTRA, NORMAL, REVERSE
+from experiments.cinzas import wings, wing_combat
+
+
+def verify(reverse):
+    stage = 34 if reverse else 2
+    with OnlineSession(
+        ultimate_disc(), "entrance", bind_host="127.0.0.1", in_process=True
+    ) as s:
+        g = s.local
+        setup([g])
+        s.step(70)
+        g.write("g_Status", 4500, "i", 0x23C + g.status_shift())
+        travel(s, [g], stage, 6, 358 if reverse else 389, 159, 245)
+        s.step(22, "up")
+        s.step(35)
+        portal = g.w.campaign.portal
+        run = portal.run
+        assert run
+
+        def at(i, x, y=224):
+            run.load(i, x, y - 25)
+            s.step(4)
+            assert run is portal.run
+            run.wait_release = False
+            run.lock = 0
+
+        for i in range(13, 45):
+            r = run.layout[i]
+            for x, y, bit in r["sites"]:
+                at(i, x, y)
+                s.step(6, "up")
+                s.step(4)
+                assert run.seals & (bit << (4 * r["zone"])), (
+                    stage,
+                    i,
+                    run.seals,
+                    g.snapshot(),
+                )
+                g.screenshot().save(out / f"site{stage}-{i}.png")
+            if i in wings.BOSSES:
+                assert not wings.missing(r["zone"], run.seals), (i, run.seals)
+                at(i, 342)
+                s.step(98)
+                g.screenshot().save(out / f"boss{stage}-{i}.png")
+                g.write(g.entity(88) + 62, 0, "h")
+                s.step(3)
+                assert run.seals & wings.AWARDS[r["zone"]]
+        print("seals", stage, hex(run.seals), flush=True)
+        count = 0
+        for i in range(13, 45):
+            r = run.layout[i]
+            w = r["w"] * 256
+            for side, x, to in list(r["doors"]) + [
+                ("gate", k["x"], k["to"]) for k in r["links"]
+            ]:
+                if type(to) != int:
+                    continue
+                at(i, 25 if side == "l" else w - 25 if side == "r" else x)
+                pad = {"l": "left", "r": "right", "u": "up", "d": "down", "gate": "up"}[
+                    side
+                ]
+                for t in range(24):
+                    s.step(6, pad if run.idx == i else "")
+                    if run.idx != i and not run.lift:
+                        break
+                assert run.idx == to and run is portal.run and not run.lift, (
+                    stage,
+                    i,
+                    side,
+                    to,
+                    run.idx,
+                )
+                count += 1
+        assert count == 64
+        print(
+            "PASS",
+            stage,
+            count,
+            "door directions, all sites, simulated final hits",
+            flush=True,
+        )
+
+
+def back(n):
+    with (
+        OnlineSession(
+            ultimate_disc(), "entrance", bind_host="127.0.0.1", in_process=True
+        )
+        if n == 1
+        else Session(ultimate_disc(), ("entrance",) * n)
+    ) as s:
+        games = [s.local] if n == 1 else s.games
+        g = games[0]
+        setup(games)
+        s.step(70)
+        seeds = [g.save_state() for g in games]
+
+        def walk(t, pad=""):
+            s.step(t, (pad,) * n if n > 1 else pad)
+
+        for (a, r), (x, y, idx) in EXTRA.items():
+            for g0, seed in zip(games, seeds):
+                g0.load_state(seed)
+                g0.write("g_Status", 1800, "i", 0x23C + g0.status_shift())
+            travel(s, games, a, r // 8, x, y - 5, 244)
+            g.screenshot().save(out / f"orig{a}-{n}.png")
+            walk(22, "up")
+            walk(35)
+            for g0 in games:
+                p = g0.mailbox("self_presence")
+                k = g0.read(g0.entity(CONTROL) + 124, "B")
+                assert k == idx and g0.read("g_Tilemap") == B, (
+                    a,
+                    idx,
+                    g0.name,
+                    p.x,
+                    p.y,
+                )
+                assert g0.read(g0.entity(CONTROL) + 146, "B") == n
+                g0.screenshot().save(out / f"in{a}-{n}-{g0.name}.png")
+            walk(25, "up" if a >= 32 else "down")
+            walk(260)
+            for g0 in games:
+                p = g0.mailbox("self_presence")
+                assert (p.stage, p.room_id) == (a, r) and g0.read("g_Tilemap") != B
+        print("PASS", n, "players and ten entrances", flush=True)
+
+
+def go(n, reverse, zone, combat=False):
+    with (
+        OnlineSession(
+            ultimate_disc(), "entrance", bind_host="127.0.0.1", in_process=True
+        )
+        if n == 1
+        else Session(ultimate_disc(), ("entrance",) * n)
+    ) as s:
+        games = [s.local] if n == 1 else s.games
+        g = games[0]
+        setup(games)
+        s.step(75)
+
+        def walk(t, pad=""):
+            s.step(t, (pad,) * n if n > 1 else pad)
+
+        def idx(game=g):
+            return game.read(game.entity(CONTROL) + 124, "B")
+
+        def seals():
+            return g.read(g.entity(CONTROL) + 140)
+
+        def pos():
+            return g.snapshot()["world_x"]
+
+        def frame(name):
+            for j, game in enumerate(games):
+                game.screenshot().save(
+                    out / f"j{n}-{int(reverse)}-{zone}-{name}-{j}.png"
+                )
+
+        def check(i):
+            for game in games:
+                assert idx(game) == i and game.read("g_Tilemap") == B, (
+                    game.name,
+                    idx(game),
+                    i,
+                    game.snapshot(),
+                )
+            frame(i)
+            print("room", n, reverse, i, pos(), hex(seals()), flush=True)
+
+        def move(x, i, tol=14):
+            for _ in range(160):
+                if idx() != i:
+                    return
+                d = x - pos()
+                if abs(d) < tol:
+                    return
+                pad = "left" if d < 0 else "right"
+                if _ % 11 in (5, 6) and _ > 11 and abs(d) > 86:
+                    pad += "+cross"
+                walk(max(1, min(abs(d) // 2, 14)), pad)
+            frame("stuck")
+            raise AssertionError((i, x, g.snapshot()))
+
+        def edge(i, j):
+            r = (REVERSE if reverse else NORMAL)[i]
+            for link in r["links"]:
+                if link["to"] == j:
+                    x = link["x"]
+                    pad = "up"
+                    break
+            else:
+                side, x, t = next(d for d in r["doors"] if d[2] == j)
+                if side in "lr":
+                    x = 17 if side == "l" else r["w"] * 256 - 17
+                pad = {"l": "left", "r": "right", "u": "up", "d": "down"}[side]
+            for _ in range(7):
+                move(x, i)
+                if idx() != i:
+                    break
+                walk(6)
+                walk(12, pad)
+                if pad in ("up", "down"):
+                    walk(96)
+                if idx() != i:
+                    break
+            walk(36)
+            check(j)
+
+        def site(i):
+            r = (REVERSE if reverse else NORMAL)[i]
+            x, _, bit = r["sites"][0]
+            mask = bit << (r["zone"] * 4)
+            for _ in range(7):
+                move(x, i)
+                walk(4)
+                walk(8, "up")
+                walk(6)
+                if seals() & mask:
+                    break
+            frame(f"key{i}")
+            assert seals() & mask, (i, hex(seals()), g.snapshot())
+
+        def battle(i):
+            def hp():
+                return g.read(g.entity(88) + 62, "h")
+
+            c = g.entity(CONTROL)
+            start = hp()
+            print("boss", start, flush=True)
+            for q in range(1450):
+                if hp() <= 0 or seals() & (8 << ((i - 13) // 8 * 4)):
+                    break
+                x = g.read(g.entity(88) + 121, "h")
+                d = x - pos()
+                face = "right" if d > 0 else "left"
+                if abs(d) > 54:
+                    walk(min(13, (abs(d) - 20) // 2), face)
+                else:
+                    walk(3, face)
+                    walk(3, "square")
+                    walk(13)
+                if q % 40 == 0:
+                    print("hit", q, x, pos(), hp(), g.snapshot()["hp"], flush=True)
+                    frame(f"hit{q}")
+            walk(12)
+            print("done", hp(), hex(seals()), flush=True)
+            assert seals() & (8 << ((i - 13) // 8 * 4))
+
+        def enter(a, r):
+            a += 32 * reverse
+            x, y, i = EXTRA[(a, r)]
+            for game in games:
+                for off in (0x23C, 0x240):
+                    game.write("g_Status", 9600, "i", off + game.status_shift())
+            travel(s, games, a, r // 8, x, y - 5, 242)
+            walk(23, "up")
+            walk(39)
+            check(i)
+
+        if zone == 0:
+            enter(2, 48)
+            steps = [13, 14, 0, 15, 16, 0, 19, 17, 18, 0, 17, 19, 20]
+        elif zone == 1:
+            enter(9, 72)
+            steps = [21, 22, 24, 0, 25, 0, 26, 23, 0, 27, 28]
+        elif zone == 2:
+            enter(13, 24)
+            steps = [
+                18,
+                17,
+                19,
+                29,
+                30,
+                31,
+                0,
+                30,
+                29,
+                32,
+                33,
+                0,
+                32,
+                29,
+                34,
+                0,
+                35,
+                36,
+            ]
+        else:
+            enter(11, 16)
+            steps = [37, 38, 40, 0, 41, 42, 0, 39, 0, 38, 40, 41, 43]
+        i = steps[0]
+        for j in steps[1:]:
+            if j:
+                edge(i, j)
+                i = j
+            else:
+                site(i)
+        if zone == 3:
+            move(17 if reverse else 751, 43)
+            walk(45, "left" if reverse else "right")
+            check(43)
+        elif combat:
+            battle(i)
+        else:
+            hp, attack = wing_combat.stats(zone, 3, n, reverse)
+            for game in games:
+                assert game.read(game.entity(88) + 62, "h") == hp
+                assert game.read(game.entity(89) + 64, "h") == attack
+
+
+if __name__ == "__main__":
+    out = Path(sys.argv[1])
+    out.mkdir(exist_ok=True, parents=True)
+    for reverse in (False, True):
+        verify(reverse)
+    for n in (1, 2, 3):
+        back(n)
+    for z in range(4):
+        go(1, False, z, z != 3)
+    go(3, True, 0)
