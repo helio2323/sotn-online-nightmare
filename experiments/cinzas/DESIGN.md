@@ -18,8 +18,21 @@ O ritmo alterna entre avanço livre, escolha de altura e pausa. Na sala 02 o Lí
 
 ## Lírio Voraz
 
-A planta recua por 27 quadros antes da mordida. À distância ergue a cabeça e prepara o disparo por 40 quadros. A semente percorre um arco em até 48 quadros e mira a posição registrada ao preparar o ataque. Um golpe ativo durante a preparação atordoa a planta por 56 quadros. O efeito é reversível. O protótipo exibe toques sem retirar HP e não inclui morte ou recompensas.
+A planta recua por 27 quadros antes da mordida. À distância ergue a cabeça e prepara o disparo por 40 quadros. A semente percorre um arco em até 48 quadros e mira a posição registrada ao preparar o ataque. Um golpe ativo durante a preparação atordoa a planta por 56 quadros. O teste permite alternar o dano recebido, e cada inimigo pode ser derrotado.
 
 ## Verificação
 
 O percurso automatizado usa o controle do emulador sem carregar salas diretamente. Verifica as 26 travessias direcionadas, o desembarque nas varandas e os 85 HP a cada quadro. O teste de ataques cobre mordida, interrupção, semente e esquiva. Esses testes deixam para o jogador avaliar ritmo, conforto de aterrissagem e leitura visual.
+
+## Combate e navegação
+
+Os valores abaixo são HP / ATQ antes da defesa. O ensaio local usa uma pessoa. Os fatores para grupo estão cobertos por teste de cálculo.
+
+| Inimigo | Solo | Dupla | Trio |
+|---|---|---|---|
+| Lírio | 32 / 10 | 64 / 15 | 96 / 20 |
+| Mariposa | 44 / 12 | 88 / 18 | 132 / 24 |
+| Vigia | 78 / 15 | 156 / 23 | 234 / 30 |
+| Jardineira | 480 / 22 | 1440 / 33 | 2880 / 44 |
+
+O elevador usa uma curva de partida e frenagem e mantém os sensores de apoio durante o trajeto. A sala de destino continua usando a colisão do jogo. Os 26 sentidos de passagem fazem parte de percurso.py. O teste confrontos.py mede o contato com os golpes e força o limiar da segunda fase para verificar a transição.

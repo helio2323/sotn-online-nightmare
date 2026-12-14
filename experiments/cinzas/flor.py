@@ -3,6 +3,7 @@
 from struct import pack, pack_into, iter_unpack
 from dataclasses import dataclass
 from math import sin, pi
+from garden_moves import Rect
 
 
 def put(e, slot, frame, x, y, direction=-1, glow=128):
@@ -65,6 +66,8 @@ class Lily:
     ticks: int = 0
     direction: int = -1
     seed: tuple | None = None
+    dead: bool = False
+    strike: Rect | None = None
     struck: bool = False
     wait: int = 35
     target: tuple = (0, 0)
@@ -77,6 +80,12 @@ class Lily:
         x, y = self.x - ox, self.y - oy
         px, py = s["x"], s["y"] + e.read(e.entity(0), "h", 18)
         pw, ph = e.read_bytes(e.entity(0), 2, 70)
+        self.strike = None
+        if self.dead:
+            for slot in (self.slot, self.slot+1):
+                put(e, slot, 0, -96, -96)
+            self.seed = None
+            return ""
         event = ""
         self.ticks += 1
         dx, dy = px - x, py - (y - 18)
@@ -112,6 +121,8 @@ class Lily:
                 glow = 138 + (t // 4 % 2) * 42
             elif t < 41:
                 frame = (6, 7, 7, 8, 9)[min(4, (t - 27) // 3)]
+                if t <= 37:
+                    self.strike = Rect(self.x+24*self.direction-21, self.y-30, 42, 24)
                 if (
                     26 <= t <= 37
                     and not self.struck
@@ -162,6 +173,7 @@ class Lily:
             q = k / 48
             fx, fy = a + (c - a) * q - ox, b + (d - b) * q - 29 * sin(pi * q) - oy
             put(e, self.slot + 1, 14 + k // 4 % 2, fx - 31, fy - 27)
+            self.strike = Rect(round(fx+ox)-5, round(fy+oy)-5, 10, 10)
             if abs(fx - px) <= pw + 5 and abs(fy - py) <= ph + 5:
                 self.seed = None
                 event = "Semente • toque"

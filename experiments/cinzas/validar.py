@@ -65,6 +65,11 @@ def check():
                 print(r["id"], side, to, g.exits(), e.snapshot()["world_y"])
                 assert to in g.exits().values()
                 g.tick(next(k for k, v in g.exits().items() if v == to))
+                for _ in range(170):
+                    if not g.lift:
+                        break
+                    g.tick()
+                assert not g.lift
                 assert g.idx == to and e.read("g_Tilemap") == B
                 count += 1
         assert count == 22

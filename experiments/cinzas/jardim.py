@@ -2,6 +2,8 @@
 
 import emu
 from flor import Encounter
+from combat import Combat
+import ritual
 import os
 import json
 import struct
@@ -19,8 +21,8 @@ assets = (
 )
 data = json.loads((assets / "atlas.json").read_text())
 rooms = [data["test"], *data["rooms"]]
-# Isolated solo, Alucard only. Reserve the empty co-op Maria slot in the 8 MB extension.
-B = 0x80600000
+# Free 16 KiB after Maria HUD backup, before the partner familiar.
+B = 0x807DC000
 
 
 def place(e, x, y, sx=0, sy=4):
@@ -157,6 +159,8 @@ class Garden:
         self.e = e
         self.seed = boot(e)
         self.harm = False
+        self.flags = self.message_time = 0
+        self.message = ""
         self.opened = set()
         self.visited = set()
         self.notice = ""
@@ -165,6 +169,7 @@ class Garden:
     def load(self, idx, x=None, y=None, keep=False):
         prev = self.e.snapshot()["hp"] if keep else 85
         self.idx = idx
+        self.message_time = 0
         self.visited.add(idx)
         self.notice = ""
         self.room = rooms[idx]
@@ -175,10 +180,14 @@ class Garden:
             x = {6: 454, 11: 448, 3: 128}[idx]
             y = {6: 455, 11: 199, 3: 199}[idx]
         spawn(self.e, self.seed, idx, x or 48, y)
-        residents(self.e, self.room)
         self.encounter = Encounter(self.e, assets, self.room)
         self.e.write(emu.SYMBOLS["g_Status"] + 0x23C + self.e.status_shift(), prev, "i")
-        self.set_harm(self.harm)
+        self.lift = None
+        if idx:
+            self.combat = Combat(self.e, assets, self.room, B+0x3000, self.encounter.flowers)
+        else:
+            residents(self.e, self.room)
+            self.set_harm(self.harm)
         self.wait_release = False
         self.lock = 16
         self.last_hit = ""
@@ -187,6 +196,8 @@ class Garden:
 
     def set_harm(self, value):
         self.harm = value
+        if self.idx:
+            return
         for i in range(len(self.room["enemies"])):
             self.e.write(self.e.entity(88 + i), int(value), "H", 0x3C)
 
@@ -215,6 +226,16 @@ class Garden:
         return doors
 
     def hint(self):
+        if self.lift:
+            return "Elevador em movimento"
+        if self.message_time:
+            return self.message
+        s = self.e.snapshot()
+        action = ritual.interaction(self.idx, s["world_x"], s["world_y"]+25)
+        if action > 8:
+            return "↑  Tocar o sino"
+        if action and not self.flags & action:
+            return "↑  Acender a árvore"
         if self.notice and self.lock:
             return self.notice
         for gate in self.room.get("links", []):
@@ -277,6 +298,54 @@ class Garden:
             x, y = 467, 199
         self.load(to, x, y, True)
 
+    def ride(self, direction, to):
+        side = "u" if direction == "up" else "d"
+        passage = next((x for k, x, dest in self.room["doors"]
+                        if k == side and dest == to), None)
+        if passage is None:
+            return False
+        s = self.e.snapshot()
+        # Keep the player on the car through each frame of the ride.
+        # No input repeat is needed once the platform is called.
+        self.lift = (to, s["world_x"], s["world_y"], passage,
+                     49 if side == "u" else self.height-32, 0, side)
+        return True
+
+    def ride_frame(self):
+        dest, x, y, tx, ty, t, side = self.lift
+        e = self.e
+        t += 1
+        duration = 18+abs(ty-y)//3
+        f = min(1, t/duration)
+        q = f*f*(3-2*f)
+        xx, yy = round(x+(tx-x)*q), round(y+(ty-y)*q)
+        if side == "d" and dest:
+            yy -= round(13*4*q*(1-q))
+        sx = min(self.width-256, max(0, xx-128))
+        sy = max(4, min(self.height-257, yy-128))
+        place(e, xx, yy, sx, sy)
+        # A moving car supports the player even between tile rows.
+        e.write("g_Player", 1, "I", 0x350)
+        e.write("g_Player", 1, "I", 0x354)
+        self.combat.update(e, e.snapshot(), False, (xx, yy+25))
+        e.step(1, "")
+        place(e, xx, yy, sx, sy)
+        self.lift = (dest, x, y, tx, ty, t, side)
+        if t < duration:
+            return
+        if dest:
+            self.enter(dest)
+            if side == "d":
+                s = e.snapshot()
+                xx = s["world_x"]
+                self.lift = (0, xx, 50, xx, 199, 0, side)
+            else:
+                self.lock = 18
+        else:
+            self.lift = None
+            self.wait_release = True
+            self.lock = 12
+
     def tick(self, pad=""):
         e = self.e
         if self.lock:
@@ -287,16 +356,40 @@ class Garden:
         if prev["hp"] <= 0 or prev["stage"] != 12 or e.read("g_Tilemap") != B:
             self.load(self.idx)
             return
+        if self.lift:
+            self.ride_frame()
+            return
         buttons = set(pad.split("+"))
+        self.message_time = max(0, self.message_time-1)
+        bell = None
+        if "up" in buttons and not self.wait_release and not self.lock:
+            action = ritual.interaction(self.idx, prev["world_x"], prev["world_y"]+25)
+            if action:
+                self.wait_release = True
+                if action > 8:
+                    bell = action
+                    self.message = "O sino atrai a Jardineira"
+                else:
+                    self.flags |= action
+                    self.message = f"Árvores acesas  •  {(self.flags & 7).bit_count()} / 3"
+                self.message_time = 95
         if "up" not in buttons:
             self.wait_release = False
         if not self.wait_release and not self.lock and "cross" not in buttons:
             doors = self.exits()
             for direction in ("up", "down", "left", "right"):
                 if direction in doors and direction in buttons:
+                    if direction in ("up", "down") and self.ride(direction, doors[direction]):
+                        self.ride_frame()
+                        return
                     self.enter(doors[direction])
                     return
         self.encounter.run(e, prev)
+        if self.idx:
+            self.combat.update(e, prev, self.harm, bell=bell, flags=self.flags)
+            if self.idx == 12 and any(v.effect == "defeated" for v in self.combat.events):
+                self.flags |= ritual.WON
+                self.message, self.message_time = "Jardineira vencida  •  Abra a lápide a leste", 170
         e.step(1, pad)
         s = e.snapshot()
         if s["hp"] < prev["hp"]:
@@ -387,6 +480,8 @@ def play(demo=False):
             buttons = set(pads.mask(0, pg.key.get_pressed()).split("+")) - {""}
             fresh = buttons - last
             last = buttons
+            if command == "h" or "l2" in fresh:
+                g.set_harm(not g.harm)
             if command == "tab" or "select" in fresh:
                 opened_map = not opened_map
             if opened_map:
@@ -441,7 +536,7 @@ def play(demo=False):
             if g.encounter.text:
                 label(g.encounter.text, width // 2, 10, font, "#ffc17d")
             label(
-                f"{e.snapshot()['hp']} HP    •    Sem dano",
+                f"{e.snapshot()['hp']} HP    •    " + ("Combate" if g.harm else "Sem dano"),
                 width - 14,
                 10,
                 font,
@@ -456,7 +551,7 @@ def play(demo=False):
                 "#f1d195" if g.exits() else "#c3b8db",
             )
             label(
-                "Tab / Select   Mapa     •     Z   Pulo     •     X   Ataque     •     Q E / L1 R1   Salas     •     R / Start   Reiniciar",
+                "Tab  Mapa     •     Z  Pulo     •     X  Ataque     •     H  Dano     •     Q E  Salas     •     R  Reiniciar",
                 12,
                 dh + 59,
                 small,

@@ -32,7 +32,7 @@ def check():
             i = g.idx
             for n in range(720):
                 press(key)
-                if g.idx != i:
+                if g.idx != i and not g.lift:
                     break
             assert g.idx == to, (i, to, key, pos(), g.exits())
             route.append(g.idx)

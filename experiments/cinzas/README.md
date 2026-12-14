@@ -14,3 +14,9 @@ This manual fixture requires an existing Ultimate Co-op installation with the 8 
 | guia.py | Pause map, player marker and travel links. |
 | moves.py | Checks both attacks, evasion and interrupt on a clean game. |
 | DESIGN.md | Movement measurements, design decisions, sources and playtest limits. |
+| scene.py | Sprite and prop renderer on the native ordering table. |
+| garden_moves.py | Deterministic movement and attack state machines. |
+| test_garden_moves.py | Unit tests for movement, counters and snapshots. |
+| combat.py | Native body and attack collision boxes, health, scaling and visual cues. |
+| ritual.py | Interactive lights, bell positions and visual effects. |
+| confrontos.py | Exercises the four attacks, native player hits, lift, three switches and boss phases. |
