@@ -17,6 +17,8 @@ ENTRANCE = 0x801bdb78
 ROOMS = {
     (65, 16): (0, ENTRANCE, (2,)),
     (65, 56): (4, ENTRANCE, (2, 3)),
+    (65, 120): (5, ENTRANCE, (2, 3)),
+    (0, 56): (22, 0x8018002c, (3,)),
     (6, 112): (44, 0x8018002c, (3,)),
 }
 
@@ -177,6 +179,72 @@ def fly(e, mailbox, me, at, card, number):
     e.write_bytes(at + 0x80, pack("<5h", x, y, 0 if t == 142 else t+1, aim_x, aim_y))
 
 
+def skeleton(e, at, card, number, page):
+    kind = TARGETS[card][3]
+    main = body(e, kind, number, e.read(at + 50, "<H"))
+    pack_into("<H", main, 70, 0x1409)
+    pack_into("<HHHH", main, 84, 0x8000 | BANK_ID, 1, 0, page)
+    extra = body(e, kind, number+1, 0)
+    pack_into("<H", extra, 62, 32767)
+    pack_into("<H", extra, 90, page)
+    # Keep the helper paired with the owner until the attack ends.
+    pack_into("<I", extra, 52, 0x0c000000)
+    e.write_bytes(at, main + extra)
+
+
+def patrol(e, mailbox, me, at, card, number):
+    # The tight landing only allows a short step. Keep the staircase clear.
+    home, floor = (176, 393) if card == 5 else (432, 169)
+    extra = at+188
+    t = e.read(at + 0x80, "<H")
+    if e.read(at + 62, "<h") <= 0 or e.read(at + 52) & 0x100:
+        e.write_bytes(at, bytes(376))
+        return
+    if t < 30:
+        prey = target(mailbox, me, home)
+        e.write(at + 20, int(prey.x > home), "<H")
+        if abs(prey.x-home) > 186 or abs(prey.y-floor) > 65:
+            t = 0
+    sign = 1 if e.read(at + 20, "<H") else -1
+    x = home + min(9, t//3, (137-t)//3)*sign
+    pose = t//5 % 6 + 1
+    bx, by = x, floor
+    extent, projectile = 0, 0
+    if number == 118:
+        # Telegraph for over half a second, extend, then leave the body open.
+        if 30 <= t < 58:
+            pose = 8 + (t-30)//4
+        elif 58 <= t < 82:
+            pose = 15 + (t-58)//3
+            if 17 <= pose <= 21:
+                bx = x + (34 if pose == 17 else 49)*sign
+                by -= 2
+                extent = 0x0618
+        elif t >= 82:
+            pose = 23 if t < 97 else 1
+    else:
+        # A discrete, rotating bone. The exposed thrower stays vulnerable.
+        if 30 <= t < 60:
+            pose = 7 + (t-30)//6
+        elif 60 <= t < 100:
+            pose = 12
+            f = t-60
+            bx += sign*(12 + (5*f)//2)
+            by += (f*(f-36))//12 - 12
+            extent, projectile = 0x0606, 21
+            e.write(extra + 25, 4, "B")
+            e.write(extra + 30, (sign*f*192) & 4095, "<H")
+    for ent, xpos, ypos in ((at, x, floor), (extra, bx, by)):
+        e.write(ent + 2, xpos-me.scroll_x, "<h")
+        e.write(ent + 6, ypos-me.scroll_y, "<h")
+    e.write(extra + 70, extent, "<H")
+    e.write(extra + 60, int(bool(extent)), "<H")
+    e.write(extra + 84, (0x8000 | BANK_ID) if projectile else 0, "<H")
+    e.write(extra + 86, projectile, "<H")
+    e.write(at + 86, pose, "<H")
+    e.write(at + 0x80, (t+1) % 138, "<H")
+
+
 class Visitors:
     def __init__(self, disc):
         self.disc = disc
@@ -196,20 +264,31 @@ class Visitors:
         card, original, sizes = room
         _, _, slot, kind, before, *_ = TARGETS[card]
         at = e.entity(slot)
-        active = e.read(at + 0x78) == MARK
+        active = e.read(at + 0x78) == MARK and e.read(at + 40) == IDLE
+        if card in (0, 5, 22) and me.role != ROLE_GUEST:
+            # The camera can cull the root first. Retire its strike with it,
+            # even on the frame the room changes authority.
+            helper = at + 188
+            present = e.read(helper + 0x78) == MARK and e.read(helper + 40) == IDLE
+            if present and not active:
+                e.write_bytes(helper, bytes(188))
+            elif active and not present:
+                e.write_bytes(at, bytes(188))
+                return
         if active:
             number = e.read(at + 58, "<H")
         elif size in sizes:
             number = ENCOUNTERS[card][3][size-1][0][0]
         else:
             return
+        page = 76 if card == 22 else 80
         key = card, original, number
         if table != BANKS or self.loaded != key:
             if table not in (BANKS, original):
                 return
             if number not in self.cache:
                 self.cache[number] = EnemyArt(self.disc, number)
-            self.cache[number].load(e, original)
+            self.cache[number].load(e, original, page)
             e.write_bytes(IDLE, pack("<II", 0x03e00008, 0))
             self.loaded = key
         if me.role == ROLE_GUEST:
@@ -221,9 +300,15 @@ class Visitors:
                 if e.read(at + 50, "<H") != 9 or e.read(at + 188 + 38, "<H") not in (0, 75):
                     return
                 duelist(e, at, 1408)
+            elif card in (5, 22):
+                if e.read(at + 188 + 38, "<H"):
+                    return
+                skeleton(e, at, card, number, page)
             else:
                 flier(e, at, card, number)
         if card == 0:
             fight(e, mailbox, me, at)
+        elif card in (5, 22):
+            patrol(e, mailbox, me, at, card, number)
         else:
             fly(e, mailbox, me, at, card, number)

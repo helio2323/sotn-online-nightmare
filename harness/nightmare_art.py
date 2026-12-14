@@ -98,6 +98,8 @@ def frames(data, bank, count, dest=POSES):
 # group and zero-based entries in that group, in local sprite page order.
 SOURCES = {
     111: ("ARE", 24, 19, 553, 1, 9, (0, 1)),
+    116: ("RNO0", 7, 21, 528, 1, 1, (2,)),
+    118: ("DAI", 7, 23, 554, 1, 3, (0,)),
     239: ("NZ1", 4, 10, 518, 2, 7, (0, 1)),
     284: ("RDAI", 6, 6, 557, 1, 1, (5,)),
 }
@@ -112,14 +114,14 @@ class EnemyArt:
         layout = pointer(data, pointer(data, 36) + group*4)
         self.tiles = [tile(data, pointer(data, layout + 12*(i+1))) for i in pages]
 
-    def load(self, e, base):
+    def load(self, e, base, first_page):
         # A private table keeps the existing stage's banks untouched. Pages
-        # 80 and 81 are free in NO3 02/07 and DAI 14.
+        # 80 and 81 are free in NO3 and DAI 14. NO0 07 reserves page 80.
         e.write_bytes(BANKS, e.read_bytes(base, 4 * BANK_ID))
         e.write(BANKS + BANK_ID * 4, POSES)
         e.write_bytes(POSES, self.poses)
         for i, page in enumerate(self.tiles):
-            e.write_vram(256 + i*32, 256, page)
+            e.write_vram((first_page//4-16)*64 + i*32, 256, page)
         for i, row in enumerate(self.colors, PALETTE):
             clut = e.read("g_ClutIds", "<H", 2*i)
             e.write_bytes("g_Clut", pack("<16H", *row), 32*i)

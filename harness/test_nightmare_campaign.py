@@ -195,6 +195,32 @@ def test_fliers(n, out):
             print("Flight", card, n, "players, enemy", expected[0], "dive OK", flush=True)
 
 
+def test_skeletons(n, out):
+    with Session(ultimate_disc(), ("nz0",)*n) as s:
+        setup(s.games)
+        s.step(65)
+        for card in ([5] if n == 2 else [5, 22]):
+            stage, room, slot, _, _, x, y = TARGETS[card]
+            if card == 22:
+                x, y = 330, 158
+            travel(s, s.games, stage, room // 8, x, y, 250)
+            hp = [g.snapshot()["hp"] for g in s.games]
+            for g in s.games:
+                assert_actor(g, *( (118, 60, 18) if n == 2 else (116, 60, 80) ))
+            s.step(50 if n == 2 else 60)
+            for g in s.games:
+                g.screenshot().save(out / f"guard-{card}-{n}-{g.name}.png")
+                assert g.read("g_Entities", "<H", 188*(slot+1)+70)
+                if n == 3:
+                    assert g.read("g_Entities", "<H", 188*(slot+1)+86) == 21
+            s.step(50)
+            for g, before in zip(s.games, hp):
+                assert not g.read("g_Entities", "<H", 188*(slot+1)+70)
+                if n == 2 or card == 22:
+                    assert 0 < g.snapshot()["hp"] < before
+            print("Guard", card, n, "players, strike and recovery OK", flush=True)
+
+
 def test_sources():
     # No substitutions in Normal. Check the exact live source actor first,
     # including the limbs/parts that share IDs with their parents.
@@ -265,6 +291,7 @@ if __name__ == "__main__":
     for size in (2, 3):
         test_resident(size, out)
         test_fliers(size, out)
+        test_skeletons(size, out)
     test_duelist(out, True)
     test_duelist(out, False)
     test_normal()
