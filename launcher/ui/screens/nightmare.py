@@ -1,6 +1,5 @@
 """Nightmare launcher. Focus, new-game defaults and saved discs are independent."""
 
-import json
 from functools import lru_cache
 from pathlib import Path
 
@@ -183,238 +182,164 @@ def presets(m, rows, selected, default, preferred, current, latest):
         m.show()
 
 
-# Art studies only. Each room is a rectangle of map cells x, y, width, height.
-GARDEN = json.loads((ART / "cinzas/atlas.json").read_text(encoding="utf8"))
-AREAS = (
-    (
-        "jardim",
-        "Jardim das Cinzas",
-        "Entrada",
-        "Laboratório",
-        211,
-        tuple(GARDEN["names"]),
-        (34, 31, 59, 94),
-        (0, 70, 0, 0),
-        tuple((r["x"] - 2, r["y"] - 32, r["w"], r["h"]) for r in GARDEN["rooms"]),
-        tuple(r["name"] for r in GARDEN["rooms"]),
-    ),
-    (
-        "arquivo",
-        "Arquivo das Molduras",
-        "Biblioteca",
-        "Torre do Relógio",
-        200,
-        ("Máscara alada", "Escriba de tinta", "Dama sem rosto", "O Restaurador"),
-        (41, 37, 63, 90),
-        (65, 0, 0, 0),
-        (
-            (0, 3, 2, 1),
-            (2, 1, 1, 5),
-            (3, 1, 3, 1),
-            (3, 5, 3, 1),
-            (6, 1, 1, 5),
-            (7, 3, 3, 1),
-            (8, 4, 1, 2),
-            (8, 6, 3, 1),
-            (10, 1, 1, 3),
-            (9, 1, 1, 1),
-            (11, 1, 4, 1),
-            (11, 6, 3, 1),
-        ),
-        (
-            "Depósito",
-            "Escadaria",
-            "Passado",
-            "Presente",
-            "Arquivo",
-            "Quadro da aldeia",
-            "Escada secreta",
-            "Tinteiros",
-            "Elevador",
-            "Refúgio",
-            "Saída",
-            "Ateliê",
-        ),
-    ),
-)
+# Use the same room definitions, actors and attributes as the running campaign.
+from experiments.cinzas import catalogue as book
+
 TABS = ("Cenário", "Mapa", "Bestiário")
+# Junction coordinates, in units of the diagram grid. Links come from the game.
+GRIDS = (
+    ((1, 5), (2, 5), (2, 4), (2, 3), (1, 4), (0, 3), (0, 0), (2, 0), (4, 0), (4, 1), (4, 3), (1, 2)),
+    ((0, 1), (1, 1), (2, 1), (3, 1), (1, 0), (0, 0), (3, 0), (4, 0)),
+    ((0, 1), (1, 1), (3, 1), (1, 2), (2, 2), (3, 2), (3, 0), (4, 0)),
+    ((2, 1), (0, 1), (0, 0), (3, 1), (4, 1), (2, 0), (3, 0), (4, 0)),
+    ((0, 2), (1, 2), (4, 2), (1, 1), (3, 1), (4, 1), (3, 0), (4, 0)),
+)
 
 
-@lru_cache(None)
-def sprite(area, i):
-    if area == 0:
-        return image(f"cinzas/{i}")
-    sheet = image(AREAS[area][0] + "-elenco")
-    # The brush of the Restorer reaches past the centre of the lower strip.
-    x, y = (690 if i % 2 else 0), (460 if i >= 2 else 0)
-    cell = sheet.subsurface((x, y, 846 if x else 690, 564 if y else 460))
-    crop = cell.subsurface(cell.get_bounding_rect(100))
-    height = AREAS[area][6][i]
-    small = pg.transform.smoothscale(
-        crop.premul_alpha(), (round(crop.get_width() * height / crop.get_height()), height)
-    )
-    # Hard silhouette for native pixel scale. Recover straight colour after alpha-weighted sampling.
-    for x in range(small.get_width()):
-        for y in range(height):
-            r, g, b, a = small.get_at((x, y))
-            rgba = [min(255, round(v * 285 / a)) for v in (r, g, b)] + [255] if a >= 82 else (0, 0, 0, 0)
-            small.set_at((x, y), rgba)
-    return small
+@lru_cache(maxsize=84)
+def sprite(area, kind, frame=0):
+    return pg.image.frombytes(*book.actor(area, kind, frame), "RGBA")
 
 
-@lru_cache(None)
-def backdrop(area):
-    bg = pg.transform.smoothscale(image(AREAS[area][0]), (480, 270))
-    bg.fill((175, 173, 199), special_flags=pg.BLEND_RGB_MULT)
-    return bg
+@lru_cache(maxsize=12)
+def scene_picture(i, reverse):
+    room = book.layout(i, reverse)
+    area = room.get("zone", -1) + 1
+    scene = pg.image.frombytes(*book.background(room), "RGBA")
+    for kind, x, y in room["enemies"]:
+        pic = sprite(area, kind)
+        dx = 40 if not area and kind == 3 else pic.get_width() // 2
+        scene.blit(pic, (x - dx, y - pic.get_height()))
+    for x, y, _ in room["sites"]:
+        diamond(scene, x, y - 56, MINT)
+    rect = scene.get_rect().fit((0, 0, 462, 164))
+    return pg.transform.scale(scene, rect.size)
 
 
-@lru_cache(None)
-def garden_picture(room):
-    pic = image("cinzas/Jardim")
-    if room is None:
-        return pg.transform.scale(pic, (248, 186))
-    x, y, w, h = AREAS[0][8][room]
-    crop = pic.subsurface((x * 256, y * 256, w * 256, h * 256))
-    target = crop.get_rect().fit((0, 0, 468, 170))
-    return pg.transform.scale(crop, target.size)
-
-
-def garden_map(m, room):
+def floorplan(m, area, reverse, room):
     s = m.s
-    s.blit(garden_picture(None), (10, 51))
-    for i, (x, y, w, h) in enumerate(AREAS[0][8]):
-        rect = pg.Rect(10 + x * 31, 51 + y * 31, w * 31, h * 31)
-        color = "#ff85a4" if i == 11 else "#87baff" if i == 4 else DIM
-        pg.draw.rect(s, MINT if i == room else RULE, rect, 2 if i == room else 1)
-        pg.draw.rect(s, DARK, (rect.x + 2, rect.y + 2, 15, 12))
-        label(s, f"{i + 1:02}", rect.x + 4, rect.y + 2, 10, MINT if i == room else color)
-        m.hit(("room", i), rect)
-    box(s, (267, 48, 205, 193))
-    names = AREAS[0][9]
-    label(s, f"SALA   {room + 1:02} / 12     ·     31 QUADRANTES", 278, 59, 9, GOLD)
-    label(s, names[room], 278, 75, 16, PAPER, "title", 185)
-    label(s, "PASSAGENS", 278, 104, 9, GOLD)
-    for k, (side, _, dest) in enumerate(GARDEN["rooms"][room]["doors"]):
-        text = f"{dest:02}   {names[dest - 1]}" if isinstance(dest, int) else dest
-        arrow = dict(u="↑", d="↓", l="←", r="→")[side]
-        label(s, f"{arrow}   {text}", 278, 120 + k * 16, 11, MINT, limit=185)
-    pg.draw.line(s, RULE, (278, 190), (460, 190))
-    label(s, "01  Entrada     /     09  Laboratório", 278, 199, 10, DIM)
-    label(s, "05  Refúgio     /     12  Chefe opcional", 278, 216, 10, DIM)
+    _, first, origin, objective = book.AREAS[area]
+    grid = GRIDS[area]
+    high = max(y for x, y in grid)
+    centers = {first + j: (34 + (4 - x if reverse else x) * 51,
+                           63 + (high - y if reverse else y) * (125 // high))
+               for j, (x, y) in enumerate(grid)}
+    box(s, (10, 44, 255, 171))
+    box(s, (272, 44, 198, 171))
+    for k, pos in centers.items():
+        for _, _, dest in book.layout(k, reverse)["doors"]:
+            if dest in centers and k < dest:
+                pg.draw.line(s, "#8876a9", pos, centers[dest], 2)
+    for k, (x, y) in centers.items():
+        r = book.layout(k, reverse)
+        b = pg.Rect(x - 14, y - 10, 28, 20)
+        color = "#873451" if k == first + len(grid) - 1 else "#286657" if r["sites"] else "#433765"
+        pg.draw.rect(s, color, b)
+        pg.draw.rect(s, GOLD if room["id"] == k else "#9484bd", b, 2 if room["id"] == k else 1)
+        label(s, f"{k:02}", x - 6, y - 7, 11)
+        m.hit(("room", k - first), b)
+    label(s, f"SALA   {room['id']:02}    /    {room['w']} × {room['h']} TELAS", 282, 54, 10, GOLD)
+    label(s, room["name"], 282, 69, 15, PAPER, "title", 177)
+    for j, (direction, _, dest) in enumerate(room["doors"]):
+        arrow = dict(l="←", r="→", u="↑", d="↓")[direction]
+        target = f"{dest:02}  {book.layout(dest)['name']}" if isinstance(dest, int) else dest
+        label(s, f"{arrow}  {target}", 282, 91 + 16 * j, 11, MINT, limit=178)
+    for link in room.get("links", []):
+        label(s, f"↑  Atalho para {link['to']:02}", 282, 141, 11, GOLD)
+    label(s, "ACESSO  /  SEGURE ↑ NO ARCO", 282, 170, 10, GOLD)
+    label(s, origin, 282, 186, 11, PAPER, limit=178)
+    label(s, objective, 14, 222, 11, MINT, limit=308)
+    label(s, "Verde  Objetivo    Rubi  Chefe", 465, 222, 10, DIM, right=True)
 
 
-def floorplan(m, area, room):
+def bestiary(m, area, reverse, enemy):
     s = m.s
-    _, _, entry, exit_, _, _, _, _, rooms, names = AREAS[area]
-    box(s, (10, 47, 460, 161))
-    label(s, entry, 22, 54, 11, MINT)
-    label(s, exit_, 458, 54, 11, MINT, right=True)
-    for i, (x, y, w, h) in enumerate(rooms):
-        rect = pg.Rect(30 + x * 28, 59 + y * 17, w * 28 - 2, h * 17 - 2)
-        color = "#ac345b" if i == 11 else "#318377" if names[i] == "Refúgio" else "#403384"
-        pg.draw.rect(s, color, rect)
-        pg.draw.rect(s, GOLD if room == i else "#958ed0", rect, 2 if room == i else 1)
-        for j in range(1, w):
-            pg.draw.line(s, "#6e6a9f", (rect.x + j * 28, rect.y + 3), (rect.x + j * 28, rect.bottom - 4))
-        label(s, f"{i + 1:02}", rect.x + 6, rect.y + 2, 9)
-        m.hit(("room", i), rect)
-    label(s, f"{room + 1:02}    {names[room]}", 23, 184, 13, GOLD)
-    label(s, "Verde   Refúgio      Rubi   Chefe opcional", 457, 185, 10, DIM, right=True)
+    box(s, (10, 46, 460, 192))
+    for i, name in enumerate(book.NAMES[area]):
+        y = 54 + 45 * i
+        box(s, (18, y, 158, 40), i == enemy)
+        label(s, "CHEFE" if i == 3 else f"INIMIGO   0{i + 1}", 27, y + 4, 10, GOLD)
+        label(s, name, 27, y + 18, 12, PAPER, limit=145)
+        m.hit(("enemy", i), (18, y, 158, 40))
+    k = book.KINDS[bool(area)][enemy]
+    frame = (pg.time.get_ticks() // 165) % (3 if k == 3 else 4) if area else 0
+    pic = sprite(area, k, frame)
+    scale = min(132 // pic.get_width(), 150 // pic.get_height(), 3)
+    big = pg.transform.scale_by(pic, scale)
+    s.blit(big, big.get_rect(center=(247, 134)))
+    label(s, "GRUPO", 320, 77, 10, GOLD)
+    label(s, "HP", 409, 77, 10, GOLD, right=True)
+    label(s, "ATQ", 455, 77, 10, GOLD, right=True)
+    for n, name in enumerate(("Solo", "Dupla", "Trio"), 1):
+        hp, atk = book.stats(area, k, n, reverse)
+        y = 74 + 26 * n
+        label(s, name, 320, y, 12)
+        label(s, str(hp), 409, y, 12, MINT, right=True)
+        label(s, str(atk), 455, y, 12, right=True)
+    first = book.AREAS[area][1]
+    homes = [f"{i:02}" for i in range(first, first + len(GRIDS[area]))
+             if any(a[0] == k for a in book.layout(i, reverse)["enemies"])]
+    label(s, "Salas   " + "  ·  ".join(homes), 191, 209, 11, DIM, limit=266)
 
 
 def atlas(m):
+    from ..widgets import page_step
+
     area = room = enemy = 0
+    reverse = False
     tab = 1
     s = m.s
     while True:
         for a in m.poll():
             if a == "back":
                 return
+            if page_step(a):
+                reverse = not reverse
             if a in ("left", "right"):
-                area = 1 - area
+                area = (area + (1 if a == "right" else -1)) % len(book.AREAS)
                 room = enemy = 0
             if a == "ok":
                 tab = (tab + 1) % 3
             if a in ("up", "down"):
                 step = 1 if a == "down" else -1
-                if tab == 1 or (area == 0 and tab == 0):
-                    room = (room + step) % len(AREAS[area][8])
-                else:
+                if tab == 2:
                     enemy = (enemy + step) % 4
+                else:
+                    room = (room + step) % len(GRIDS[area])
             if isinstance(a, tuple) and a[0] == "click" and isinstance(a[1], tuple):
                 kind, idx = a[1]
                 if kind == "area":
-                    area, room, enemy = 1 - area, 0, 0
-                elif kind == "room" and tab == 1:
-                    room = idx
-                    if area == 0:
-                        tab = 0
+                    area, room, enemy = (area + 1) % len(book.AREAS), 0, 0
+                elif kind == "room":
+                    room, tab = idx, 0
                 elif kind == "tab":
                     tab = idx
-                elif kind == "enemy" and tab != 1:
+                elif kind == "enemy":
                     enemy = idx
         m.begin("Atlas")
-        _, title, _, _, floor, names, _, lift, _, _ = AREAS[area]
-        if area == 0:
-            s.fill(DARK)
-        else:
-            s.blit(backdrop(area), (0, 0))
-        if tab == 0 and area == 0:
-            scene = garden_picture(room)
-            s.blit(scene, scene.get_rect(center=(240, 129)))
-        elif tab == 0:
-            for i, x in enumerate((56, 148, 248, 385)):
-                pic = sprite(area, i)
-                pos = pic.get_rect(midbottom=(x, floor - lift[i]))
-                s.blit(pic, pos)
-                if i == enemy:
-                    diamond(s, x, pos.top - 8)
-                m.hit(("enemy", i), pos.inflate(9, 9))
-        elif tab == 1:
-            if area == 0:
-                garden_map(m, room)
-            else:
-                floorplan(m, area, room)
-        pg.draw.rect(s, DARK, (0, 0, 480, 41))
-        label(s, "PRÉVIA   /   " + str(area + 1) + " DE 2", 14, 4, 9, GOLD)
-        label(s, title, 14, 15, 17, PAPER, "title")
-        label(s, "‹     ›", 209, 12, 18, GOLD)
-        m.hit(("area", 0), (0, 0, 252, 41))
+        s.fill(DARK)
+        title, first, _, _ = book.AREAS[area]
+        chosen = book.layout(first + room, reverse)
+        label(s, f"{'INVERTIDO' if reverse else 'NORMAL'}    /    ALA  {area + 1} DE 5", 14, 4, 9, GOLD)
+        label(s, title, 14, 15, 17, PAPER, "title", 235)
+        m.hit(("area", 0), (0, 0, 243, 41))
         for i, text in enumerate(TABS):
-            x = 258 + 71 * i
-            box(s, (x, 9, 68, 23), i == tab)
-            label(s, text, x + 8, 14, 11)
-            m.hit(("tab", i), (x, 9, 68, 23))
-        if tab == 2:
-            box(s, (10, 47, 460, 196))
-            for i in range(4):
-                box(s, (17, 56 + 36 * i, 166, 33), i == enemy)
-                label(s, "CHEFE" if i == 3 else f"INIMIGO   0{i + 1}", 26, 59 + 36 * i, 9, GOLD)
-                label(s, names[i], 26, 71 + 36 * i, 12)
-                m.hit(("enemy", i), (17, 56 + 36 * i, 166, 33))
-            pic = sprite(area, enemy)
-            w, h = pic.get_size()
-            scale = min(233 // w, 150 // h, 4)
-            big = pg.transform.scale_by(pic, scale)
-            s.blit(big, big.get_rect(center=(325, 132)))
-            label(s, f"Sprite    {w} × {h} px     /     {scale}x", 222, 216, 12, MINT)
-            label(s, "Pose inicial", 25, 216, 11, DIM)
-        elif tab == 0:
-            box(s, (11, 217, 458, 26))
-            if area == 0:
-                label(s, f"{room + 1:02}   {AREAS[0][9][room]}", 22, 222, 13)
-                label(s, "↑ ↓   Trocar sala", 452, 223, 11, GOLD, right=True)
-            else:
-                label(s, names[enemy], 22, 222, 13)
-                label(s, "Chefe opcional" if enemy == 3 else "Inimigo", 452, 223, 11, GOLD, right=True)
-        elif area == 1:
-            box(s, (11, 217, 458, 26))
-            label(s, "Entrada pela sala 01     /     Saída pela 11     /     Chefe na 12", 23, 224, 11)
-        foot(
-            m,
-            "← →  Área     ↑ ↓  Seleção     Enter  Aba     Esc  Voltar",
-            "← →  Área     ↑ ↓  Seleção     A / ×  Aba     B / ○  Voltar",
-            "Estudo visual",
-        )
+            x = 249 + 74 * i
+            box(s, (x, 9, 71, 24), i == tab)
+            label(s, text, x + 9, 14, 11)
+            m.hit(("tab", i), (x, 9, 71, 24))
+        if tab == 0:
+            pic = scene_picture(chosen["id"], reverse)
+            s.blit(pic, pic.get_rect(center=(240, 127)))
+            box(s, (11, 216, 458, 26))
+            label(s, f"{chosen['id']:02}   {chosen['name']}", 22, 221, 13)
+            label(s, "↑ ↓   Trocar sala", 452, 222, 11, GOLD, right=True)
+        elif tab == 1:
+            floorplan(m, area, reverse, chosen)
+        else:
+            bestiary(m, area, reverse, enemy)
+        foot(m, "← →  Ala    ↑ ↓  Seleção    Enter  Aba    Esc  Sair",
+             "← →  Ala    ↑ ↓  Seleção    A  Aba    B  Sair",
+             "L1 / R1   Castelo" if m.device == "pad" else "Q / E   Castelo")
+        m.hit(("page", 1), (348, 247, 132, 23))
         m.show()

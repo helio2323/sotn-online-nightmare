@@ -58,7 +58,7 @@ def stage(folder, release, runtime, wheels, core, node=None):
         add(source)
     garden = ROOT/"experiments/cinzas"
     for name in ("jardim.py", "flor.py", "combat.py", "scene.py", "ritual.py", "reflection.py", "garden_moves.py", "atlas.json",
-                 "wings.py", "mechanisms.py", "wing_combat.py", "wings.json"):
+                 "wings.py", "catalogue.py", "mechanisms.py", "wing_combat.py", "wings.json"):
         add(garden/name)
     for source in (garden/"tiles").glob("*"):
         if source.suffix in (".tiles", ".4bpp", ".pack") and source.name != "0.tiles":

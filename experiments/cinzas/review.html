@@ -36,7 +36,7 @@ section{margin:22px 0 10px;border-top:1px solid var(--line);padding-top:16px}sec
 <footer>Posições iniciais e atributos de ataque antes da defesa. Este guia não lê seu save.<span>◆ Objetivo &nbsp; ✦ Chefe &nbsp; · &nbsp; ← → Navegar</span></footer>
 </main>
 <script>
-const [pages,art]=/*BANK*/null;
+const [pages,art,names]=/*BANK*/null;
 const $=s=>document.querySelector(s), id=n=>String(n).padStart(2,'0');
 const starts=[1,13,21,29,37,45],zones=['Jardim','Arquivo','Aqueduto','Aldeia','Observatório'];
 const goals=[
@@ -46,7 +46,6 @@ const goals=[
  ['A carta de Lisa','Resgate as memórias 31, 33 e 34. A cada 90 segundos, a praça chama você de volta e preserva os resgates.','Entre pelo retrato na sala 19 do Arquivo.'],
  ['O eclipse','Alinhe os anéis 39, 40 e 42. A cúpula também exige a lente do Arquivo e o contrapeso do Aqueduto.','Torre de Menagem.']
 ];
-const names=[['Lírio Voraz','Mariposa Fúnebre','Vigia de Bronze','Jardineira Cega'],['','Máscara Alada','Escriba','Restaurador','Grimório'],['','Arraia','Mergulhador','Barqueiro de Chumbo','Anêmona'],['','Corvo','Sacristão','Carrilhoneiro','Sino Errante'],['','Estrela','Astrólogo','Astrônomo Cego','Engrenagem']];
 const bosses=['Use ↑ sob os sinos para distraí-la. Atraia a chefe para a luz do vitral.','Saia da mancha de tinta antes que ela se espalhe.','Salte por cima da proa durante a investida.','Espere a segunda badalada antes de avançar.','Afaste-se da estrela antes da queda da coluna.'];
 let side=0,party=1,num=2,token=0,banks;
 const hash=location.hash.slice(1).split('-').map(Number);

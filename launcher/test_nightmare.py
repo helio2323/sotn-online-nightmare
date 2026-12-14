@@ -13,7 +13,7 @@ import app
 import library
 import paths
 import test_ui
-from ui.screens.nightmare import AREAS, GARDEN, garden_picture, atlas, default_id, saved_version, sprite
+from ui.screens.nightmare import book, GRIDS, scene_picture, atlas, default_id, saved_version, sprite
 from ui.theme import Theme
 from ui.widgets import Menus
 
@@ -71,8 +71,8 @@ def test_menu():
         frames = [[], ["down"], ["ok"], ["up"], ["ok"], ["right"], ["ok"], ["back"]]
         atlas(Menus(test_ui.Inputs(frames), theme, None))
         cells = set()
-        for i, (x, y, w, h) in enumerate(AREAS[0][8]):
-            assert garden_picture(i).get_height() <= 170
+        for i, (x, y, w, h) in enumerate((r["x"], r["y"], r["w"], r["h"]) for r in book.GARDEN):
+            assert scene_picture(i + 1, False).get_height() <= 170
             for a in range(x, x + w):
                 for b in range(y, y + h):
                     assert (a, b) not in cells
@@ -84,16 +84,23 @@ def test_menu():
             if current in visited:
                 continue
             visited.add(current)
-            for _, _, dest in GARDEN["rooms"][current - 1]["doors"]:
+            for _, _, dest in book.GARDEN[current - 1]["doors"]:
                 if isinstance(dest, int):
                     queue.append(dest)
         assert visited == set(range(1, 13))
-        for area, data in enumerate(AREAS):
-            assert len(data[8]) == len(data[9]) == 12
-            for i in range(4):
-                pic = sprite(area, i)
-                assert pic.get_height() == data[6][i]
-                assert 0 < pygame.mask.from_surface(pic).count() < pic.get_width() * pic.get_height()
+        assert len(book.AREAS) == len(GRIDS) == 5
+        for reverse in (False, True):
+            for area, grid in enumerate(GRIDS):
+                assert len(grid) == len(set(grid)) == (8 if area else 12)
+                first = book.AREAS[area][1]
+                for k in range(first, first + len(grid)):
+                    pic = scene_picture(k, reverse)
+                    assert 0 < pic.get_height() <= 170 and pic.get_width() <= 462
+                for kind in book.KINDS[bool(area)]:
+                    pic = sprite(area, kind)
+                    assert 0 < pygame.mask.from_surface(pic).count() < pic.get_width() * pic.get_height()
+        actions = [[], ["page_next"]] + [["ok"], ["down"], ["ok"], ["ok"], ["right"]] * 5
+        atlas(Menus(test_ui.Inputs(actions + [["back"]]), theme, None))
 
 
 if __name__ == "__main__":

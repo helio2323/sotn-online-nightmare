@@ -5,10 +5,9 @@ import sys
 import zlib
 from pathlib import Path
 
-from . import combat, reflection, ritual, wing_combat, wings
+from . import catalogue as data
 
 HERE = Path(__file__).parent
-TILES = HERE / "tiles"
 
 
 def packed(raw):
@@ -16,32 +15,19 @@ def packed(raw):
 
 
 def catalog():
-    rooms = json.loads((HERE / "atlas.json").read_text())["rooms"]
     pages = []
     for reverse in (False, True):
         side = []
-        for original in rooms + wings.ROOMS:
-            r = dict(original)
-            if "zone" in r:
-                if reverse:
-                    r = wings.reverse(r)
-                raw = wings.texture(r)
-                stats = wing_combat.stats
-                zone = r["zone"]
-                team = {k: [stats(zone, k, n, reverse) for n in (1, 2, 3)] for k in range(1, 5)}
-            else:
-                raw = (TILES / f"{r['id']}.tiles").read_bytes()
-                if reverse:
-                    r = reflection.invert(r)
-                    raw = reflection.turn(raw, r["id"], r["w"], r["h"])
-                trees = ritual.INVERTED if reverse else ritual.TREES
-                r["sites"] = [trees[r["id"]]] if r["id"] in trees else []
-                team = {k: [combat.stats(k, n, reverse) for n in (1, 2, 3)] for k in range(4)}
-            side.append(dict(r, team=team, raw=packed(raw)))
+        for i in range(1, len(data.ROOMS) + 1):
+            r = data.layout(i, reverse)
+            area = r.get("zone", -1) + 1
+            team = {k: [data.stats(area, k, n, reverse) for n in (1, 2, 3)]
+                    for k in data.KINDS[bool(area)]}
+            side.append(dict(r, team=team, raw=packed(data.texture(r))))
         pages.append(side)
-    art = [packed((TILES / f"{name}.4bpp").read_bytes()) for name in ("lirio", "actors")]
-    art += [packed(wings.bank(f"actors{z}.4bpp")) for z in range(4)]
-    return json.dumps([pages, art], ensure_ascii=False, separators=(",", ":"))
+    art = [packed(data.sheet(i)) for i in range(6)]
+    names = [dict(zip(data.KINDS[bool(a)], row)) for a, row in enumerate(data.NAMES)]
+    return json.dumps([pages, art, names], ensure_ascii=False, separators=(",", ":"))
 
 
 if __name__ == "__main__":
