@@ -107,6 +107,21 @@ def frames(data, bank, count, dest=POSES, *, selected=None, effects=()):
 # stage, sprite bank, last pose, palette, number of palettes, graphics
 # group and zero-based entries in that group, in local sprite page order.
 SOURCES = {
+    97: ("NO0", 5, 22, 555, 3, 1, (3,)),
+    122: ("ARE", 3, 35, 513, 2, 3, (0, 1, 2)),
+    138: ("RDAI", 4, 8, 533, 9, 2, (0,)),
+    167: ("RNO4", 5, 68, 552, 4, 1, (4, 5)),
+    186: ("RNO0", 9, 20, 547, 3, 1, (11,)),
+    190: ("RNO0", 9, 20, 541, 3, 1, (11,)),
+    195: ("RDAI", 5, 17, 548, 2, 1, (2, 3, 4)),
+    224: ("RDAI", 4, 2, 533, 4, 2, (0,)),
+    225: ("CHI", 2, 16, 512, 4, 2, (0,)),
+    227: ("DAI", 12, 2, 562, 2, 6, (4,)),
+    228: ("NZ1", 6, 29, 527, 2, 10, (0, 1, 2)),
+    261: ("RTOP", 7, 8, 523, 1, 1, (0, 1)),
+    262: ("RLIB", 3, 19, 512, 3, 1, (0, 1, 2)),
+    323: ("RLIB", 5, 13, 539, 3, 1, (4,)),
+    389: ("RARE", 4, 11, 553, 1, 2, (7, 8)),
     31: ("RNO0", 11, 38, 560, 5, 1, (4,)),
     124: ("ARE", 4, 24, 515, 2, 1, (2,)),
     133: ("NO2", 5, 17, 519, 3, 6, (3, 4, 5)),
@@ -132,6 +147,10 @@ SOURCES = {
 # Include only the poses actually used by each visitor. The room has
 # 3584 bytes for poses, whatever the size of the donor animation table.
 SELECTED = {
+    122: {1, 2, 3, 4, 5, 6, 17, 19, *range(22, 35)},
+    167: {1, *range(41, 51), 53, 54, 55, 65, 66, 67, 68},
+    228: {1, 2, 3, 4, *range(6, 15), 18, 19, 20, 21},
+    262: {1, 2, 3, 4, *range(6, 19)},
     31: {1, 37, 38},
     211: {1, 2, 3, 4, 10, 11, 12, 13, 14, 15, 16},
     386: {1, 2, 3, 4, 9, 10, 11, 12, 15},
@@ -186,6 +205,9 @@ class EnemyArt:
         self.tiles = [tile(data, pointer(data, layout + 12*(i+1))) for i in pages]
 
         extra = ()
+        if number in (97, 186, 190):
+            from nightmare_poses import assembled
+            extra = assembled(data, pointer(data, pointer(data, 20) + bank*4), number)
         if number in (102, 126, 165):
             rows, colors, extra = effects(number, len(pages), total)
             self.tiles.append(rows)

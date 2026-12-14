@@ -6,6 +6,7 @@ from nightmare_art import EnemyArt, BANKS, BANK_ID, API_BANKS, PALETTE
 from nightmare_native import QUEUE_DATA
 import nightmare_arena as arena
 import nightmare_encounters as encounters
+import nightmare_patrols as patrols
 from nightmare_v5 import TARGETS, ENCOUNTERS
 
 # Permanent, empty update for host-directed actors. AI state lives in the
@@ -17,6 +18,18 @@ ENTRANCE = 0x801bdb78
 # (stage, room byte offset) -> source card, stage sprite table, supported
 # party sizes. Capture the spawn once, never replace it during combat.
 ROOMS = {
+    (1, 72): (25, 0x8018002c, (2, 3)),
+    (1, 104): (26, 0x8018002c, (3,)),
+    (2, 24): (35, 0x8018002c, (2, 3)),
+    (2, 72): (39, 0x8018002c, (2, 3)),
+    (6, 88): (48, 0x8018002c, (2, 3)),
+    (6, 72): (51, 0x8018002c, (2, 3)),
+    (10, 56): (53, 0x8018002c, (2, 3)),
+    (10, 16): (55, 0x8018002c, (3,)),
+    (10, 88): (63, 0x8018002c, (2, 3)),
+    (3, 128): (85, 0x8018002c, (2, 3)),
+    (3, 144): (92, 0x8018002c, (2, 3)),
+    (13, 48): (103, 0x80180040, (2, 3)),
     (0, 64): (14, 0x8018002c, (2, 3)),
     (0, 16): (17, 0x8018002c, (2, 3)),
     (1, 32): (24, 0x8018002c, (2, 3)),
@@ -263,11 +276,25 @@ class Visitors:
         self.last_arena = 0
         self.gallery_return = None
         self.seen_double = False
+        self.library_return = None
+        self.library_room = None
         self.defense = None
         self.loaded = None
 
     def tick(self, e, mailbox, me, size):
         room = ROOMS.get((me.stage, me.room_id))
+        # Soul of Bat marks the return from the lower Library. Latch the
+        # choice until departure, including if a partner finds it mid-room.
+        if room and room[0] in (35, 39):
+            if self.library_room != me.room_id and me.room_frames:
+                self.library_room = me.room_id
+                self.library_return = bool(e.read("g_Status", "B") & 1)
+            if room[0] == 35 and self.library_return:
+                room = (37, room[1], room[2])
+            elif room[0] == 39 and not self.library_return:
+                room = None
+        else:
+            self.library_room = self.library_return = None
         if room and room[0] == 14:
             # The far end has to be mapped before entry. Never change an
             # existing fight just because a partner reaches the far end.
@@ -333,7 +360,8 @@ class Visitors:
             helper = encounters.companion(at, card)
             present = e.read(helper + 0x78) == MARK and e.read(helper + 40) == IDLE
             if present and not active:
-                e.write_bytes(helper, bytes(188))
+                count = 3 if card == 51 and e.read(helper+124, "<H") == 138 else 1
+                e.write_bytes(helper, bytes(188*count))
             elif active and not present:
                 e.write_bytes(at, bytes(188))
                 return
@@ -361,6 +389,7 @@ class Visitors:
             self.loaded = key
         if me.role == ROLE_GUEST:
             return
+        patrols.separate(e, card, number)
         if not active:
             if e.read(at + 38, "<H") != kind or e.read(at + 58, "<H") != before:
                 return

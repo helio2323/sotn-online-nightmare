@@ -7,11 +7,13 @@ in shared entity state so a new authority can finish an attack in progress.
 from struct import pack, pack_into
 
 from nightmare_art import BANK_ID, PALETTE
+import nightmare_patrols as patrols
 from nightmare_v5 import TARGETS
 
 
 # Card: world x, floor top, first free sprite page.
 PLACEMENTS = {
+    **patrols.PLACEMENTS,
     14: (1702, 192, 80),
     17: (312, 1136, 80),
     24: (144, 160, 75),
@@ -25,6 +27,7 @@ PLACEMENTS = {
 
 # Enemy: center above floor, hurtbox half-width and half-height, cycle.
 PROFILES = {
+    **patrols.PROFILES,
     31: (30, 21, 24, 188),
     124: (19, 9, 16, 128),
     133: (41, 20, 30, 166),
@@ -48,7 +51,19 @@ def companion(at, card):
     return at + (6 if card == 17 else 1)*188
 
 
+# Child slots occupied by the actor being replaced. An unexpected slot
+# belongs to someone else, so leave the original encounter untouched.
+CHILDREN = {
+    25: (34,), 35: (52,), 37: (75,), 39: (62,), 48: (40,),
+    51: (65,)*16, 53: (55,), 55: (35,), 63: (61, 62),
+    85: (69,), 92: (79,), 103: (57,),
+}
+
+
 def available(e, at, card):
+    if card in CHILDREN:
+        return all(e.read(at+i*188+38, "<H") in (0, kind)
+                   for i, kind in enumerate(CHILDREN[card], 1))
     if card in (14, 137):
         # A Diplocephalus is 19 entities, including its rider. Verify the
         # complete family before touching any of the subordinate slots.
@@ -66,7 +81,10 @@ def init(e, at, card, number, body):
     for raw in (actor, strike):
         pack_into("<H", raw, 90, page)
         pack_into("<H", raw, 0x7c, number)
-        if card in (136, 137, 138):
+        if number == 224:
+            # The hidden chest is optional. Cap this guard at 40 ATK.
+            pack_into("<H", raw, 64, 40)
+        if card in (136, 137, 138) or number == 323:
             # An arena ID here would pull other players in and mark a boss
             # fight. Preserve the displaced enemy's kill/drop identity.
             pack_into("<H", raw, 58, before)
@@ -80,8 +98,10 @@ def init(e, at, card, number, body):
         pack_into("<H", actor, 22, PALETTE+6)
     if card in (14, 137):
         e.write_bytes(at+188, bytes(188*18))
+    if len(CHILDREN.get(card, ())) > 1:
+        e.write_bytes(at+188, bytes(188*len(CHILDREN[card])))
     e.write_bytes(at, actor)
-    e.write_bytes(companion(at, card), strike)
+    e.write_bytes(companion(at, card), strike*(3 if number == 138 else 1))
 
 
 def update(e, me, at, card, number, prey):
@@ -90,6 +110,8 @@ def update(e, me, at, card, number, prey):
     strike = companion(at, card)
     t = e.read(at + 0x80, "<H")
     if e.read(at + 62, "<h") <= 0 or e.read(at + 52) & 0x100:
+        if number == 138:
+            e.write_bytes(strike+188, bytes(376))
         # Stop all damage on the first death frame, including a live beam.
         e.write(strike+60, 0, "<H")
         e.write(strike+84, 0)
@@ -107,6 +129,9 @@ def update(e, me, at, card, number, prey):
         dx = prey.x - x
         if abs(dx) > 182 or abs(prey.y-y) > 69:
             t = 0
+        if number in (195, 261):
+            if abs(dx) > 112 or abs(prey.y-y) > 66 or (card == 26 and prey.x < 192):
+                t = 0
         e.write(at+20, int(dx > 0), "<H")
         e.write(at+0x82, max(38, min(abs(dx), 116)), "<H")
     distance = e.read(at+0x82, "<H")
@@ -116,7 +141,10 @@ def update(e, me, at, card, number, prey):
 
     if number == 253 and t >= 30:
         direction *= -1
-    if number == 211:
+    if number in patrols.PROFILES:
+        x, y, frame, sx, sy, effect, w, h = patrols.motion(
+            e, me, at, strike, card, number, x, y, t, direction, distance, prey)
+    elif number == 211:
         # One long, committed leap. The club is only active on landing.
         frame = 1+(t//6)%4
         f = min(44, max(0, t-48))
@@ -312,6 +340,12 @@ def update(e, me, at, card, number, prey):
         # recovery pose allow passage and keep the exposed body attackable.
         e.write(at+60, 0x22 if t >= 88 else 0x23, "<H")
 
+    if number == 138:
+        e.write(at+2, x-me.scroll_x, "<h")
+        e.write(at+6, y-me.scroll_y, "<h")
+        e.write(at+86, frame, "<H")
+        e.write(at+0x80, (t+1) % duration, "<H")
+        return
     for ent, px, py in ((at, x, y), (strike, sx, sy)):
         e.write(ent+2, px-me.scroll_x, "<h")
         e.write(ent+6, py-me.scroll_y, "<h")

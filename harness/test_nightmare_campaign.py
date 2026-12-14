@@ -221,6 +221,79 @@ def test_skeletons(n, out):
             print("Guard", card, n, "players, strike and recovery OK", flush=True)
 
 
+# card, position, frames to capture. Walk-up cameras and ground levels differ
+# from the original source checks, which aim to find the entity slot.
+MID_ROUTE = (
+    (25, 431, 146, 276), (26, 232, 1052, 270),
+    (35, 380, 158, 255), (39, 1630, 120, 255), (37, 120, 134, 237),
+    (48, 1770, 493, 270), (51, 186, 368, 272),
+    (53, 282, 139, 272), (55, 420, 173, 268), (63, 445, 410, 264),
+    (85, 286, 137, 265), (92, 387, 154, 286), (103, 77, 365, 252),
+)
+
+
+def test_patrols(n, out):
+    from nightmare_patrols import EXCLUDES
+    from nightmare_visitors import MARK
+    from nightmare_encounters import companion
+    with Session(ultimate_disc(), ("entrance",)*n) as s:
+        games = s.games
+        setup(games)
+        s.step(70)
+        travel(s, games, 2, 9, 1630, 120, 253)
+        for g in games:
+            assert g.read(g.entity(106)+58, "<H") == 251
+            assert g.read(g.entity(106)+120) != MARK
+        for card, x, y, wait in MID_ROUTE:
+            if card in (26, 55) and n == 2:
+                continue  # covered by test_resident
+            stage, room, slot, kind, before, *_ = TARGETS[card]
+            enemy, boss = ENCOUNTERS[card][3][n-1][0]
+            _, hp, atk = next(v for v in UNITS.values() if v[0] == enemy)
+            for g in games:
+                g.write("g_Status", 85, "i", 0x23c+g.status_shift())
+                if card == 39:
+                    g.write("g_Status", 3, "B")
+            travel(s, games, stage, room//8, x, y, wait)
+            for g in games:
+                actor = g.entity(slot)
+                assert g.read(actor+120) == MARK, (g.name, n, card, actors(g))
+                assert g.read(actor+124, "<H") == enemy
+                assert g.read(actor+62, "<h") == hp*n, (card, g.name, actors(g))
+                expected = 40 if enemy == 224 else (atk*(n+1)+1)//2
+                assert g.read(actor+64, "<h") == expected
+                assert g.read(actor+58, "<H") == (before if enemy == 323 else enemy)
+                assert not g.mailbox("self_presence").flags & BOSS
+                if card == 37:
+                    assert g.read(g.entity(100)+58, "<H") == 146
+                if card == 51:
+                    assert not any(v[1] == 137 for v in actors(g))
+                    if n == 3:
+                        assert all(g.read(g.entity(i)+86, "<H") == 3 for i in (81, 82, 83))
+                for other, _, exclude in EXCLUDES.get((card, enemy), ()):
+                    assert g.read(g.entity(other)+58, "<H") != exclude
+                assert g.snapshot()["hp"] > 0
+                g.screenshot().save(out / f"patrol-{card}-{n}-{g.name}.png")
+            # Advance the actual native collision pass beyond the tell.
+            s.step(14)
+            for g in games:
+                actor = g.entity(slot)
+                assert g.read(actor+120) == MARK and g.read(companion(actor, card)+120) == MARK
+            if card == 25:
+                s.step(46)
+                for g in games:
+                    assert g.snapshot()["hp"] < 85
+            print("Patrol", card, n, "players, enemy", enemy, "OK", flush=True)
+        if n == 3:
+            travel(s, games, 10, 7, 787, 140, 265)
+            for g in games:
+                assert not any(i == 116 and idx == 6 for i, idx, *_ in actors(g))
+            travel(s, games, 1, 13, 54, 1170, 275)
+            for g in games:
+                assert g.read(g.entity(74)+128, "<H") <= 1
+                assert g.read(g.entity(75)+60, "<H") == 0
+
+
 def test_route(n, out):
     cue = ultimate_disc()
     with (Session(cue, ("entrance",)*n) if n > 1 else
@@ -474,6 +547,7 @@ if __name__ == "__main__":
         test_lab(size, out)
         test_route(size, out)
     for size in (2, 3):
+        test_patrols(size, out)
         test_arena(size, out)
         test_resident(size, out)
         test_fliers(size, out)

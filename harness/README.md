@@ -7,6 +7,8 @@ Headless SOTN games for testing, plus the tests that drive them.
 |---|---|
 | `nightmare.py` | Nightmare Edition campaign scaling, once per worker with the player’s Ultimate 1.5 disc. |
 | `nightmare_art.py` | Read guest frames from the local disc into the stage renderer. |
+| `nightmare_poses.py` | Assemble joint sprites for multi-part guards at load time. |
+| `nightmare_patrols.py` | Mid-castle moves, return encounters and recovery windows. |
 | `nightmare_arena.py` | V5 reinforcements and native reward timing in the Laboratory. |
 | `nightmare_encounters.py` | Patrols, attack tells and projectiles for routed encounters. |
 | `nightmare_visitors.py` | Visiting enemies with host-directed movement and native collision. |
