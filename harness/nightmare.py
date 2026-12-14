@@ -9,6 +9,7 @@ from struct import Struct
 from link.mailbox import BUILD_ULTIMATE, COOP_PARTNERS, ROLE_GUEST, IN_PLAY
 from link.portraits import track, _span
 from nightmare_v5 import ENCOUNTERS
+from nightmare_inverted_plan import BOSS_IDS, COMMON_BOSSES
 from nightmare_native import NativeRooms
 from nightmare_visitors import Visitors
 
@@ -22,7 +23,9 @@ BOSSES = frozenset(i for _, _, _, parties, _ in ENCOUNTERS for party in parties 
 # Second Granfaloon entity, Skeleton Leader and Maria on Ultimate.
 BOSSES |= {296, 404, 408}
 NORMAL = frozenset(range(0x0f)) | {0x10, 0x11, 0x12, *range(0x16, 0x1f), 0x41}
-# Prologue, transitions, menu, alternate endings and inverted overlays stay native.
+# The same four bosses return as ordinary monsters in the second castle.
+INVERTED = frozenset(stage+0x20 for stage in NORMAL if stage < 0x20)
+INVERTED_BOSSES = (BOSSES | BOSS_IDS) - COMMON_BOSSES
 
 
 def baseline(disc):
@@ -36,11 +39,12 @@ def baseline(disc):
     return base
 
 
-def scale(i, hp, attack, size, nightmare=True):
+def scale(i, hp, attack, size, nightmare=True, inverted=False):
     if nightmare:
         if i == 327:  # Shaft's orb is the rescue objective, not a boss.
             return hp, attack
-        factor = (1, 3, 6)[size - 1] if i in BOSSES else size
+        bosses = INVERTED_BOSSES if inverted else BOSSES
+        factor = (1, 3, 6)[size - 1] if i in bosses else size
         if 0 < hp < MAX_HP:
             hp = min(MAX_HP - 1, hp * factor)
         if 0 < attack < MAX_HP:
@@ -74,12 +78,13 @@ class Campaign:
         if not me.flags & IN_PLAY or me.stage != stage:
             return
         self.visitors.tick(e, mailbox, me, size)
-        active = me.stage in NORMAL and size <= 3
+        inverted = me.stage in INVERTED
+        active = (me.stage in NORMAL or inverted) and size <= 3
         if self.base is None:
             if not active:
                 return
             self.base = baseline(self.disc)
-        key = active, size
+        key = active, size, inverted
         # Recheck two entries on state loads and the module's own HP rewrites.
         # Ultimate resets Richter's attack in the Saturn balance pass on each
         # frame, including during his intro. Preserve all the other fields.
@@ -96,7 +101,7 @@ class Campaign:
             for i in (175, 243)
         ):
             return
-        stats = tuple(scale(i, h, a, size, active) for i, (h, a) in enumerate(self.base))
+        stats = tuple(scale(i, h, a, size, active, inverted) for i, (h, a) in enumerate(self.base))
         current = bytearray(e.read_bytes(DEFS, COUNT * STRIDE))
         old = tuple(STAT.unpack_from(current, i * STRIDE + 4) for i in range(COUNT))
         for i, (hp, attack) in enumerate(stats):

@@ -724,7 +724,8 @@ def test_rejoin():
             assert_stats(g, 2)
         travel(s, s.games, 0x31, 3, 100, 128, 340)
         for g in s.games:
-            assert struct.unpack("<hh", g.read_bytes(DEFS + 243 * 40 + 4, 4)) == (400, 6)
+            assert struct.unpack("<hh", g.read_bytes(DEFS + 243 * 40 + 4, 4)) == (400, 9)
+            assert struct.unpack("<hh", g.read_bytes(DEFS + 356 * 40 + 4, 4)) == (2664, 53)
         travel(s, s.games, 0x11, 3, 100, 128, 340)
         for g in s.games:
             assert_stats(g, 2)
