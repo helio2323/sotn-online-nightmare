@@ -12,6 +12,7 @@ from nightmare_v5 import ENCOUNTERS
 from nightmare_inverted_plan import BOSS_IDS, COMMON_BOSSES
 from nightmare_native import NativeRooms
 from nightmare_visitors import Visitors
+from nightmare_garden import Portal
 
 DEFS = 0x800A8544
 API_DEFS = 0x8003C808
@@ -59,6 +60,7 @@ class Campaign:
         self.disc = disc
         self.rooms = NativeRooms()
         self.visitors = Visitors(disc)
+        self.portal = Portal()
         self.base = self.last = self.key = None
 
     def tick(self, e, mailbox):
@@ -68,6 +70,8 @@ class Campaign:
             return
         me = mailbox.self_presence()
         size = 1 + sum(mailbox.partner_age(k) < 600 for k in range(COOP_PARTNERS))
+        if self.portal.tick(e, mailbox, me, size):
+            return
         self.rooms.tick(e, me, size)
         # TOP_ALT is the link's logical stage. On Ultimate, guests can
         # still report TOP in g_StageId throughout the scripted walk.

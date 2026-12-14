@@ -1,5 +1,8 @@
 """Three persistent hearths, an optional retreat and a bell to distract the boss."""
-from garden_moves import Rect
+if __package__:
+    from .garden_moves import Rect
+else:
+    from garden_moves import Rect
 
 TREES = {4: (384, 224, 1), 6: (256, 176, 2), 11: (280, 352, 4)}
 ALL, WON = 7, 8

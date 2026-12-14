@@ -1,9 +1,16 @@
 """Bridge deterministic Garden moves to native enemy and strike hitboxes."""
-from struct import pack_into
+from struct import pack_into, Struct
 
-from garden_moves import PlayerInput, TickInput, Rect, Room, spawn, step, WARDEN
-from scene import Scene, install
-import ritual
+if __package__:
+    from .garden_moves import PlayerInput, TickInput, Rect, Room, spawn, step, WARDEN
+    from .scene import Scene, install
+    from . import ritual, garden_moves as moves
+    from .flor import put
+else:
+    from garden_moves import PlayerInput, TickInput, Rect, Room, spawn, step, WARDEN
+    from scene import Scene, install
+    import ritual, garden_moves as moves
+    from flor import put
 
 STATS = ((32, 10), (44, 12), (78, 15), (480, 22))
 
@@ -25,7 +32,7 @@ def box(e, a, rect, ox, oy, mode):
 
 
 class Combat:
-    def __init__(self, e, assets, room, idle, plants, size=1):
+    def __init__(self, e, assets, room, idle, plants, size=1, mirror=False):
         self.room = Room.from_atlas(room)
         self.states, self.maximum, self.plants = [], [], {}
         self.clock, self.events = 0, []
@@ -43,7 +50,8 @@ class Combat:
                 pack_into('<I', pair, off+52, 0x0c000000)
                 pack_into('<HHHHH', pair, off+58, 5 if off else 175, 0,
                           32767 if off else hp, atk, 1)
-            e.write_bytes(e.entity(88+2*j), pair)
+            if not mirror:
+                e.write_bytes(e.entity(88+2*j), pair)
 
     def update(self, e, s, harm, lift=None, players=None, bell=None, flags=0):
         self.clock += 1
@@ -68,6 +76,7 @@ class Combat:
                 body = None if plant.dead else Rect(plant.x-13, plant.y-31, 26, 31)
                 strike = None if plant.dead else plant.strike
                 vulnerable = True
+                e.write_bytes(a+120, FLOWER.pack(*plant.picture, plant.direction))
             else:
                 inp = TickInput(players, hp, self.maximum[j], light, bell)
                 state, out = step(self.states[j], self.room, inp)
@@ -77,8 +86,45 @@ class Combat:
                     light = strike
                 scene.actor(state, out)
                 self.events.append(out)
+                cue = ("", "warn", "attack").index(out.cue)
+                e.write_bytes(a+120, state.pack()+CUE.pack(cue, *(out.warning or strike or (0,)*4)))
             box(e, a, body, ox, oy, 0x22 if vulnerable else 0)
             box(e, a+188, strike, ox, oy, int(harm and not lift))
         if lift:
             scene.lift(*lift)
         scene.finish(e)
+
+    def mirror(self, e, s, flags, clock, lift):
+        """Draw the authority's poses in this camera. Never update a guest's HP."""
+        ox, oy = s['world_x']-s['x'], s['world_y']-s['y']
+        scene = Scene(ox, oy, clock)
+        ritual.decorate(scene, self.room.id, flags)
+        for j, state in enumerate(self.states):
+            a = e.entity(88+2*j)
+            if j in self.plants:
+                plant = self.plants[j]
+                frame, glow, seed, sx, sy, d = FLOWER.unpack(e.read_bytes(a+120, FLOWER.size))
+                if not d or frame == 255:
+                    put(e, plant.slot, 0, -96, -96)
+                else:
+                    put(e, plant.slot, frame, plant.x-ox-(39 if d<0 else 25), plant.y-oy-54, d, glow)
+                put(e, plant.slot+1, seed, sx-ox-31 if seed else -96, sy-oy-27 if seed else -96)
+                continue
+            if e.read(a+120, 'B') != state.kind:
+                continue
+            state = moves.ActorState.unpack(e.read_bytes(a+120, moves.STATE_SIZE))
+            self.states[j] = state
+            cue, *bounds = CUE.unpack(e.read_bytes(a+120+moves.STATE_SIZE, CUE.size))
+            pose = 'dead' if state.mode == moves.DEAD else POSES[state.kind][state.mode]
+            out = moves.Output(state.x, state.y, pose, state.facing, False,
+                               ('', 'warn', 'attack')[cue], Rect(*bounds) if cue == 1 else None,
+                               Rect(*bounds) if cue == 2 else None, None, '')
+            scene.actor(state, out)
+        if lift:
+            scene.lift(*lift)
+        scene.finish(e)
+
+
+FLOWER = Struct('<BBBhhb')
+CUE = Struct('<B4h')
+POSES = (None, moves.MOTH_POSES, moves.WARDEN_POSES, moves.GARDENER_POSES)

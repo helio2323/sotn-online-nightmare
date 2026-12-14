@@ -6,6 +6,8 @@ Headless SOTN games for testing, plus the tests that drive them.
 | File | What it does |
 |---|---|
 | `nightmare.py` | Nightmare Edition campaign scaling, once per worker with the player’s Ultimate 1.5 disc. |
+| `nightmare_garden.py` | Nightmare campaign entrances, party and authority controls, garden state and return to the castle. |
+| `test_nightmare_garden.py` | Live entry and exit, lifts, shared stats and state restore in the Garden. |
 | `nightmare_art.py` | Read guest frames from the local disc into the stage renderer. |
 | `nightmare_caverns.py` | Water, mine and crypt encounters with safe passage between landings. |
 | `nightmare_surprises.py` | Return conditions and optional encounters outside arenas. |

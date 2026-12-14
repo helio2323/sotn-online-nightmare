@@ -1,9 +1,14 @@
 """Local, ephemeral solo Ash Garden on a disposable Ultimate Co-op game."""
 
 import emu
-from flor import Encounter
-from combat import Combat
-import ritual
+if __package__:
+    from .flor import Encounter
+    from .combat import Combat
+    from . import ritual
+else:
+    from flor import Encounter
+    from combat import Combat
+    import ritual
 import os
 import json
 import struct
@@ -12,8 +17,8 @@ from struct import pack
 
 here = Path(__file__).resolve().parent
 base = Path(os.environ.get("JARDIM_GAME_DIR", here.parent / "ultimate-coop"))
-cue = next((base / "data/game-discs").glob("*/sotn_ultimate*.cue"))
-states = next((base / "app/.env/savestates").glob("sotn_ultimate*"))
+cue = None if __package__ else next((base / "data/game-discs").glob("*/sotn_ultimate*.cue"))
+states = None if __package__ else next((base / "app/.env/savestates").glob("sotn_ultimate*"))
 assets = (
     here
     if (here / "tiles").exists()
@@ -23,6 +28,7 @@ data = json.loads((assets / "atlas.json").read_text())
 rooms = [data["test"], *data["rooms"]]
 # Free 16 KiB after Maria HUD backup, before the partner familiar.
 B = 0x807DC000
+ROOM_CLUTS = pack("<256H", *[48 + i%16 + (i//16)*64 for i in range(256)])
 
 
 def place(e, x, y, sx=0, sy=4):
@@ -34,7 +40,7 @@ def place(e, x, y, sx=0, sy=4):
     e.write("g_PlayerY", y)
 
 
-def stage(e, r):
+def stage(e, r, campaign=False, mirror=False):
     w, h = r["w"], r["h"]
     # The engine reads the layout, tile definitions and collision bytes on every step.
     e.write("g_Tilemap", B)
@@ -60,7 +66,11 @@ def stage(e, r):
         e.write("g_Tilemap", v, "I", off)
     for j in range(16):
         e.write("g_BgLayers", 0, "I", 0x1C + j * 48)
-    e.write_bytes(e.entity(64), bytes(192 * 188))
+    if campaign and not mirror:
+        e.write_bytes(e.entity(64), bytes((151-64)*188))
+        e.write_bytes(e.entity(152), bytes((192-152)*188))
+    elif not campaign:
+        e.write_bytes(e.entity(64), bytes(192 * 188))
     # Replace the laboratory spawner with an empty callback in this session only.
     e.write_bytes(B + 0x3000, pack("<II", 0x03E00008, 0))
     e.write(0x8003C77C, B + 0x3000)
@@ -93,9 +103,7 @@ def stage(e, r):
             )
     e.write_bytes(B + 0x2001, collision)
     # Use the room CLUT bank only. Preserve the HUD and player palettes.
-    e.write_bytes(
-        "g_ClutIds", pack("<256H", *[48 + i % 16 + (i // 16) * 64 for i in range(256)])
-    )
+    e.write_bytes("g_ClutIds", ROOM_CLUTS)
     e.write_vram(768, 0, struct.iter_unpack("<256H", tex[n : n + 8192]))
     e.write_vram(512, 0, struct.iter_unpack("<256H", tex[n + 8192 :]))
 
@@ -311,7 +319,7 @@ class Garden:
                      49 if side == "u" else self.height-32, 0, side)
         return True
 
-    def ride_frame(self):
+    def ride_frame(self, advance=True):
         dest, x, y, tx, ty, t, side = self.lift
         e = self.e
         t += 1
@@ -328,7 +336,8 @@ class Garden:
         e.write("g_Player", 1, "I", 0x350)
         e.write("g_Player", 1, "I", 0x354)
         self.combat.update(e, e.snapshot(), False, (xx, yy+25))
-        e.step(1, "")
+        if advance:
+            e.step(1, "")
         place(e, xx, yy, sx, sy)
         self.lift = (dest, x, y, tx, ty, t, side)
         if t < duration:
@@ -346,18 +355,18 @@ class Garden:
             self.wait_release = True
             self.lock = 12
 
-    def tick(self, pad=""):
+    def tick(self, pad="", advance=True):
         e = self.e
         if self.lock:
             self.lock -= 1
         if self.grace:
             self.grace -= 1
         prev = e.snapshot()
-        if prev["hp"] <= 0 or prev["stage"] != 12 or e.read("g_Tilemap") != B:
+        if prev["hp"] <= 0 or (advance and prev["stage"] != 12) or e.read("g_Tilemap") != B:
             self.load(self.idx)
             return
         if self.lift:
-            self.ride_frame()
+            self.ride_frame(advance)
             return
         buttons = set(pad.split("+"))
         self.message_time = max(0, self.message_time-1)
@@ -380,16 +389,18 @@ class Garden:
             for direction in ("up", "down", "left", "right"):
                 if direction in doors and direction in buttons:
                     if direction in ("up", "down") and self.ride(direction, doors[direction]):
-                        self.ride_frame()
+                        self.ride_frame(advance)
                         return
                     self.enter(doors[direction])
                     return
         self.encounter.run(e, prev)
         if self.idx:
-            self.combat.update(e, prev, self.harm, bell=bell, flags=self.flags)
+            self.combat.update(e, prev, self.harm, players=getattr(self, "party", None), bell=bell, flags=self.flags)
             if self.idx == 12 and any(v.effect == "defeated" for v in self.combat.events):
                 self.flags |= ritual.WON
                 self.message, self.message_time = "Jardineira vencida  •  Abra a lápide a leste", 170
+        if not advance:
+            return
         e.step(1, pad)
         s = e.snapshot()
         if s["hp"] < prev["hp"]:

@@ -3,7 +3,10 @@
 from struct import pack, pack_into, iter_unpack
 from dataclasses import dataclass
 from math import sin, pi
-from garden_moves import Rect
+if __package__:
+    from .garden_moves import Rect
+else:
+    from garden_moves import Rect
 
 
 def put(e, slot, frame, x, y, direction=-1, glow=128):
@@ -66,6 +69,7 @@ class Lily:
     ticks: int = 0
     direction: int = -1
     seed: tuple | None = None
+    picture: tuple = (0, 128, 0, 0, 0)
     dead: bool = False
     strike: Rect | None = None
     struck: bool = False
@@ -82,6 +86,7 @@ class Lily:
         pw, ph = e.read_bytes(e.entity(0), 2, 70)
         self.strike = None
         if self.dead:
+            self.picture = (255, 128, 0, 0, 0)
             for slot in (self.slot, self.slot+1):
                 put(e, slot, 0, -96, -96)
             self.seed = None
@@ -168,10 +173,12 @@ class Lily:
             self.direction,
             glow,
         )
+        self.picture = (frame, glow, 0, 0, 0)
         if self.seed:
             a, b, c, d, k = self.seed
             q = k / 48
             fx, fy = a + (c - a) * q - ox, b + (d - b) * q - 29 * sin(pi * q) - oy
+            self.picture = (frame, glow, 14+k//4%2, round(fx+ox), round(fy+oy))
             put(e, self.slot + 1, 14 + k // 4 % 2, fx - 31, fy - 27)
             self.strike = Rect(round(fx+ox)-5, round(fy+oy)-5, 10, 10)
             if abs(fx - px) <= pw + 5 and abs(fy - py) <= ph + 5:
