@@ -37,22 +37,22 @@ DATA_FIXA = (2020, 1, 1, 0, 0, 0)
 PASTAS_IGNORADAS = {"__pycache__", ".git"}
 CAMINHO_INSTALADOR = "app/installer/nightmare/nightmare_install.py"
 
-COMO_INSTALAR = """SOTN Online Nightmare - como instalar
+COMO_INSTALAR = """SOTN Online Nightmare • Teste local
 
-Deixe nesta pasta, juntos: o pacote SOTN-Nightmare-<versão>-<sistema>.zip, o SHA256SUMS.txt e o
-instalador. Não precisa de internet nem de Python instalado: o instalador usa o Python que vem no
-pacote.
+Mantenha o ZIP, o SHA256SUMS.txt e os arquivos de instalação juntos na mesma pasta.
+O pacote já inclui o Python. A instalação funciona offline.
 
-  macOS:   clique com o botão direito em instalar.command > Abrir (o macOS avisa que o arquivo
-           não é assinado: confirme Abrir).
-  Linux:   rode ./instalar.sh num terminal (ou dê dois cliques, se o gerenciador de arquivos
-           executar scripts).
-  Windows: use o SOTN-Nightmare-setup.exe; ou dê dois cliques em instalar.bat.
+  macOS    Abra instalar.command pelo Finder. O pacote ainda não tem assinatura da Apple.
+  Windows  Abra instalar.bat e mantenha instalar.ps1 ao lado dele.
+  Linux    Execute ./instalar.sh em um terminal.
 
-Tudo fica numa pasta só (o programa e os seus dados). Para atualizar, rode o instalador da versão
-nova apontando para a mesma pasta: só app/ e python/ são trocados; data/ (castelos, saves e
-discos) fica como está. Na primeira vez, o launcher pede o seu próprio disco do jogo (.cue + .bin).
-Nenhum jogo vem no pacote nem é baixado.
+Escolha uma pasta exclusiva para o Nightmare. Para atualizar, selecione a mesma pasta.
+O instalador preserva a pasta data, que guarda os castelos, os discos e os saves.
+
+Para o primeiro castelo, escolha SOTN Ultimate 1.5 e Nightmare Edition. A montagem inicial
+do Ultimate baixa a ferramenta de montagem e pede seus discos de PlayStation (EUA),
+Saturn (Japão, T-9527G) e PSP (EUA, ULUS-10277). Nenhum jogo acompanha o instalador.
+Use a mesma versão e o mesmo preset em todos os computadores da partida.
 """
 
 
@@ -157,6 +157,8 @@ def construir_pacote(stage, versao, plataforma, saida, arquiteturas=None, preser
         if rel.lower() in vistos:
             problemas.append(f"{rel} e {vistos[rel.lower()]} só diferem nas maiúsculas")
         vistos[rel.lower()] = rel
+        if rel in ni.NODE_PATHS and (rel, origem.stat().st_size, ni.sha256_arquivo(origem)) != ni.NODE_BIN[plataforma]:
+            problemas.append(f"Node.js incompatível com o pacote de {plataforma}")
         problema = ni.problema_dados_de_jogo(rel, origem.stat().st_size)
         if problema:
             problemas.append(problema)

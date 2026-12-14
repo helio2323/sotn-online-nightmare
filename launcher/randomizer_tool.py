@@ -60,6 +60,9 @@ def _randomizer_dir():
 def _node():
     """The node to run: on Windows always ours (one another program put on the PATH could be any
     version); elsewhere (a developer's PC) the one installed."""
+    bundled = Path(__file__).resolve().parents[1]/"bin"/("node.exe" if sys.platform == "win32" else "node")
+    if bundled.is_file():
+        return bundled
     if sys.platform == "win32":
         ours = folder() / f"node-{NODE_VERSION}-win-x64" / "node.exe"
         return ours if ours.exists() else None

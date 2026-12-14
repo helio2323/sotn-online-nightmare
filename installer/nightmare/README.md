@@ -33,7 +33,7 @@ troca falha, a versão anterior volta; uma instalação interrompida é arrumada
 Discos: nada muda no fluxo original. O pacote não traz nem baixa jogo; o launcher pede o
 `.cue + .bin` do próprio jogador na primeira vez.
 
-## Preparar o pacote local de macOS ou Linux
+## Preparar o pacote local para desktop
 
 Use uma pasta nova para cada montagem. O diretório de release contém os patches, a OpenBIOS,
 o mapa e os símbolos da mesma versão do co-op. A pasta de dependências deve conter pygame-ce,
@@ -42,15 +42,20 @@ libretro.py, Pillow e certifi compatíveis com o Python portátil e o sistema de
 ```sh
 NM=installer/nightmare
 python3 "$NM/stage_desktop.py" --folder "$STAGE" --release "$RELEASE" \
-  --runtime "$RUNTIME" --wheels "$WHEELS" --core "$SWANSTATION"
+  --runtime "$RUNTIME" --wheels "$WHEELS" --core "$SWANSTATION" --node "$NODE_DIST"
 python3 "$NM/build_package.py" --stage "$STAGE" --versao 0.1.0-local2 \
   --plataforma macos --arquitetura arm64 --saida "$OUT"
 ```
 
-Para Linux, altere a plataforma e a arquitetura e use o núcleo .so. A pasta data do jogador
-fica fora do pacote. O jogo solicita os discos do jogador na primeira configuração. A montagem
-do Ultimate pode exigir acesso à rede para ferramentas adicionais. Os testes com o pacote
-local de macOS usam um disco Ultimate já montado.
+Use `--plataforma linux --arquitetura x86_64` com o núcleo .so. Para Windows, use
+`--plataforma windows --arquitetura x86_64`, a DLL e a distribuição embutida do Python
+com python.exe e pythonw.exe. O script gera o arquivo ._pth para o launcher e seus processos.
+O diretório NODE_DIST é a distribuição oficial do Node.js v22.23.4 descompactada, com
+LICENSE e bin/node ou node.exe. O build e o instalador conferem os hashes por plataforma.
+Somente esses binários podem passar do limite de 64 MiB por arquivo.
+
+ A pasta data do jogador
+fica fora do pacote. O jogo solicita os discos do jogador na primeira configuração. Para o Ultimate 1.5, a montagem baixa a ferramenta verificada do projeto e usa as imagens do jogador para PlayStation (EUA), Saturn (Japão) e PSP (EUA).
 
 ## Integração no build
 

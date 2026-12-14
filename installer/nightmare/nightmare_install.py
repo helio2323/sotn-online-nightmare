@@ -154,6 +154,16 @@ def ler_somas(caminho):
     return tabela
 
 
+# Node.js v22.23.4 extracted from the official, checksum-verified archives.
+# Reject other large files, including anything renamed to look like Node.
+NODE_BIN = {
+    "windows": ("app/bin/node.exe", 87034184, "dccc52de28d8df2ee22d2062424f8c563070d95d8ad70c54c4bf01d590dec14f"),
+    "macos": ("app/bin/node", 113002944, "2cc28a1880d0774616959f2210ee739bffa6ac695c887e8988a496a21271f6c0"),
+    "linux": ("app/bin/node", 124902584, "94efd062ed066c1a0b332e18249859c905e920eeada5df55d24c99b919629a90"),
+}
+NODE_PATHS = {v[0] for v in NODE_BIN.values()}
+
+
 def problema_dados_de_jogo(caminho_rel, tamanho):
     """Uma frase se o arquivo pode ser dado de jogo (disco, savestate, cartão), senão None."""
     nome = caminho_rel.rsplit("/", 1)[-1]
@@ -162,6 +172,8 @@ def problema_dados_de_jogo(caminho_rel, tamanho):
         return f"{caminho_rel}: um .bin que não é a OpenBIOS (pacotes nunca trazem discos)"
     if ext in EXTENSOES_DE_JOGO:
         return f"{caminho_rel}: imagem de disco, savestate ou cartão de memória (pacotes nunca trazem dados de jogo)"
+    if (caminho_rel, tamanho) in (entry[:2] for entry in NODE_BIN.values()):
+        return None
     if tamanho > MAX_ARQUIVO:
         return f"{caminho_rel}: {tamanho} bytes, grande demais para um arquivo do programa"
     return None
@@ -361,6 +373,8 @@ def _validar_manifesto(bruto, arquivos_zip, plataforma=None, arquitetura=None):
     if sobram:
         raise ErroPacote(f"O pacote tem {len(sobram)} arquivo(s) fora do manifesto, como {sobram[0]}.")
     for nome, info in arquivos_zip.items():
+        if nome in NODE_PATHS and (nome, info.file_size, limpos[nome]["sha256"]) != NODE_BIN[plat]:
+            raise ErroPacote("O Node.js do pacote não corresponde à versão verificada para este sistema.")
         if info.file_size != limpos[nome]["tamanho"]:
             raise ErroPacote(f"Arquivo corrompido no pacote: {nome} (o tamanho não confere com o manifesto).")
     padrao = PADROES_PLATAFORMA[plat]

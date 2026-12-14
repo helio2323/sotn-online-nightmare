@@ -167,6 +167,15 @@ class TestPacote(Base):
                 self.assertIn(extra, str(c.exception))
         self.assertEqual(list(self.saida.glob("*.zip")), [])
 
+    def test_node_exige_arquivo_oficial_no_caminho_certo(self):
+        caminho, tamanho, _ = ni.NODE_BIN[PLAT]
+        self.assertIsNone(ni.problema_dados_de_jogo(caminho, tamanho))
+        self.assertTrue(ni.problema_dados_de_jogo("app/bin/outro", tamanho))
+        self.assertTrue(ni.problema_dados_de_jogo(caminho, tamanho + 1))
+        stage = criar_stage(self.tmp / "node", "1.0.0", {caminho: "fake"})
+        with self.assertRaisesRegex(ni.ErroPacote, "Node.js"):
+            bp.construir_pacote(stage, "1.0.0", PLAT, self.saida, silencioso=True)
+
     def test_build_exige_o_python_do_jogo(self):
         stage = criar_stage(self.tmp / "sem-python", "1.0.0", sem=(PY_RUNTIME,))
         (stage / "python").mkdir(exist_ok=True)
