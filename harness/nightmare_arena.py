@@ -14,9 +14,11 @@ class ArenaArt:
     """Keep both guests resident. The double uses packed character frames,
     not a normal enemy bank. Never overwrite a player's streaming texture.
     """
-    def __init__(self, disc):
-        self.wolf = EnemyArt(disc, WOLF)
-        assert POSES + len(self.wolf.poses) <= RESERVE
+    def __init__(self, disc, *, library=False):
+        self.wolf = None if library else EnemyArt(disc, WOLF)
+        if self.wolf and POSES + len(self.wolf.poses) > RESERVE:
+            raise ValueError("No room to load the double")
+        page_x, page_y = (128, 256) if library else (192, 384)
         data = overlay(disc, "BO6")
         table = pointer(data, pointer(data, 20) + 4)
         frames = (1, 3, 6, 9, 11, 12, 17, 19, 21, 42, 101, 191)
@@ -31,12 +33,17 @@ class ArenaArt:
                 raise ValueError("Unsupported double frame")
             u, v = i%3*40, i//3%2*56
             rows = [unpack_from(f"<{w//4}H", data, src+4+j*w//2) for j in range(h)]
-            self.tiles.append((192 + i//6*32 + u//4, 384+v, rows))
+            self.tiles.append((page_x + i//6*32 + u//4, page_y+v, rows))
             pack_into("<I", self.poses, 4*(i+1), RESERVE + len(self.poses))
             self.poses.extend(pack("<H11h", 1, 0, x+dx, y+dy, w, h, 0, i//6, u, v, u+w, v+h))
 
     def load(self, e, original):
-        self.wolf.load(e, original, 80)
+        if self.wolf:
+            self.wolf.load(e, original, 80)
+        else:
+            from nightmare_art import API_BANKS
+            e.write_bytes(BANKS, e.read_bytes(original, 4 * BANK_ID))
+            e.write(API_BANKS, BANKS)
         e.write(BANKS + 4*(BANK_ID-1), RESERVE)
         e.write_bytes(RESERVE, bytes(self.poses))
         for x, y, rows in self.tiles:

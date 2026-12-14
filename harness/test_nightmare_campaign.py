@@ -221,6 +221,61 @@ def test_skeletons(n, out):
             print("Guard", card, n, "players, strike and recovery OK", flush=True)
 
 
+def test_route(n, out):
+    cue = ultimate_disc()
+    with (Session(cue, ("entrance",)*n) if n > 1 else
+          OnlineSession(cue, "entrance", bind_host="127.0.0.1")) as s:
+        games = s.games if n > 1 else [s.local]
+        setup(games)
+        s.step(70)
+        travel(s, games, 2, 12, 429, 154, 250)
+        for g in games:
+            assert not g.read("g_Status", "B") & 1
+            assert g.read(g.entity(82)+58, "<H") == 146
+            assert g.read(g.entity(82)+124, "<H") != 253
+        for card, x, y, pause in ((14, 1620, 150, 42), (17, 362, 1090, 25),
+                                   (24, 91, 108, 21), (138, 429, 154, 12), (137, 1620, 150, 57)):
+            stage, room, slot, _, old, *_ = TARGETS[card]
+            for g in games:
+                g.write("g_Status", 85, "i", 0x23c+g.status_shift())
+                if card == 138:
+                    g.write("g_Status", 3, "B")
+            travel(s, games, stage, room//8, x, y, 250)
+            s.step(pause)
+            enemy, boss = ENCOUNTERS[card][3][n-1][0]
+            _, hp, atk = next(row for row in UNITS.values() if row[0] == enemy)
+            for g in games:
+                actor = g.entity(slot)
+                if n == 1 and not boss:
+                    assert g.read(actor+58, "<H") == old
+                    continue
+                assert not g.mailbox("self_presence").flags & BOSS
+                assert g.read(actor+124, "<H") == enemy, (card, n, g.name, actors(g))
+                assert g.read(actor+62, "<h") == hp*((1, 3, 6)[n-1] if boss else n)
+                assert g.read(actor+64, "<h") == (atk*(n+1)+1)//2
+                if card in (14, 137):
+                    assert not any(120 <= k <= 136 for k, *_ in actors(g))
+                if card == 17:
+                    assert g.read(g.entity(83)+58, "<H") == 49
+                assert g.snapshot()["hp"] > 0
+                g.screenshot().save(out / f"route-{card}-{n}-{g.name}.png")
+            if card == 14:
+                # The actual far-end map tile is revealed by the game. The
+                # return visit must wait for a room change to become active.
+                travel(s, games, 0, 8, 2555, 150, 270)
+                for g in games:
+                    assert g.read("g_CastleMap", "B", 413) & 4
+            if card == 138:
+                s.step(27)
+                for g in games:
+                    assert 0 < g.snapshot()["hp"] < 85
+        travel(s, games, 2, 12, 429, 154, 250)
+        for g in games:
+            assert g.read(g.entity(82)+124, "<H") != 253
+            assert g.read(g.entity(82)+58, "<H") == 146
+        print("Gallery, Outer Wall, Library", n, "players, outbound and return triggers OK", flush=True)
+
+
 def test_arena(n, out):
     # Send lethal flags for the scripted phase changes only. Normal pad
     # input checks that guests can wound the extra boss and take damage.
@@ -417,6 +472,7 @@ if __name__ == "__main__":
     for size in (1, 2, 3):
         test_combat(size, out)
         test_lab(size, out)
+        test_route(size, out)
     for size in (2, 3):
         test_arena(size, out)
         test_resident(size, out)

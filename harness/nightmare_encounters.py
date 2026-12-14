@@ -6,12 +6,17 @@ in shared entity state so a new authority can finish an attack in progress.
 """
 from struct import pack, pack_into
 
-from nightmare_art import BANK_ID
+from nightmare_art import BANK_ID, PALETTE
 from nightmare_v5 import TARGETS
 
 
 # Card: world x, floor top, first free sprite page.
 PLACEMENTS = {
+    14: (1702, 192, 80),
+    17: (312, 1136, 80),
+    24: (144, 160, 75),
+    137: (1702, 192, 80),
+    138: (512, 192, 72),
     6: (128, 704, 76),
     9: (280, 672, 78),
     10: (288, 128, 80),
@@ -20,6 +25,14 @@ PLACEMENTS = {
 
 # Enemy: center above floor, hurtbox half-width and half-height, cycle.
 PROFILES = {
+    31: (30, 21, 24, 188),
+    124: (19, 9, 16, 128),
+    133: (41, 20, 30, 166),
+    206: (24, 12, 19, 152),
+    211: (29, 15, 24, 184),
+    253: (24, 9, 18, 124),
+    322: (53, 10, 27, 146),
+    386: (43, 16, 31, 184),
     6: (31, 12, 27, 156),
     165: (36, 14, 27, 169),
     146: (24, 10, 20, 128),
@@ -28,6 +41,20 @@ PROFILES = {
     126: (20, 9, 18, 164),
     243: (32, 15, 26, 196),
 }
+
+
+def companion(at, card):
+    # The adjacent Marionettes are independent. Keep both of them.
+    return at + (6 if card == 17 else 1)*188
+
+
+def available(e, at, card):
+    if card in (14, 137):
+        # A Diplocephalus is 19 entities, including its rider. Verify the
+        # complete family before touching any of the subordinate slots.
+        kinds = [34]*4 + [35]*4 + [36]*7 + [37]*2 + [38]
+        return all(e.read(at+i*188+38, "<H") in (0, k) for i, k in enumerate(kinds, 1))
+    return e.read(companion(at, card)+38, "<H") in (0, {24: 75, 138: 52}.get(card))
 
 
 def init(e, at, card, number, body):
@@ -39,7 +66,7 @@ def init(e, at, card, number, body):
     for raw in (actor, strike):
         pack_into("<H", raw, 90, page)
         pack_into("<H", raw, 0x7c, number)
-        if card == 136:
+        if card in (136, 137, 138):
             # An arena ID here would pull other players in and mark a boss
             # fight. Preserve the displaced enemy's kill/drop identity.
             pack_into("<H", raw, 58, before)
@@ -48,13 +75,19 @@ def init(e, at, card, number, body):
     pack_into("<HH", actor, 84, 0x8000 | BANK_ID, 1)
     pack_into("<I", strike, 52, 0x0c000000)
     pack_into("<HH", strike, 60, 0, 32767)
-    e.write_bytes(at, actor + strike)
+    if card == 138:
+        pack_into("<H", actor, 84, 0x8000 | (BANK_ID-1))
+        pack_into("<H", actor, 22, PALETTE+6)
+    if card in (14, 137):
+        e.write_bytes(at+188, bytes(188*18))
+    e.write_bytes(at, actor)
+    e.write_bytes(companion(at, card), strike)
 
 
 def update(e, me, at, card, number, prey):
     origin, ground, _ = PLACEMENTS[card]
     above, _, _, duration = PROFILES[number]
-    strike = at + 188
+    strike = companion(at, card)
     t = e.read(at + 0x80, "<H")
     if e.read(at + 62, "<h") <= 0 or e.read(at + 52) & 0x100:
         # Stop all damage on the first death frame, including a live beam.
@@ -63,7 +96,8 @@ def update(e, me, at, card, number, prey):
         e.write(at+60, 0, "<H")
         e.write(at+25, 1, "B")
         if t >= 316:
-            e.write_bytes(at, bytes(376))
+            e.write_bytes(strike, bytes(188))
+            e.write_bytes(at, bytes(188))
         else:
             e.write(at+0x80, max(t, 299)+1, "<H")
         return
@@ -80,7 +114,106 @@ def update(e, me, at, card, number, prey):
     frame = 1
     sx, sy, effect, w, h = x, y, 0, 0, 0
 
-    if number == 6:
+    if number == 253 and t >= 30:
+        direction *= -1
+    if number == 211:
+        # One long, committed leap. The club is only active on landing.
+        frame = 1+(t//6)%4
+        f = min(44, max(0, t-48))
+        if t >= 48:
+            x += direction*min(f*3, distance+22, (184-t)*2)
+        if 28 <= t < 48:
+            frame = 10
+        elif 48 <= t < 92:
+            y -= f*(44-f)//8
+            frame = 11+min(2, f//14)
+        elif 92 <= t < 119:
+            frame = 14+min(2, (t-92)//6)
+            if t < 109:
+                sx, sy, w, h = x+direction*51, y+14, 29, 7
+    elif number == 31:
+        # Gorgon braces, rushes and recovers. Leave the upper lane open.
+        f = max(0, min((t-56)*3, 126, (188-t)*2))
+        x += direction*f
+        frame = 38 if 28 <= t < 56 or f and (t//5)%2 else 37
+        if 56 <= t < 99:
+            sx, sy, w, h = x+direction*30, y+5, 12, 8
+    elif number == 124:
+        x += direction*max(0, min(20, (t-46)*2, 128-t))
+        frame = 1+(t//6)%5
+        if 30 <= t < 60:
+            frame = 9+(t-30)//4
+        elif 60 <= t < 87:
+            frame = 17+min(5, (t-60)//4)
+            if t < 75:
+                sx, sy, w, h = x+direction*26, y-4, 16, 5
+    elif number == 322:
+        # Pitch from the perch, then settle back on the same platform.
+        f = min(48, max(0, t-50))
+        frame = 7 if 30 <= t < 50 else 1+(t//12)%2
+        x += direction*f*(48-f)//18
+        y -= f*(48-f)//16
+        if 68 <= t <= 91:
+            sx, sy, w, h = x, y+35, 6, 16
+    elif number == 133:
+        f = max(0, min(46, (t-55)*2, 166-t))
+        x += direction*f
+        frame = 1+(t//6)%5
+        if 30 <= t < 55:
+            frame = 11+(t-30)//7
+        elif 55 <= t < 96:
+            frame = 6+(t//6)%5
+            sx, sy, w, h = x+direction*36, y+7, 21, 4
+    elif number == 386:
+        frame = 1+(t//9)%4
+        if 36 <= t < 80:
+            frame = 9+(t-36)//11
+        elif 80 <= t < 117:
+            frame = 15
+            if t < 96:
+                sx, sy, w, h = x+direction*45, y+15, 25, 13
+        # The ledge is shallow. Walk past while the axe is down.
+        e.write(at+60, 0x22 if 96 <= t < 161 else 0x23, "<H")
+    elif number == 206:
+        # Chase within a two-screen leash. No arena state or forced pull.
+        last = e.read(at+0x84, "<H") or origin
+        delta = prey.x-last
+        x = last
+        if t < 42:
+            if abs(delta) > 58:
+                x += 2 if delta > 0 else -2
+            direction = 1 if delta > 0 else -1
+            e.write(at+20, int(direction > 0), "<H")
+        frame = 1+(t//7)%6
+        if 42 <= t < 68:
+            frame = 13+min(4, (t-42)//5)
+        elif 68 <= t < 100:
+            f = t-68
+            x += direction*3
+            y -= f*(32-f)//4
+            frame = (7, 8, 9, 10, 10, 11, 11, 12)[f//4]
+        elif 100 <= t < 116:
+            frame = 18+(t-100)//4
+            sx, sy, w, h = x+direction*22, y-7, 11, 6
+        if abs(prey.x-origin) > 256:
+            x = last + max(-2, min(2, origin-last))
+            y, frame, w, h = ground-above, 1, 0, 0
+        x = max(origin-248, min(origin+248, x))
+        e.write(at+0x84, x, "<H")
+        e.write(at+60, 0x22 if t >= 116 else 0x23, "<H")
+    elif number == 253:
+        # Echo the approach, lock the dash, then leave a safe gap.
+        f = max(0, min(distance, (t-48)*4, (124-t)*2))
+        x += f*direction
+        frame = 1+(t//5)%6
+        if 30 <= t < 48:
+            frame = 7
+        elif 48 <= t < 77:
+            frame = 10
+            sx, sy, w, h = x+direction*14, y-4, 9, 6
+        e.write(at+20, int(direction < 0), "<H")
+        e.write(at+60, 0x22 if t >= 77 else 0x23, "<H")
+    elif number == 6:
         # The returning axe can be jumped or avoided by going behind him.
         if t < 32:
             frame = 1+t//5

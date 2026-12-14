@@ -107,6 +107,12 @@ def frames(data, bank, count, dest=POSES, *, selected=None, effects=()):
 # stage, sprite bank, last pose, palette, number of palettes, graphics
 # group and zero-based entries in that group, in local sprite page order.
 SOURCES = {
+    31: ("RNO0", 11, 38, 560, 5, 1, (4,)),
+    124: ("ARE", 4, 24, 515, 2, 1, (2,)),
+    133: ("NO2", 5, 17, 519, 3, 6, (3, 4, 5)),
+    211: ("RNO1", 3, 16, 512, 2, 1, (3, 4)),
+    322: ("RLIB", 5, 13, 542, 3, 1, (4,)),
+    386: ("RARE", 3, 15, 512, 2, 1, (0, 1, 2, 3, 4)),
     206: ("BO2", 3, 22, 528, 6, 2, (10, 11)),
     6: ("NO1", 3, 50, 512, 2, 6, (0, 1)),
     102: ("NO1", 9, 30, 534, 4, 2, (6,)),
@@ -126,6 +132,9 @@ SOURCES = {
 # Include only the poses actually used by each visitor. The room has
 # 3584 bytes for poses, whatever the size of the donor animation table.
 SELECTED = {
+    31: {1, 37, 38},
+    211: {1, 2, 3, 4, 10, 11, 12, 13, 14, 15, 16},
+    386: {1, 2, 3, 4, 9, 10, 11, 12, 15},
     6: {*range(1, 9), *range(13, 23), *range(47, 51)},
     146: {*range(1, 18), 21, 22, 23},
     165: {*range(1, 18), *range(36, 41)},

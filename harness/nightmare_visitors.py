@@ -17,6 +17,10 @@ ENTRANCE = 0x801bdb78
 # (stage, room byte offset) -> source card, stage sprite table, supported
 # party sizes. Capture the spawn once, never replace it during combat.
 ROOMS = {
+    (0, 64): (14, 0x8018002c, (2, 3)),
+    (0, 16): (17, 0x8018002c, (2, 3)),
+    (1, 32): (24, 0x8018002c, (2, 3)),
+    (2, 96): (138, 0x8018002c, (1, 2, 3)),
     (12, 128): (124, 0x8018002c, (2, 3)),
     (12, 160): (6, 0x8018002c, (2, 3)),
     (12, 152): (9, 0x8018002c, (2, 3)),
@@ -257,11 +261,27 @@ class Visitors:
         self.disc = disc
         self.cache = {}
         self.last_arena = 0
+        self.gallery_return = None
+        self.seen_double = False
         self.defense = None
         self.loaded = None
 
     def tick(self, e, mailbox, me, size):
         room = ROOMS.get((me.stage, me.room_id))
+        if room and room[0] == 14:
+            # The far end has to be mapped before entry. Never change an
+            # existing fight just because a partner reaches the far end.
+            if self.gallery_return is None and me.room_frames:
+                self.gallery_return = bool(e.read("g_CastleMap", "B", 413) & 4)
+            if self.gallery_return:
+                room = (137, room[1], (1, 2, 3))
+        else:
+            self.gallery_return = None
+        if room and room[0] == 138:
+            if self.seen_double or not e.read("g_Status", "B") & 1:
+                room = None
+        elif self.loaded and self.loaded[0] == 138:
+            self.seen_double = True
         if me.stage == 12 and me.room_id == 128:
             self.last_arena = 300
         elif self.last_arena:
@@ -310,7 +330,7 @@ class Visitors:
         if (patrol_room or card in (0, 5, 22)) and me.role != ROLE_GUEST:
             # The camera can cull the root first. Retire its strike with it,
             # even on the frame the room changes authority.
-            helper = at + 188
+            helper = encounters.companion(at, card)
             present = e.read(helper + 0x78) == MARK and e.read(helper + 40) == IDLE
             if present and not active:
                 e.write_bytes(helper, bytes(188))
@@ -331,8 +351,12 @@ class Visitors:
             if table not in (BANKS, original):
                 return
             if number not in self.cache:
-                self.cache[number] = EnemyArt(self.disc, number)
-            self.cache[number].load(e, original, page)
+                self.cache[number] = (arena.ArenaArt(self.disc, library=True) if number == 253
+                                      else EnemyArt(self.disc, number))
+            if number == 253:
+                self.cache[number].load(e, original)
+            else:
+                self.cache[number].load(e, original, page)
             e.write_bytes(IDLE, pack("<II", 0x03e00008, 0))
             self.loaded = key
         if me.role == ROLE_GUEST:
@@ -341,7 +365,7 @@ class Visitors:
             if e.read(at + 38, "<H") != kind or e.read(at + 58, "<H") != before:
                 return
             if patrol_room:
-                if e.read(at + 188 + 38, "<H"):
+                if not encounters.available(e, at, card):
                     return
                 encounters.init(e, at, card, number, body)
             elif card == 0:
