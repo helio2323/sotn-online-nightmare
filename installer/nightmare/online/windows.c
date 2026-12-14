@@ -207,16 +207,14 @@ static LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM w,LPARAM l) {
                 fclose(file);
             }
             if (!strncmp(state,"ready",5))
-                SetWindowTextW(label,L"Ultimate 1.5 ativo. Abra Nightmare Edition e use Join para entrar.");
+                SetWindowTextW(label,L"Nightmare Edition ativa. Ultimate 1.5 é o padrão para novos castelos.");
             else if (!strncmp(state,"missing ",8)) {
                 wchar_t msg[150];
                 swprintf(msg,150,L"Falta conferir:%ls%ls%ls. Coloque seus discos em Importar e abra o jogo.",
                     strstr(state,"PS1") ? L" PS1" : L"", strstr(state,"Saturn") ? L" Saturn" : L"",
                     strstr(state,"PSP") ? L" PSP" : L"");
                 SetWindowTextW(label,msg);
-            } else if (!strncmp(state,"kept",4))
-                SetWindowTextW(label,L"Seleção mantida. Para trocar, abra Mods e escolha Preparar Ultimate 1.5.");
-            else if (!strncmp(state,"space",5))
+            } else if (!strncmp(state,"space",5))
                 SetWindowTextW(label,L"Instalado. Libere 5 GB e abra o jogo para montar o Ultimate.");
             else
                 SetWindowTextW(label,L"Instalado. Abra o jogo para terminar a configuração do Ultimate.");

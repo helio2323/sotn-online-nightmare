@@ -106,9 +106,8 @@ elif command -v zenity >/dev/null && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; 
     shortcuts "$make_link" || dialog --warning --text='Instalação concluída. Use o atalho na pasta do jogo.'
     note=$(head -c 64 "$dest/data/nightmare-setup.txt" 2>/dev/null || :)
     case "$note" in
-        ready) message="Ultimate 1.5 ativo. Use Join para entrar na partida." ;;
-        kept) message="Seleção mantida. Para trocar, use Preparar Ultimate 1.5 em Mods." ;;
-        missing*) message="Falta conferir ${note#missing }. Adicione em Importar." ;;
+        ready) message="Nightmare Edition ativa. Ultimate 1.5 é o padrão para novos castelos." ;;
+        missing*) message="Falta conferir ${note#missing }. Adicione em Importar e abra o jogo." ;;
         space) message="Libere 5 GB para montar o Ultimate." ;;
         *) message="Instalado. Abra o jogo para terminar a configuração do Ultimate." ;;
     esac

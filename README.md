@@ -8,19 +8,21 @@
 
 ## Instalação
 
-Os instaladores da revisão 4 incluem o ícone da lua vermelha e permitem criar um atalho **Nightmare Edition** na Mesa ou na área de trabalho. No Linux, o arquivo baixado é um script. O ambiente gráfico escolhe o ícone desse tipo de arquivo.
+Os instaladores da revisão 5 incluem o ícone da lua vermelha e permitem criar um atalho **Nightmare Edition** na Mesa ou na área de trabalho. No Linux, o arquivo baixado é um script. O ambiente gráfico escolhe o ícone desse tipo de arquivo.
 
 | Sistema | Instalador interativo | Como abrir |
 | --- | --- | --- |
-| Windows 10 ou 11 x64 | [Nightmare-Windows.exe](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r4/Nightmare-Windows.exe) | Abra o executável e escolha a pasta. |
-| macOS 13 ou posterior · Apple Silicon | [Nightmare-Mac.zip](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r4/Nightmare-Mac.zip) | Descompacte e abra **Instalar Nightmare**. |
-| Linux x64 | [Nightmare-Linux.sh](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r4/Nightmare-Linux.sh) | Na pasta do arquivo, execute `sh Nightmare-Linux.sh`. Com Zenity há uma janela. Sem ele, use o terminal. |
+| Windows 10 ou 11 x64 | [Nightmare-Windows.exe](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r5/Nightmare-Windows.exe) | Abra o executável e escolha a pasta. |
+| macOS 13 ou posterior · Apple Silicon | [Nightmare-Mac.zip](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r5/Nightmare-Mac.zip) | Descompacte e abra **Instalar Nightmare**. |
+| Linux x64 | [Nightmare-Linux.sh](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r5/Nightmare-Linux.sh) | Na pasta do arquivo, execute `sh Nightmare-Linux.sh`. Com Zenity há uma janela. Sem ele, use o terminal. |
 
-O instalador baixa o pacote pela internet e confere o SHA-256 antes de executá-lo. Em uma atualização, feche o jogo e selecione a pasta anterior do **Nightmare**. Os saves ficam em `data/`. Mantenha uma cópia de segurança durante a beta. Os instaladores ainda não têm assinatura comercial. [Conferir os hashes dos instaladores](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r4/SHA256SUMS.txt).
+O instalador baixa o pacote pela internet e confere o SHA-256 antes de executá-lo. Em uma atualização, feche o jogo e selecione a pasta anterior do **Nightmare**. Os saves ficam em `data/`. Mantenha uma cópia de segurança durante a beta. Os instaladores ainda não têm assinatura comercial. [Conferir os hashes dos instaladores](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r5/SHA256SUMS.txt).
 
 ### Preparar o Ultimate 1.5 para jogar online
 
-Antes de instalar, coloque suas três imagens em **Downloads** e reserve 5 GB livres. Os jogos ficam no seu computador. O assistente baixa o pacote do Nightmare e, na primeira montagem, a ferramenta do Ultimate. Ele valida cada imagem e confere o SHA-256 do resultado antes de ativar o preset em uma instalação nova.
+**Nightmare Edition é o padrão de novos castelos.** Antes de instalar ou atualizar, deixe suas três imagens em **Downloads** e reserve 5 GB livres. Abra o instalador e aguarde a confirmação de que o Ultimate 1.5 está ativo. Quem atualiza pode usar a pasta anterior do Nightmare, mesmo se antes jogava com **Co-op (no mods)**. Cada save mantém a versão e as regras com que foi criado.
+
+O instalador baixa o aplicativo e a ferramenta do Ultimate. As imagens ficam no seu computador. O assistente valida os arquivos, monta o disco e confere seu SHA-256. Quando já existe um Ultimate compatível, ele é reutilizado.
 
 | Jogo | Edição para a montagem automática | Arquivo |
 | --- | --- | --- |
@@ -30,9 +32,9 @@ Antes de instalar, coloque suas três imagens em **Downloads** e reserve 5 GB li
 
 Também aceitamos ZIP sem senha. Em **Downloads**, use nomes de ZIP que contenham Castlevania, Dracula, SOTN ou Akumajou. Na pasta **Importar** dentro da instalação, o nome do ZIP é livre. O assistente mantém os arquivos originais onde estavam. No Linux, tenha `curl`, `sha256sum` ou `shasum` e `unzip` ou `bsdtar`.
 
-**Se o menu mostra Co-op (no mods)**, entre em **Versões e mods → Preparar Ultimate 1.5**. Se faltar um arquivo compatível, coloque-o em **Importar** e repita a ação. Uma atualização preserva a seleção anterior. Se o preset já existe, escolha **SOTN Ultimate 1.5 → Usar em novos castelos**.
+**Se algum arquivo faltar**, coloque a cópia correspondente na pasta **Importar** dentro da instalação e abra o jogo. A preparação pendente continua automaticamente. O comando **Versões e mods → Preparar Ultimate 1.5** também permite repetir a verificação com o jogo aberto.
 
-**Quem cria a sala** seleciona **Story → Mod preset → SOTN Ultimate 1.5**, confere **Edition → Nightmare Edition** e confirma **Start**. **Quem entra** usa **Cooperativo online → Join** com o código do anfitrião. Se aparecer o aviso de discos diferentes, prepare o Ultimate e tente entrar outra vez. O controle de dificuldade Custom não ativa a edição.
+**Quem cria a sala** inicia um castelo novo em Story, confere **SOTN Ultimate 1.5** e **Nightmare Edition** e confirma **Start**. **Quem entra** usa **Cooperativo online → Join** com o código do anfitrião.
 
 ### Música do menu
 
@@ -44,12 +46,12 @@ O aplicativo ainda não tem assinatura Developer ID nem notarização da Apple. 
 
 ### Começando a campanha
 
-1. Abra **Jogar SOTN Nightmare**. Selecione **SOTN Ultimate 1.5** e crie um castelo novo.
-2. Escolha **Nightmare Edition** para jogar com as novas áreas e a dificuldade ajustada. Essa é a opção padrão com o Ultimate. **Normal Version** mantém a progressão original.
+1. Abra **Jogar SOTN Nightmare** e crie um castelo novo.
+2. O jogo seleciona **Nightmare Edition** com as novas áreas e a dificuldade ajustada. **Normal Version** mantém a progressão original.
 3. Para jogar online, usem a mesma versão, o mesmo preset e a mesma edição. A chave de 500 de ouro vale para o grupo inteiro.
 4. Na Biblioteca, compre **Chave Jardim**. Saia da loja e vá à estante à direita do livreiro. Reúna o grupo na sala e peça a quem controla a sala para segurar **↑** no arco verde.
 
-Partidas anteriores conservam as regras com que foram criadas. A Beta v0.1 corresponde à compilação interna `0.1.0-local11`. Os guias da compilação 9 continuam válidos para a campanha.
+Partidas anteriores conservam as regras com que foram criadas. A Beta v0.1 corresponde à compilação interna `0.1.0-local12`. Os guias da compilação 9 continuam válidos para a campanha.
 
 ## As novas áreas da Nightmare Edition
 

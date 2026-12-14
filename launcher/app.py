@@ -1872,16 +1872,21 @@ class Launcher:
         self.settings.update(disc=str(cue), disc_source=str(copy), disc_patch=self.coop_patch_crc())
         save_settings(self.settings)
 
-    def prepare_nightmare(self):
+    def prepare_nightmare(self, automatic=False):
         """Retry after a player adds their own discs to Downloads or Importar."""
         import nightmare_setup
-        save_settings(self.settings)
-        status = self.ui_wait("SOTN Ultimate 1.5", "Verificando discos e preparando o jogo. Aguarde.",
-                              lambda tick: nightmare_setup.run(lambda n, total, _: tick(n, total or 1), explicit=True))
+        if not automatic:
+            save_settings(self.settings)
+        status = self.ui_wait("Nightmare Edition", "Verificando discos e preparando Ultimate 1.5. Aguarde.",
+                              lambda tick: nightmare_setup.run(lambda n, total, _: tick(n, total or 1)))
         if status == "ready":
             self.settings.update(load_settings())
+            if automatic:
+                return True
             self.ui.message("Ultimate 1.5 ativo", "Nightmare Edition pronto para novos castelos.\nPara entrar em uma sala, use o codigo do anfitriao.")
             return True
+        if automatic:
+            return False
         if status.startswith("missing "):
             text = ("Falta uma copia compativel de " + status[8:] + ".\n"
                     "PS1 EUA SLUS-00067 / Saturn JP T-9527G (2M)\n"
@@ -1897,6 +1902,10 @@ class Launcher:
     def wizard(self):
         ui = self.ui
         self.move_old_data()
+        if paths.nightmare_install():
+            import nightmare_setup
+            if nightmare_setup.pending():
+                self.prepare_nightmare(automatic=True)
         self.copy_disc_in()  # (a player whose disc is still outside the folder: every start until it's in)
         import library
         if library.migrate(self.settings):  # the randomizer setting from before game discs

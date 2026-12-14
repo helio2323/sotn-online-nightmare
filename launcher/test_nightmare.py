@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
@@ -115,6 +115,46 @@ def test_menu():
         atlas(Menus(test_ui.Inputs(actions + [["back"]]), theme, None))
 
 
+def test_pending_ultimate():
+    """Opening the launcher finishes a pending install without a menu or extra confirmation."""
+    import nightmare_setup
+    with TemporaryDirectory() as d, patch.dict(os.environ, {"COOP_INSTALL_ROOT": d}):
+        (Path(d) / "nightmare-install.json").write_text("{}")
+        data = paths.data_dir()
+        (data / nightmare_setup.STATUS).write_text("missing PSP")
+        paths.save_settings({"game_disc": None, "nightmare_default": None})
+        player = app.Launcher.__new__(app.Launcher)
+        player.settings = paths.load_settings()
+        player.menus = None
+        player.ui = Mock()
+        player.ui.wait_for.side_effect = lambda title, text, task: task(lambda *_: None)
+        player.ui.menu.side_effect = AssertionError("manual preset selection")
+        player.prepare_art = Mock()
+        player.copy_disc_in = Mock()
+        player.update_disc = Mock()
+        player.move_old_data = Mock()
+
+        def create(settings, found, progress):
+            game = library.add(settings, [library.ultimate_mod()])
+            cue = data / "game.cue"
+            cue.touch()
+            game["built"] = {"cue": str(cue), "patch": 1, "crc": 1}
+            settings.update(game_disc=game["id"], nightmare_default=game["id"])
+            paths.save_settings(settings)
+
+        with (patch.object(nightmare_setup, "collect", return_value=dict.fromkeys(nightmare_setup.DISCS)),
+              patch.object(nightmare_setup, "build", side_effect=create) as build,
+              patch("ultimate.patch_crc", return_value=1),
+              patch("nightmare_setup.shutil.disk_usage", return_value=Mock(free=5_000_000_000))):
+            player.wizard()
+            assert player.ultimate_game() and default_id(player.settings) == player.settings["game_disc"]
+            player.wizard()
+            build.assert_called_once()
+            player.ui.message.assert_not_called()
+            assert not nightmare_setup.pending()
+
+
 if __name__ == "__main__":
+    test_pending_ultimate()
     test_menu()
     print("Nightmare menu and atlas OK")

@@ -860,9 +860,7 @@ def mensagem_final(resultado):
     linhas.append(f"Para jogar, abra \u201c{resultado['inicializador']}\u201d nessa pasta.")
     status = resultado.get("ultimate") or ""
     if status == "ready":
-        linhas.append("SOTN Ultimate 1.5 ativo. Entre na sala do seu parceiro.")
-    elif status == "kept":
-        linhas.append("Sua seleção de versão foi mantida.")
+        linhas.append("Nightmare Edition pronta. SOTN Ultimate 1.5 é o padrão para novos castelos.")
     elif status.startswith("missing "):
         linhas.append("Discos ausentes ou incompatíveis: " + status[8:] + ". Coloque suas cópias na pasta Importar e abra o jogo.")
     elif status == "space":

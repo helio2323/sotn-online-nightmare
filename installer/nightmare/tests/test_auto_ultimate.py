@@ -60,15 +60,37 @@ class AutoUltimate(unittest.TestCase):
         def inspect(settings, found, progress):
             self.assertEqual({k: f.read_bytes() for k, f in found.items()}, self.inputs)
         with patch.object(setup, "build", side_effect=inspect) as build:
-            self.assertEqual(setup.run(explicit=True), "ready")
+            self.assertEqual(setup.run(), "ready")
             build.assert_called_once()
         self.assertTrue((folder / "custom.zip").is_file())
 
-    def test_keep_an_existing_choice(self):
-        paths.save_settings({"nightmare_default": None, "name": "player"})
-        with patch.object(setup, "collect", side_effect=AssertionError):
-            self.assertEqual(setup.prepare(), "kept")
-        self.assertEqual(paths.load_settings()["name"], "player")
+    def test_install_over_plain_coop_selects_verified_ultimate(self):
+        s = {"nightmare_default": None, "game_disc": None, "name": "player"}
+        game = library.add(s, [library.ultimate_mod()])
+        paths.save_settings(s)
+        with patch.object(setup, "verified", return_value=True), patch.object(
+                setup, "collect", side_effect=AssertionError):
+            self.assertTrue(setup.pending())
+            self.assertEqual(setup.run(), "ready")
+            self.assertFalse(setup.pending())
+        result = paths.load_settings()
+        self.assertEqual(result["game_disc"], game["id"])
+        self.assertEqual(result["nightmare_default"], game["id"])
+        self.assertEqual(result["name"], "player")
+        # Once prepared, changing the choice manually does not schedule a reset on launch.
+        paths.save_settings(s)
+        self.assertFalse(setup.pending())
+
+    def test_update_prepares_instead_of_skipping_plain_preset(self):
+        paths.save_settings({"nightmare_default": None, "game_disc": None})
+        self.assertEqual(setup.run(), "missing PS1 Saturn PSP")
+        self.assertTrue(setup.pending())
+        for slot, data in self.inputs.items():
+            (self.downloads / setup.DISCS[slot][0]).write_bytes(data)
+        with patch.object(setup, "build") as build:
+            self.assertEqual(setup.run(), "ready")
+            build.assert_called_once()
+        self.assertFalse(setup.pending())
 
     def test_existing_ultimate_needs_matching_data(self):
         s = {}
@@ -82,8 +104,8 @@ class AutoUltimate(unittest.TestCase):
                 setup, "TARGET", hashlib.sha256(b"disc").hexdigest()):
             self.assertEqual(setup.prepare(), "ready")
             track.write_bytes(b"oops")
-            self.assertEqual(setup.prepare(), "error")
-            self.assertEqual(setup.prepare(explicit=True), "missing PS1 Saturn PSP")
+            self.assertEqual(setup.run(), "missing PS1 Saturn PSP")
+            self.assertTrue(setup.pending())
 
     def test_keep_malformed_settings(self):
         f = paths.data_dir() / "settings.json"

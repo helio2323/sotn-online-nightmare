@@ -165,7 +165,15 @@ def verified(game):
         return False
 
 
-def prepare(progress=None, explicit=False):
+def pending():
+    """Only retry an incomplete install. Later choices made in Mods remain in effect."""
+    try:
+        return (paths.data_dir() / STATUS).read_text(encoding="ascii").strip() != "ready"
+    except (OSError, UnicodeError):
+        return True
+
+
+def prepare(progress=None):
     import library
     data = paths.data_dir()
     settings_file = data / "settings.json"
@@ -175,14 +183,13 @@ def prepare(progress=None, explicit=False):
             raise ValueError("Revise settings.json")
     settings = paths.load_settings()
     current = library.current(settings)
-    if not explicit and (settings.get("game_disc") or "nightmare_default" in settings):
-        if current and library.is_ultimate(current):
-            return "ready" if verified(current) else "error"
-        return "kept"
+    # Installing this edition resets only the preset for future castles. Saved
+    # castles still point to their own disc IDs. Reuse an existing verified build.
     for g in sorted(library.discs(settings), key=lambda g: g != current):
         if verified(g):
-            settings.update(game_disc=g["id"], nightmare_default=g["id"])
-            paths.save_settings(settings)
+            if settings.get("game_disc") != g["id"] or settings.get("nightmare_default") != g["id"]:
+                settings.update(game_disc=g["id"], nightmare_default=g["id"])
+                paths.save_settings(settings)
             return "ready"
     (paths.install_root() / "Importar").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".ultimate-", dir=data) as tmp:
@@ -196,10 +203,10 @@ def prepare(progress=None, explicit=False):
         return "ready"
 
 
-def run(progress=None, explicit=False):
+def run(progress=None):
     import logging
     try:
-        status = prepare(progress, explicit)
+        status = prepare(progress)
     except Exception as exc:
         logging.exception("Ultimate setup")
         import errno

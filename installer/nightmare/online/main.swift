@@ -22,8 +22,7 @@ final class Installer: NSObject, ObservableObject, NSWindowDelegate {
             let note = (try? String(contentsOfFile: directory + "/data/nightmare-setup.txt", encoding: .utf8))?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             switch note {
-            case "ready": status = "Ultimate 1.5 ativo. Use Join para entrar na partida."
-            case "kept": status = "Seleção mantida. Para trocar, use Preparar Ultimate 1.5 em Mods."
+            case "ready": status = "Nightmare Edition ativa. Ultimate 1.5 é o padrão para novos castelos."
             case "space": status = "Libere 5 GB e abra o jogo para montar o Ultimate."
             case let value where value.hasPrefix("missing "):
                 status = "Falta conferir " + value.dropFirst(8) + ". Adicione em Importar e abra o jogo."
