@@ -13,8 +13,12 @@ BOX = (60, 80, 360, 100)
 def progress(m, heading, about, task):
     state = {"done": 0, "total": 0, "result": None, "error": None, "finished": False}
 
-    def report(done, total):
+    started = pygame.time.get_ticks()
+
+    def report(done, total, stage=None):
         state["done"], state["total"] = done, total
+        if stage:
+            state["stage"] = stage
 
     def work():
         try:
@@ -31,7 +35,11 @@ def progress(m, heading, about, task):
         m.window(BOX)
         x = BOX[0] + 12
         t.text(s, heading[:42], x, BOX[1] + 10, GOLD)
-        t.paragraph(s, about, x, BOX[1] + 26, 42, 2, DIM)
+        label = about
+        if state.get("stage"):
+            elapsed = (pygame.time.get_ticks() - started) // 1000
+            label = f"{state['stage']}  {elapsed // 60:02d}:{elapsed % 60:02d}\ndata/nightmare-setup.log"
+        t.paragraph(s, label, x, BOX[1] + 26, 42, 2, DIM)
         bar = pygame.Rect(x, BOX[1] + 62, BOX[2] - 24, 10)
         pygame.draw.rect(s, (0, 0, 16), bar)
         if state["total"]:

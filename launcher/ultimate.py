@@ -20,6 +20,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.request
@@ -249,24 +250,39 @@ def _run_builder(args, log, progress):
             t.join(0.5)
     else:
         node = node_path()
-        p = subprocess.Popen([str(node), "--max-old-space-size=4096", str(mjs), *map(str, args)],
-                             env={**os.environ, **env}, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        while p.poll() is None:
-            _report(log, progress)
-            time.sleep(0.5)
-        err = p.stderr.read().decode(errors="replace")[-1500:]
-        if p.returncode and not log.exists():
-            raise UltimateError(f"SOTN Ultimate's builder stopped ({err.strip() or p.returncode}).")
+        # Reading a PIPE only after poll() can block forever on a full stderr buffer.
+        with tempfile.TemporaryFile(dir=log.parent) as stderr:
+            with subprocess.Popen([str(node), "--max-old-space-size=4096", str(mjs), *map(str, args)],
+                                  env={**os.environ, **env}, stdout=subprocess.DEVNULL, stderr=stderr,
+                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)) as p:
+                while p.poll() is None:
+                    _report(log, progress)
+                    time.sleep(0.5)
+            if p.returncode:
+                stderr.seek(max(0, stderr.seek(0, os.SEEK_END) - 1500))
+                err = stderr.read().decode(errors="replace").strip()
+                result = _report(log, progress)
+                detail = result.get("error") or err
+                raise UltimateError(f"Node.js exit={p.returncode} (0x{p.returncode & 0xffffffff:08X}). "
+                                    + _plain(detail))
     return _report(log, progress)
 
 
 def _report(log, progress):
     try:
-        lines = log.read_text().strip().splitlines()
+        lines = log.read_bytes().splitlines()
     except OSError:
         return {}
-    last = json.loads(lines[-1]) if lines else {}
+    # The builder appends UTF-8 JSON lines while the launcher is reading.
+    for line in reversed(lines):
+        try:
+            last = json.loads(line)
+        except (ValueError, UnicodeError):
+            continue
+        if isinstance(last, dict):
+            break
+    else:
+        return {}
     if progress and "step" in last:
         progress(last.get("done", 0), last.get("of", 0), last["step"])
     return last

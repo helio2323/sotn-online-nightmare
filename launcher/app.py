@@ -474,8 +474,12 @@ class UI:
         """Runs task(progress) in a thread, with a progress bar; returns its result or raises."""
         state = {"done": 0, "total": 1, "result": None, "error": None, "finished": False}
 
-        def progress(done, total):
+        started = pygame.time.get_ticks()
+
+        def progress(done, total, stage=None):
             state["done"], state["total"] = done, total
+            if stage:
+                state["step"] = (stage, pygame.time.get_ticks())
 
         def work():
             try:
@@ -488,7 +492,16 @@ class UI:
         while not state["finished"]:
             if "quit" in self.events():
                 raise SystemExit
-            self.frame(heading, text)
+            message = text
+            if state.get("step"):
+                stage, changed = state["step"]
+                now = pygame.time.get_ticks()
+                elapsed = (now - started) // 1000
+                age = (now - changed) // 1000
+                note = f"Sem nova etapa há {age}s" if age >= 45 else "Progresso total estimado"
+                message = (f"{stage}  |  {elapsed // 60:02d}:{elapsed % 60:02d}\n"
+                           f"{note}  |  data/nightmare-setup.log")
+            self.frame(heading, message)
             self.bar(state["done"], state["total"])
             self.flip()
             pygame.time.wait(30)
@@ -1878,14 +1891,14 @@ class Launcher:
         if not automatic:
             save_settings(self.settings)
         status = self.ui_wait("Nightmare Edition", "Verificando discos e preparando Ultimate 1.5. Aguarde.",
-                              lambda tick: nightmare_setup.run(lambda n, total, _: tick(n, total or 1)))
+                              nightmare_setup.run)
         if status == "ready":
             self.settings.update(load_settings())
             if automatic:
                 return True
             self.ui.message("Ultimate 1.5 ativo", "Nightmare Edition pronto para novos castelos.\nPara entrar em uma sala, use o codigo do anfitriao.")
             return True
-        if automatic:
+        if automatic and status.startswith("missing "):
             return False
         if status.startswith("missing "):
             text = ("Falta uma copia compativel de " + status[8:] + ".\n"
@@ -1895,7 +1908,7 @@ class Launcher:
         elif status == "space":
             text = "Libere 5 GB no destino e tente de novo."
         else:
-            text = "Confira a conexao e o espaco livre.\nVeja data/nightmare-setup.log e tente de novo."
+            text = "A montagem parou. Confira o fim do arquivo\ndata/nightmare-setup.log antes de tentar de novo."
         self.ui.message("Ultimate pendente", text)
         return False
 

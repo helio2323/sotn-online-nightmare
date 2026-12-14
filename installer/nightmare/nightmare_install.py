@@ -691,12 +691,21 @@ def _preparar_ultimate(destino, plataforma, aviso):
     aviso("Preparando Ultimate 1.5 com os discos locais. Pode levar alguns minutos.")
     try:
         (destino / "data/nightmare-setup.txt").unlink(missing_ok=True)
+        (destino / "data/nightmare-progress.txt").unlink(missing_ok=True)
         tarefa = subprocess.run([str(python), "-I", "-B", "-X", "utf8", str(script)],
                                 cwd=destino, capture_output=True, text=True, encoding="utf8", errors="replace",
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        return tarefa.stdout.strip() if not tarefa.returncode else "error"
+        if not tarefa.returncode:
+            return tarefa.stdout.strip()
+        motivo = f"Python exit={tarefa.returncode} (0x{tarefa.returncode & 0xffffffff:08X})"
+    except OSError as exc:
+        motivo = f"{type(exc).__name__} errno={exc.errno} winerror={getattr(exc, 'winerror', None)}"
+    try:
+        with (destino / "data/nightmare-setup.log").open("a", encoding="utf-8") as out:
+            print(f"Instalador: falha ao executar a preparação. {motivo}", file=out)
     except OSError:
-        return "error"
+        pass
+    return "error"
 
 
 def _instalar_em(zf, manifesto, arquivos_zip, destino, plataforma, sha, nome_pacote, anterior, aviso):

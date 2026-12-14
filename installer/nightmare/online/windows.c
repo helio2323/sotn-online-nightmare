@@ -7,6 +7,7 @@
 #include <shlobj.h>
 #include <commctrl.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
 #define DONE (WM_APP+1)
@@ -16,6 +17,8 @@ static const wchar_t title[]=L"Nightmare Edition  /  Beta v0.1";
 static HWND desk, win, folder, pick, action, bar, label;
 static wchar_t dest[MAX_PATH];
 static BOOL busy, ready;
+static FILETIME started;
+static ULONGLONG setupTime;
 static HFONT font, heading;
 
 // Store the icon with the installed game, so deleting the installer is safe.
@@ -148,6 +151,34 @@ static HWND control(LPCWSTR cls,LPCWSTR text,DWORD style,int x,int y,int w,int h
     SendMessageW(child,WM_SETFONT,(WPARAM)(id==10?heading:font),TRUE);
     return child;
 }
+// The installed Python process replaces a small, UTF-8 status file atomically.
+// Read only snapshots produced by this run; a previous "ready" is not progress.
+static void setup_progress(void) {
+    wchar_t path[MAX_PATH],stage[128],msg[260];
+    swprintf(path,MAX_PATH,L"%ls\\data\\nightmare-progress.txt",dest);
+    HANDLE f=CreateFileW(path,GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
+                         NULL,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,NULL);
+    if (f==INVALID_HANDLE_VALUE) return;
+    FILETIME modified;
+    char line[256]={0};
+    DWORD n=0;
+    BOOL fresh=GetFileTime(f,NULL,NULL,&modified) && CompareFileTime(&modified,&started)>=0;
+    if (fresh) ReadFile(f,line,sizeof(line)-1,&n,NULL);
+    CloseHandle(f);
+    if (!n) return;
+    line[strcspn(line,"\r\n")]=0;
+    char *end=NULL;
+    long percent=strtol(line,&end,10);
+    if (end==line || *end!=' ' || percent<1 || percent>100 ||
+        !MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,end+1,-1,stage,128)) return;
+    DWORD seconds=(DWORD)((GetTickCount64()-setupTime)/1000);
+    long overall=20+percent*79/100;
+    swprintf(msg,260,L"%ld%%  ·  %ls  ·  %02lu:%02lu\r\nLog em data\\nightmare-setup.log",
+             overall,stage,seconds/60,seconds%60);
+    SetWindowTextW(label,msg);
+    SendMessageW(bar,PBM_SETPOS,(WPARAM)overall,0);
+}
+
 static LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM w,LPARAM l) {
     if (msg==WM_CLOSE && busy) return 0;
     if (msg==WM_DESTROY) {PostQuitMessage(0);return 0;}
@@ -174,18 +205,28 @@ static LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM w,LPARAM l) {
             EnableWindow(desk,FALSE);busy=TRUE;
             EnableWindow(action,FALSE); EnableWindow(folder,FALSE); EnableWindow(pick,FALSE);
             SetWindowTextW(label,L"Baixando o pacote…");
+            GetSystemTimeAsFileTime(&started);
             SendMessageW(bar,PBM_SETPOS,0,0);
             HANDLE thread=CreateThread(NULL,0,install,NULL,0,NULL);
             if (thread) CloseHandle(thread); else PostMessageW(h,DONE,2,0);
         }
         return 0;
     }
+    if (msg==WM_TIMER && w==1 && busy) {
+        setup_progress();
+        return 0;
+    }
     if (msg==UPDATE) {
-        if (w==96) SetWindowTextW(label,L"Instalando e preparando o Ultimate 1.5. Pode levar alguns minutos…");
-        SendMessageW(bar,PBM_SETPOS,w,0);
+        if (w==96) {
+            SetWindowTextW(label,L"Instalando e preparando o Ultimate 1.5. Pode levar alguns minutos…");
+            setupTime=GetTickCount64();
+            SetTimer(h,1,1000,NULL);
+        }
+        SendMessageW(bar,PBM_SETPOS,w==96?20:w*19/92,0);
         return 0;
     }
     if (msg==DONE) {
+        KillTimer(h,1);
         const wchar_t *notes[]={L"Pronto! Abra Jogar SOTN Nightmare na pasta do jogo.",
             L"Não foi possível baixar. Confira a conexão e tente novamente.",
             L"Verifique o espaço livre e o acesso à pasta temporária.",
@@ -217,7 +258,7 @@ static LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM w,LPARAM l) {
             } else if (!strncmp(state,"space",5))
                 SetWindowTextW(label,L"Instalado. Libere 5 GB e abra o jogo para montar o Ultimate.");
             else
-                SetWindowTextW(label,L"Instalado. Abra o jogo para terminar a configuração do Ultimate.");
+                SetWindowTextW(label,L"Ultimate pendente. Confira data\\nightmare-setup.log e abra o jogo novamente.");
         }
         EnableWindow(desk,!ready);
         EnableWindow(folder,!ready);EnableWindow(pick,!ready);EnableWindow(action,TRUE);

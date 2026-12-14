@@ -53,7 +53,7 @@ def sources(settings):
             yield p
 
 
-def collect(files, tmp):
+def collect(files, tmp, progress=None):
     """Only copy exact, verified data to our own filenames. Never extract a ZIP path."""
     found = {}
     sizes = {v[1]: k for k, v in DISCS.items()}
@@ -76,8 +76,12 @@ def collect(files, tmp):
                 sha.update(block)
                 out.write(block)
                 left -= len(block)
+                if progress:
+                    progress(len(found) * size + size - left, size * len(DISCS), "Disco " + slot)
             if not src.read(1) and sha.hexdigest() == digest:
                 found[slot] = dest
+            elif progress:
+                progress(0, 0, "SHA-256 incompatível " + slot)
 
     for path in files:
         try:
@@ -110,8 +114,12 @@ def build(settings, found, progress=None):
     installed = []
     pair = None
     try:
+        if progress:
+            progress(0, 0, "tools")
         cue = ultimate.make(found["PS1"], found["Saturn"], found["PSP"], dest,
                             ultimate.patch_path(), progress)
+        if progress:
+            progress(0, 0, "checksum")
         if ultimate._sha256(patcher.find_track1(cue)[0]) != TARGET:
             raise ValueError("O disco final diverge do Ultimate 1.5 do Nightmare.")
         crc = ultimate.patch_crc()
@@ -121,14 +129,25 @@ def build(settings, found, progress=None):
         char_dir = paths.characters_dir() / ("ultimate-" + ultimate.PIN["version"])
         char_dir.mkdir(exist_ok=True)
         patches = ultimate.character_patches()
+        if progress:
+            progress(0, 3, "characters")
         characters.maria_blob(found["PSP"], patches, char_dir / "maria.blob")
+        if progress:
+            progress(1, 3, "characters")
         characters.saturn_maria_blob(found["Saturn"], cue, patches, char_dir / "saturn-maria.blob")
+        if progress:
+            progress(2, 3, "characters")
         characters.ultimate_disc_richter_blob(cue, char_dir / "ultimate-richter.blob")
         # Keep the original data tracks inside the installation even after Downloads is cleared.
         inside = paths.data_dir() / "discs"
         inside.mkdir(exist_ok=True)
         local = {slot: inside / (game["id"] + "-" + f.name) for slot, f in found.items()}
-        coop = patcher.apply(found["PS1"], files / "sotn-coop.bps", found["PS1"].parent)
+        if progress:
+            progress(0, 0, "fallback")
+        coop = patcher.apply(found["PS1"], files / "sotn-coop.bps", found["PS1"].parent,
+                             progress=(lambda n, total: progress(n, total, "fallback")) if progress else None)
+        if progress:
+            progress(0, 0, "save")
         if any(path.exists() for path in local.values()):
             raise FileExistsError("Disco existente")
         for slot, src in found.items():
@@ -186,6 +205,8 @@ def prepare(progress=None):
     # Installing this edition resets only the preset for future castles. Saved
     # castles still point to their own disc IDs. Reuse an existing verified build.
     for g in sorted(library.discs(settings), key=lambda g: g != current):
+        if progress and library.is_ultimate(g):
+            progress(0, 0, "existing")
         if verified(g):
             if settings.get("game_disc") != g["id"] or settings.get("nightmare_default") != g["id"]:
                 settings.update(game_disc=g["id"], nightmare_default=g["id"])
@@ -193,7 +214,7 @@ def prepare(progress=None):
             return "ready"
     (paths.install_root() / "Importar").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".ultimate-", dir=data) as tmp:
-        found = collect(sources(settings), Path(tmp))
+        found = collect(sources(settings), Path(tmp), progress)
         missing = [k for k in DISCS if k not in found]
         if missing:
             return "missing " + " ".join(missing)
@@ -204,21 +225,29 @@ def prepare(progress=None):
 
 
 def run(progress=None):
+    import errno
     import logging
-    try:
-        status = prepare(progress)
-    except Exception as exc:
-        logging.exception("Ultimate setup")
-        import errno
-        status = "space" if getattr(exc, "errno", None) == errno.ENOSPC else "error"
-    try:
-        paths.write_atomic(paths.data_dir() / STATUS, (status + "\n").encode())
-    except OSError:
-        logging.exception("Erro ao registrar o resultado da montagem")
-    return status
+    import traceback
+    from nightmare_progress import Progress
+
+    with Progress(progress) as report:
+        try:
+            status = prepare(report)
+        except Exception as exc:
+            logging.exception("Ultimate setup")
+            frame = traceback.extract_tb(exc.__traceback__)[-1]
+            report.note(f"falha {type(exc).__name__} {Path(frame.filename).name}:{frame.lineno} "
+                        f"errno={getattr(exc, 'errno', None)} winerror={getattr(exc, 'winerror', None)}")
+            if not isinstance(exc, OSError):
+                report.note(str(exc).replace("\n", " ")[:500])
+            status = "space" if getattr(exc, "errno", None) == errno.ENOSPC else "error"
+        try:
+            paths.write_atomic(paths.data_dir() / STATUS, (status + "\n").encode())
+        except OSError:
+            logging.exception("Erro ao registrar o resultado da montagem")
+        report.finish(status)
+        return status
 
 
 if __name__ == "__main__":
-    import logging
-    logging.basicConfig(filename=paths.data_dir() / "nightmare-setup.log", level=logging.INFO)
     print(run())
