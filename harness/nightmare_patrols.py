@@ -19,7 +19,7 @@ PROFILES = {
     227: (40, 6, 24, 144), 262: (30, 14, 25, 148),
     225: (0, 10, 10, 142), 323: (0, 9, 14, 148),
     261: (0, 25, 31, 176), 228: (33, 12, 28, 164), 138: (64, 10, 32, 172),
-    186: (46, 13, 33, 182), 389: (28, 11, 20, 160),
+    188: (46, 13, 33, 172), 186: (46, 13, 33, 182), 389: (28, 11, 20, 160),
     190: (46, 13, 33, 155), 224: (49, 8, 31, 178), 116: (23, 9, 17, 138),
 }
 
@@ -108,7 +108,7 @@ def motion(e, me, at, strike, card, number, x, y, t, d, distance, prey):
         turn = min(1024, max(0, min((t-30)*40, (108-t)*40)))
         rotate(e, at, -turn*d)
         e.write(at+70, 0x0617 if turn > 512 else 0x1706, "<H")
-        e.write(at+60, 0x22 if t > 103 else 0x23, "<H")
+        e.write(at+60, 0x22 if t > 103 or (card == 112 and t < 30) else 0x23, "<H")
     elif number == 262:
         frame = 1+(t//8)%4
         if 33 <= t < 94:
@@ -152,11 +152,11 @@ def motion(e, me, at, strike, card, number, x, y, t, d, distance, prey):
         x += d*max(0, min(60, t-33, (155-t)*2))
         y += abs(t%54-27)//2-7
         orbit(e, me, strike, x, y, t)
-    elif number in (186, 190):
+    elif number in (186, 188, 190):
         hammer = number == 186
         frame = 21 if t < 33 or t >= 116 else 22 if t < 73 else 23 if t < 99 else 24
         x += d*max(0, min(22, (t-63)*2, (134-t)))
-        effect = 18 if hammer else 19
+        effect = {186: 18, 188: 20, 190: 19}[number]
         sx, sy = x+19*d, y+5
         angle = -300
         if 33 <= t < 73:

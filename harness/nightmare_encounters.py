@@ -14,6 +14,10 @@ from nightmare_v5 import TARGETS
 
 # Card: world x, floor top, first free sprite page.
 PLACEMENTS = {
+    110: (1584, 1960, 76), 111: (1584, 1960, 76),
+    112: (426, 1848, 82),
+    99: (640, 175, 76), 100: (990, 848, 80),
+    116: (1152, 208, 80), 117: (512, 208, 68),
     **patrols.PLACEMENTS,
     **caves.PLACEMENTS,
     14: (1702, 192, 80),
@@ -29,6 +33,9 @@ PLACEMENTS = {
 
 # Enemy: center above floor, hurtbox half-width and half-height, cycle.
 PROFILES = {
+    37: (10, 18, 8, 127), 396: (40, 12, 31, 178), 280: (34, 12, 27, 210),
+    77: (49, 18, 34, 187), 183: (28, 14, 26, 186),
+    271: (37, 12, 23, 148),
     **patrols.PROFILES,
     **caves.PROFILES,
     31: (30, 21, 24, 188),
@@ -51,12 +58,15 @@ PROFILES = {
 
 def companion(at, card):
     # The adjacent Marionettes are independent. Keep both of them.
-    return at + (6 if card == 17 else 1)*188
+    # TOP 02 has another Flea Rider in slot 118. Slot 133 is spare.
+    return at + {17: 6, 112: 16}.get(card, 1)*188
 
 
 # Child slots occupied by the actor being replaced. An unexpected slot
 # belongs to someone else, so leave the original encounter untouched.
 CHILDREN = {
+    110: (42,), 111: (42,),
+    99: (60, 61, 61), 100: (71,), 117: (86,)*14+(91, 91, 0, 86),
     74: (59,), 77: (31, 31), 78: (34, 0, 0), 86: (72, 72),
     96: (24, 23, 23), 98: (53, 53),
     25: (34,), 35: (52,), 37: (75,), 39: (62,), 48: (40,),
@@ -91,10 +101,10 @@ def init(e, at, card, number, body):
         if number in (221, 217):
             # Neutral damage here: never curse or freeze a swimmer.
             pack_into("<H", raw, 66, 0x20)
-        if number == 224:
+        if number == 224 and card == 63:
             # The hidden chest is optional. Cap this guard at 40 ATK.
             pack_into("<H", raw, 64, 40)
-        if card in (86, 136, 137, 138) or number in (323, 372):
+        if card in (86, 110, 111, 136, 137, 138) or number in (323, 372):
             # An arena ID here would pull other players in and mark a boss
             # fight. Preserve the displaced enemy's kill/drop identity.
             pack_into("<H", raw, 58, before)
@@ -108,6 +118,9 @@ def init(e, at, card, number, body):
         pack_into("<H", actor, 84, 0x8009)
         pack_into("<H", actor, 22, 539)
         pack_into("<H", actor, 90, 80)
+    if card == 112:
+        pack_into("<H", actor, 84, 0x8000 | (BANK_ID-1))
+        pack_into("<H", actor, 22, PALETTE+10)
     if number in (253, 372):
         pack_into("<H", actor, 84, 0x8000 | (BANK_ID-1))
         pack_into("<H", actor, 22, PALETTE+6)
@@ -139,7 +152,7 @@ def update(e, me, at, card, number, prey):
             e.write(at+0x80, max(t, 299)+1, "<H")
         return
 
-    if card in (77, 78, 80):
+    if card in (77, 78, 80, 112):
         # Give a party arriving via a room transition time to take control.
         grace = e.read(at+0x88, "<H")
         if grace < 57:
@@ -160,6 +173,14 @@ def update(e, me, at, card, number, prey):
     frame = 1
     sx, sy, effect, w, h = x, y, 0, 0, 0
 
+    # Free fall over the crumbling bridge is outside the attack lane.
+    if card == 112 and e.read(at+0x88, "<H") < 57:
+        e.write(at+60, 0x22, "<H")
+    if card == 100:
+        if not (898 <= prey.x < 1060 and 733 <= prey.y <= 841):
+            t = 0
+        distance = min(distance, 72 if direction < 0 else 52)
+
     if number in (253, 372) and t >= 30:
         direction *= -1
     if number in caves.PROFILES:
@@ -168,6 +189,71 @@ def update(e, me, at, card, number, prey):
     elif number in patrols.PROFILES:
         x, y, frame, sx, sy, effect, w, h = patrols.motion(
             e, me, at, strike, card, number, x, y, t, direction, distance, prey)
+    elif number == 37:
+        # Low tell, leap and settle on the same long ledge.
+        if 33 <= t < 77:
+            f = t-33
+            frame = 2+min(8, f//5)
+            y -= f*(44-f)//12
+        x += direction*caves.path(t, 33, 121, 63)
+        e.write(at+60, 0x22 if t >= 83 else 0x23, "<H")
+    elif number == 396:
+        frame = 1+t//10%3
+        if 32 <= t < 68:
+            frame = 4+(t-32)//7
+        elif 68 <= t < 107:
+            frame = 9+min(5, (t-68)//4)
+            if 74 <= t < 96:
+                sx, sy, w, h = x+direction*43, y+1, 24, 6
+        x += direction*caves.path(t, 66, 132, 34)
+        e.write(at+60, 0x22 if t >= 107 else 0x23, "<H")
+    elif number == 280:
+        # Landing, takeoff, a single low pass, then a recovery window.
+        frame = 1+t//10%3
+        if 30 <= t < 57:
+            frame = 4+(t-30)//5
+        elif 57 <= t < 179:
+            frame = 10+(t-57)//4%8
+            y -= caves.path(t, 57, 179, 72)-caves.path(t, 90, 146, 55)
+            x += direction*caves.path(t, 75, 169, min(120, distance+19))
+        e.write(at+60, 0x23 if 45 <= t < 163 else 0x22, "<H")
+    elif number == 77:
+        # Outbound and returning wheel follow the roof's 1:2 slope.
+        frame = 1+t//9%5
+        if 34 <= t < 62:
+            frame = 6+(t-34)//7
+        elif 62 <= t < 136:
+            f = caves.path(t, 62, 136, 71)
+            frame = 10+min(3, (t-62)//6)
+            sx, sy = x+direction*(36+f), y+9
+            if card == 99:
+                sy += f//2
+            effect, w, h = 16, 13, 13
+        e.write(at+60, 0x22 if t >= 136 else 0x23, "<H")
+    elif number == 183:
+        # Lower then upper skull. Only one shot at a time.
+        frame = 26
+        if 31 <= t < 51:
+            frame = 27+(t-31)//10
+        elif 93 <= t < 113:
+            frame = 29+(t-93)//10
+        elif 51 <= t < 88 or 113 <= t < 150:
+            sx = x+direction*(16+2*((t-51)%62))
+            sy = y+(11 if t < 88 else -14)
+            if 906 <= sx <= 1054:
+                effect, w, h = 23, 7, 7
+    elif number == 271:
+        frame = 8+t//9%2
+        if 34 <= t < 57:
+            frame = 10
+            y -= t-34
+        if 57 <= t < 119:
+            frame = 11
+            y -= max(0, 23-(t-57))
+            x += direction*caves.path(t, 57, 119, min(distance, 79))
+            if 64 <= t < 90:
+                sx, sy, w, h = x+direction*22, y+4, 5, 21
+        e.write(at+60, 0x22 if t >= 108 else 0x23, "<H")
     elif number == 211:
         # One long, committed leap. The club is only active on landing.
         frame = 1+(t//6)%4
@@ -289,7 +375,7 @@ def update(e, me, at, card, number, prey):
             f = min(38, t-56)
             sx += direction*(16 + (distance-16)*f//38)
             edge = (x + direction*distance <= 64 or x + direction*distance >= 192)
-            rise = 32 if edge else 0
+            rise = 32 if edge and card != 100 else 0
             sy = ground - 8 - rise*f//38 - ((38-f)*(62+5*f))//38
             if t < 111:
                 effect = 36

@@ -19,6 +19,11 @@ ENTRANCE = 0x801bdb78
 # (stage, room byte offset) -> source card, stage sprite table, supported
 # party sizes. Capture the spawn once, never replace it during combat.
 ROOMS = {
+    (11, 16): (110, 0x80180034, (2, 3)),
+    (13, 32): (99, 0x80180040, (2, 3)),
+    (13, 80): (100, 0x80180040, (2, 3)),
+    (7, 16): (116, 0x801b8650, (2, 3)),
+    (7, 40): (117, 0x801b8650, (2, 3)),
     (9, 16): (70, 0x8018002c, (2, 3)),
     (9, 200): (71, 0x8018002c, (2, 3)),
     (9, 24): (74, 0x8018002c, (2, 3)),
@@ -284,6 +289,8 @@ class Visitors:
     def __init__(self, disc):
         self.disc = disc
         self.cache = {}
+        self.rematch = False
+        self.keep = None
         self.last_arena = 0
         self.gallery_return = None
         self.seen_double = False
@@ -294,6 +301,18 @@ class Visitors:
 
     def tick(self, e, mailbox, me, size):
         room = ROOMS.get((me.stage, me.room_id))
+        if (me.stage, me.room_id) != (7, 88):
+            self.rematch = False
+        elif not self.rematch and me.room_frames:
+            # NP3 11 is a single screen wide. Keep the native pickup and
+            # retreat script, using the alternate HP specified by card 123.
+            at = e.entity(88)
+            if e.read(at+38, "<H") == 81 and e.read(at+58, "<H") == 254:
+                self.rematch = True
+                defs = e.read("g_api", "<I", 0x94)
+                if (me.role != ROLE_GUEST and size in (2, 3) and
+                        e.read(at+62, "<h") == e.read(defs+254*40+4, "<h")):
+                    e.write(at+62, e.read(defs+280*40+4, "<h"), "<h")
         if room and room[0] == 71 and size == 3 and not e.read("g_Status", "B", 14) & 1:
             room = None
         # Soul of Bat marks the return from the lower Library. Latch the
@@ -339,6 +358,19 @@ class Visitors:
             if e.read(defense, "<h") == 8:
                 e.write(defense, self.defense, "<h")
             self.defense = None
+        if room and room[0] == 110:
+            if self.keep is None and me.room_frames:
+                # Ultimate has seven more hand item counts before the body
+                # inventory. Equipment follows the full status shift.
+                glasses = (e.read("g_Status", "B", 0xcf+7+0x22) or
+                           e.read("g_Status", "<I", 0x29c+e.status_shift()+8) == 0x22)
+                self.keep = 111 if glasses else 110 if e.read("g_Status", "B", 13) & 1 else 0
+            if not self.keep:
+                room = None
+            elif self.keep == 111:
+                room = (111, room[1], (1, 2, 3))
+        else:
+            self.keep = None
         table = e.read(API_BANKS)
         if self.loaded and (not room or self.loaded[0] != room[0]):
             if table == BANKS:
@@ -348,6 +380,44 @@ class Visitors:
         if not room or not me.room_frames:
             return
         card, original, sizes = room
+        if card in (110, 111):
+            # Both ends can be in view on different clients. Load both
+            # banks and reserve a different hitbox for each encounter.
+            if table not in (original, BANKS):
+                return
+            def resident(k):
+                root = e.entity(TARGETS[k][2])
+                if e.read(root+120) == MARK and e.read(root+40) == IDLE:
+                    return e.read(root+124, "<H")
+                if size >= 2 or k == 111:
+                    source = 144 if size == 1 else k
+                    return ENCOUNTERS[source][3][size-1][0][0]
+                return None
+
+            who, side = resident(card), resident(112)
+            if not (who or side):
+                return
+            key = card, original, (who, side)
+            if key != self.loaded or table != BANKS:
+                # A disconnection can leave only the side fight alive.
+                who = who or 188
+                if who not in self.cache:
+                    self.cache[who] = EnemyArt(self.disc, who)
+                main = self.cache[who]
+                if len(main.poses) > 3100:
+                    raise ValueError("Keep bank overlap")
+                main.load(e, original, 76)
+                if side:
+                    if ("side", side) not in self.cache:
+                        self.cache["side", side] = EnemyArt(self.disc, side, secondary=True)
+                    self.cache["side", side].load(e, original, 82)
+                e.write_bytes(IDLE, pack("<II", 0x03e00008, 0))
+                self.loaded = key
+            if side:
+                self.spawn(e, mailbox, me, size, 112, original, (2, 3), BANKS)
+        self.spawn(e, mailbox, me, size, card, original, sizes, table)
+
+    def spawn(self, e, mailbox, me, size, card, original, sizes, table):
         if card == 124:
             if size not in sizes and e.read(e.entity(208)+0xa8) != arena.TAG:
                 return
@@ -383,7 +453,7 @@ class Visitors:
         if active:
             number = e.read(at + (0x7c if patrol_room else 58), "<H")
         elif size in sizes:
-            source = {86: 142, 98: 143}.get(card, card) if size == 1 else card
+            source = {86: 142, 98: 143, 111: 144}.get(card, card) if size == 1 else card
             number = ENCOUNTERS[source][3][size-1][0][0]
         else:
             return
@@ -392,7 +462,7 @@ class Visitors:
             page = encounters.PLACEMENTS[card][2]
         art_id = 41 if number == 40 else number
         key = card, original, art_id
-        if table != BANKS or self.loaded != key:
+        if card not in (110, 111, 112) and (table != BANKS or self.loaded != key):
             if table not in (BANKS, original):
                 return
             if art_id not in self.cache:

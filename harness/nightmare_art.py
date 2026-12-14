@@ -107,6 +107,12 @@ def frames(data, bank, count, dest=POSES, *, selected=None, effects=()):
 # stage, sprite bank, last pose, palette, number of palettes, graphics
 # group and zero-based entries in that group, in local sprite page order.
 SOURCES = {
+    188: ("RNO0", 9, 20, 544, 3, 1, (11,)),
+    396: ("RNO0", 3, 15, 518, 6, 1, (6, 7, 8, 9)),
+    280: ("NZ1", 11, 27, 562, 6, 1, (0, 1, 2, 3)),
+    37: ("RDAI", 9, 11, 568, 1, 4, (0,)),
+    183: ("DAI", 5, 25, 534, 3, 2, (1,)),
+    271: ("NZ1", 5, 7, 522, 4, 2, (0,)),
     14: ("RNO2", 7, 19, 542, 2, 2, (3,)),
     23: ("LIB", 10, 47, 585, 5, 7, (3, 4, 5)),
     38: ("RNO4", 3, 17, 544, 7, 1, (3,)),
@@ -217,7 +223,10 @@ def effects(number, page, color):
 
 
 class EnemyArt:
-    def __init__(self, disc, number):
+    def __init__(self, disc, number, *, secondary=False):
+        self.dest = POSES+3100 if secondary else POSES
+        self.bank = BANK_ID-int(secondary)
+        self.palette = PALETTE+10*int(secondary)
         stage, bank, count, color, total, group, pages = SOURCES[number]
         data = overlay(disc, stage)
         self.colors = [palette(data, color+i) for i in range(total)]
@@ -225,7 +234,7 @@ class EnemyArt:
         self.tiles = [tile(data, pointer(data, layout + 12*(i+1))) for i in pages]
 
         extra = ()
-        if number in (97, 186, 190):
+        if number in (97, 186, 188, 190, 183, 271):
             from nightmare_poses import assembled
             extra = assembled(data, pointer(data, pointer(data, 20) + bank*4), number)
         if number in (71, 79):
@@ -251,18 +260,19 @@ class EnemyArt:
             rows, colors, extra = effects(number, len(pages), total)
             self.tiles.append(rows)
             self.colors.append(colors)
-        self.poses = frames(data, bank, count, selected=SELECTED.get(number), effects=extra)
+        self.poses = frames(data, bank, count, self.dest, selected=SELECTED.get(number), effects=extra)
 
     def load(self, e, base, first_page):
         # A private table keeps the existing stage's banks untouched. Pages
         # 80 and 81 are free in NO3 and DAI 14. NO0 07 reserves page 80.
-        e.write_bytes(BANKS, e.read_bytes(base, 4 * BANK_ID))
-        e.write(BANKS + BANK_ID * 4, POSES)
-        e.write_bytes(POSES, self.poses)
+        if self.bank == BANK_ID:
+            e.write_bytes(BANKS, e.read_bytes(base, 4 * BANK_ID))
+        e.write(BANKS + self.bank * 4, self.dest)
+        e.write_bytes(self.dest, self.poses)
         for i, page in enumerate(self.tiles):
             index = first_page + i
             e.write_vram((index//4-16)*64 + (index & 1)*32, 256 + (index & 2)*64, page)
-        for i, row in enumerate(self.colors, PALETTE):
+        for i, row in enumerate(self.colors, self.palette):
             clut = e.read("g_ClutIds", "<H", 2*i)
             e.write_bytes("g_Clut", pack("<16H", *row), 32*i)
             e.write_vram((clut & 63)*16, clut >> 6, [row])

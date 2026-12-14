@@ -15,6 +15,15 @@ def assembled(data, table, enemy):
                 out.append(pack("<11h", flags, x+dx, y+dy, *rest))
         return pack("<H", len(out)) + b"".join(out)
 
+    if enemy == 183:
+        # Each skull opens before its own shot.
+        return tuple(combine([(a, 0, 0), (b, 0, 0)])
+                     for a, b in ((1, 10), (5, 10), (8, 10), (1, 14), (1, 17)))
+    if enemy == 271:
+        return tuple(combine([(7, x, y), (body, 0, 0), (cape, 0, 0)])
+                     for cape, body, x, y in ((3, 1, -13, 1), (4, 1, -15, -3),
+                                               (5, 2, -16, -10), (6, 2, -23, 1)))
+
     def pose(t):
         reach = (0, -5, -16, -9)[t]
         if enemy == 97:

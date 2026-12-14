@@ -229,6 +229,61 @@ DEPTHS = (
 )
 
 
+def test_return(n, out):
+    from nightmare_visitors import MARK
+    cue = ultimate_disc()
+    with (Session(cue, ("entrance",)*n) if n > 1 else
+          OnlineSession(cue, "entrance", bind_host="127.0.0.1")) as s:
+        games = s.games if n > 1 else [s.local]
+        setup(games)
+        s.step(65)
+        travel(s, games, 11, 2, 1513, 1890, 245)
+        for g in games:
+            assert g.read(g.entity(130)+58, "<H") == 6
+            assert g.read(g.entity(130)+120) != MARK
+            g.write("g_Status", 3, "B", 13)
+        for card, x, y, wait in (
+            (99, 547, 126, 267), (100, 919, 812, 255),
+            (110, 1513, 1890, 268), (116, 1083, 161, 254),
+            (112, 514, 1800, 289), (117, 436, 173, 290),
+            (111, 1513, 1890, 272), (123, 83, 434, 238)
+        ):
+            if n == 1 and card not in (111, 123):
+                continue
+            stage, room, slot, _, before, *_ = TARGETS[card]
+            for g in games:
+                g.write("g_Status", 85, "i", 0x23c+g.status_shift())
+                if card == 111:
+                    if n == 3:
+                        g.write("g_Status", 34, "<I", 0x29c+g.status_shift()+8)
+                    else:
+                        g.write("g_Status", 1, "B", 0xd6+34)
+            if n == 1 and card == 111:
+                travel(s, games, 7, 2, 1083, 161, 239)
+            travel(s, games, stage, room//8, x, y, wait)
+            for g in games:
+                actor = g.entity(slot)
+                if card == 123:
+                    assert g.read(actor+58, "<H") == 254
+                    assert g.read(actor+62, "<h") == (200, 1500, 3000)[n-1], actors(g)
+                    assert g.read(g.entity(80)+58, "<H") == 243
+                else:
+                    source = 144 if n == 1 else card
+                    enemy, boss = ENCOUNTERS[source][3][n-1][0]
+                    _, hp, atk = next(v for v in UNITS.values() if v[0] == enemy)
+                    assert g.read(actor+120) == MARK, (card, n, g.name, actors(g))
+                    assert g.read(actor+124, "<H") == enemy, (card, n, g.name)
+                    assert g.read(actor+62, "<h") == hp*((1, 3, 6)[n-1] if boss else n)
+                    assert g.read(actor+64, "<h") == (atk*(n+1)+1)//2, (card, actors(g))
+                    assert g.read(actor+58, "<H") == (before if card in (110, 111) else enemy)
+                    assert not g.mailbox("self_presence").flags & BOSS
+                if card == 112:
+                    assert g.snapshot()["hp"] == 85
+                assert g.snapshot()["hp"] > 0, (card, n)
+                g.screenshot().save(out / f"return-{card}-{n}-{g.name}.png")
+            print("Return", card, n, "players OK", flush=True)
+
+
 def test_depths(n, out):
     from nightmare_visitors import MARK
     cue = ultimate_disc()
@@ -615,6 +670,7 @@ if __name__ == "__main__":
         test_combat(size, out)
         test_lab(size, out)
         test_route(size, out)
+        test_return(size, out)
         test_depths(size, out)
     for size in (2, 3):
         test_patrols(size, out)
