@@ -20,3 +20,7 @@ cinzas/atlas.json stores the 12 room rectangles in castle coordinates
 with origin (2,32), door anchors in pixels and platform runs in 16 px
 units. The older jardim illustrations above remain as concept references.
 Click a numbered room to inspect the scene. Up and down browse rooms.
+
+The garden artwork now follows the approach, ossuary and laboratory palettes.
+Its 12 scenes can also be tested in a separate experimental local session.
+The launcher itself only browses the preview.

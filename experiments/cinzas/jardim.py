@@ -1,0 +1,353 @@
+"""Local, ephemeral solo Ash Garden on a disposable Ultimate Co-op game."""
+
+import emu
+import os
+import json
+import struct
+from pathlib import Path
+from struct import pack
+
+here = Path(__file__).resolve().parent
+base = Path(os.environ.get("JARDIM_GAME_DIR", here.parent / "ultimate-coop"))
+cue = next((base / "data/game-discs").glob("*/sotn_ultimate*.cue"))
+states = next((base / "app/.env/savestates").glob("sotn_ultimate*"))
+assets = here if (here / "tiles").exists() else base.parent / "Planejamento/Jardim-das-Cinzas/Jardim-v2"
+data = json.loads((assets / "atlas.json").read_text())
+rooms = [data["test"], *data["rooms"]]
+# Isolated solo, Alucard only. Reserve the empty co-op Maria slot in the 8 MB extension.
+B = 0x80600000
+
+
+def place(e, x, y, sx=0, sy=4):
+    for off, v in [(8, sx), (12, sy)]:
+        e.write("g_Tilemap", v << 16, "I", off)
+    for off, v in [(0, x - sx), (4, y - sy), (8, 0), (12, 0)]:
+        e.write("g_Entities", v << 16, "i", off)
+    e.write("g_PlayerX", x)
+    e.write("g_PlayerY", y)
+
+
+def stage(e, r):
+    w, h = r["w"], r["h"]
+    # The engine reads the layout, tile definitions and collision bytes on every step.
+    e.write("g_Tilemap", B)
+    e.write("g_Tilemap", B + 0x1000, "I", 4)
+    e.write_bytes(
+        B + 0x1000, pack("<4I", B + 0x1100, B + 0x1600, B + 0x1B00, B + 0x2000)
+    )
+    for off, v in [
+        (8, 0),
+        (12, 4 << 16),
+        (24, 96),
+        (28, 1),
+        (32, w),
+        (36, h),
+        (40, 0),
+        (52, 13 + w),
+        (56, 35 + h),
+        (60, 0),
+        (64, 0),
+        (68, 256 * w),
+        (72, 256 * h),
+    ]:
+        e.write("g_Tilemap", v, "I", off)
+    for j in range(16):
+        e.write("g_BgLayers", 0, "I", 0x1C + j * 48)
+    e.write_bytes(e.entity(64), bytes(192 * 188))
+    # Replace the laboratory spawner with an empty callback in this session only.
+    e.write_bytes(B + 0x3000, pack("<II", 0x03E00008, 0))
+    e.write(0x8003C77C, B + 0x3000)
+    n = w * h * 256
+    rows = [(x, y) for y in range(h * 16) for x in range(w * 16)]
+    tex = (assets / "tiles" / f"{r['id']}.tiles").read_bytes()
+    assert len(tex) == n + 8192 + 131072
+    e.write_bytes(B, pack(f"<{n}H", *range(1, n + 1)))
+    e.write_bytes(B + 0x1101, bytes((x // 16) + (y // 16) * w for x, y in rows))
+    e.write_bytes(B + 0x1601, bytes(x % 16 + (y % 16) * 16 for x, y in rows))
+    e.write_bytes(B + 0x1B01, tex[:n])
+    collision = bytearray(3 if y >= h * 16 - 2 else 0 for x, y in rows)
+    for x, y, k in r["platforms"]:
+        for a in range(x, x + k):
+            collision[y * w * 16 + a] = 0xE7
+    e.write_bytes(B + 0x2001, collision)
+    # Use the room CLUT bank only. Preserve the HUD and player palettes.
+    e.write_bytes(
+        "g_ClutIds", pack("<256H", *[48 + i % 16 + (i // 16) * 64 for i in range(256)])
+    )
+    e.write_vram(768, 0, struct.iter_unpack("<256H", tex[n : n + 8192]))
+    e.write_vram(512, 0, struct.iter_unpack("<256H", tex[n + 8192 :]))
+
+
+def boot(e):
+    e.load_state_file(states / "nz0.state")
+    e.step(160)
+    if not (
+        e.snapshot()["stage"] == 12
+        and e.snapshot()["hp"] == 85
+        and not any(e.read_bytes(B, 0x3100))
+    ):
+        raise RuntimeError(
+            "O estado de teste não corresponde ao Ultimate Co-op 1.5 esperado."
+        )
+    return e.save_state()
+
+
+def spawn(e, seed, idx, x=49, y=None):
+    e.load_state(seed)
+    r = rooms[idx]
+    stage(e, r)
+    y = y or r["h"] * 256 - 59
+    place(
+        e,
+        x,
+        y,
+        max(0, min(x - 128, 256 * r["w"] - 256)),
+        max(4, min(y - 128, 256 * r["h"] - 257)),
+    )
+    e.step(10)
+
+
+def residents(e, r):
+    # Baked idle poses use world-anchored stage entities for native contact damage.
+    # 0x0C000000 keeps the actor anchored when the camera moves.
+    # Mask 1 enables player contact only. A move set and enemy health are out of scope.
+    for i, (kind, x, y) in enumerate(r["enemies"]):
+        a = e.entity(88 + i)
+        s = e.snapshot()
+        w, h, dx, atk = [
+            (13, 15, 0, 10),
+            (15, 11, -1, 12),
+            (15, 26, -2, 15),
+            (21, 40, -6, 18),
+        ][kind]
+        e.write(a, (x + dx - s["world_x"] + s["x"]) << 16, "i")
+        e.write(a, (y - h - 2 - s["world_y"] + s["y"]) << 16, "i", 4)
+        e.write(a, 1, "H", 0x26)
+        e.write(a, B + 0x3000, "I", 0x28)
+        e.write(a, 1, "H", 0x2C)
+        e.write(a, 0x0C000000, "I", 0x34)
+        e.write_bytes(a, pack("<HHHHHBB", 1, 0x7FFF, atk, 1, 0, w, h), 0x3C)
+
+
+CONTACT_X = (61, 212, 350, 548)
+
+
+class Garden:
+    def __init__(self, e):
+        self.e = e
+        self.seed = boot(e)
+        self.harm = True
+        self.load(0)
+
+    def load(self, idx, x=None, y=None, keep=False):
+        prev = self.e.snapshot()["hp"] if keep else 85
+        self.idx = idx
+        self.room = rooms[idx]
+        self.width, self.height = self.room["w"] * 256, self.room["h"] * 256
+        spawn(self.e, self.seed, idx, x or 48, y)
+        residents(self.e, self.room)
+        self.e.write(emu.SYMBOLS["g_Status"] + 0x23C + self.e.status_shift(), prev, "i")
+        self.set_harm(self.harm)
+        self.lock = 16
+        self.last_hit = ""
+        self.grace = 0
+        self.e.take_audio()
+
+    def set_harm(self, value):
+        self.harm = value
+        for i in range(len(self.room["enemies"])):
+            self.e.write(self.e.entity(88 + i), int(value), "H", 0x3C)
+
+    def near(self):
+        s = self.e.snapshot()
+        x, feet = s["world_x"], s["world_y"] + 25
+        for side, offset, to in self.room["doors"]:
+            if not isinstance(to, int):
+                continue
+            if side == "l" and x <= 30 and abs(feet - offset) < 44:
+                return "left", to
+            if side == "r" and x >= self.width - 30 and abs(feet - offset) < 44:
+                return "right", to
+            if abs(x - offset) <= 36:
+                if side == "u" and feet <= 205:
+                    return "up", to
+                if side == "d" and feet >= self.height - 80:
+                    return "down", to
+        return None
+
+    def enter(self, to):
+        side, off, _ = next(d for d in rooms[to]["doors"] if d[2] == self.idx)
+        w, h = rooms[to]["w"] * 256, rooms[to]["h"] * 256
+        if side in ("r", "l"):
+            x, y = (w - 39 if side == "r" else 39), off - 25
+        else:
+            x, y = off, (h - 57 if side == "d" else 69)
+        self.load(to, x, y, True)
+
+    def tick(self, pad=""):
+        e = self.e
+        if self.lock:
+            self.lock -= 1
+        if self.grace:
+            self.grace -= 1
+        prev = e.snapshot()
+        if prev["hp"] <= 0 or prev["stage"] != 12 or e.read("g_Tilemap") != B:
+            self.load(self.idx)
+            return
+        door = self.near()
+        if not self.lock and door and door[0] in pad.split("+") and "cross" not in pad:
+            self.enter(door[1])
+            return
+        e.step(1, pad)
+        s = e.snapshot()
+        if s["hp"] < prev["hp"]:
+            self.grace = 90
+            self.last_hit = f"{prev['hp']} → {s['hp']} HP"
+        # Do not let an edge or knockback load a real laboratory exit.
+        for value, low, high, offset, key in [
+            (s["world_x"], 16, self.width - 16, 0, "g_PlayerX"),
+            (s["world_y"], 49, self.height - 31, 4, "g_PlayerY"),
+        ]:
+            clamped = max(low, min(value, high))
+            if value != clamped:
+                e.write(
+                    "g_Entities",
+                    e.read("g_Entities", "i", offset) + (clamped - value) * 65536,
+                    "i",
+                    offset,
+                )
+                e.write("g_Entities", 0, "i", 8 + offset)
+                e.write(key, clamped, "i")
+
+
+def play(demo=False):
+    import pygame as pg
+    import gameview
+
+    pg.display.init()
+    pg.font.init()
+    screen = pg.display.set_mode(
+        (768, min(800, pg.display.get_desktop_sizes()[0][1] - 92)), pg.RESIZABLE
+    )
+    pg.display.set_caption("Nightmare   •   Jardim das Cinzas   |   Teste local")
+    font = pg.font.SysFont("arial", 15, True)
+    small = pg.font.SysFont("arial", 14)
+    title = pg.font.SysFont("georgia", 19)
+    pads = gameview.Pads()
+    from pygame._sdl2 import init_subsystem, INIT_AUDIO
+
+    init_subsystem(INIT_AUDIO)
+    audio = gameview.Audio()
+    frame = None
+    clock = gameview.Pacer()
+    last = set()
+    with emu.Emu(cue, audio=True) as e:
+        g = Garden(e)
+        sample = -1
+        count = 0
+        while True:
+            command = None
+            for ev in pg.event.get():
+                if (
+                    ev.type == pg.QUIT
+                    or ev.type == pg.KEYDOWN
+                    and ev.key == pg.K_ESCAPE
+                ):
+                    audio.close()
+                    return
+                if ev.type in (pg.CONTROLLERDEVICEADDED, pg.CONTROLLERDEVICEREMOVED):
+                    pads.refresh()
+                if ev.type == pg.KEYDOWN:
+                    command = pg.key.name(ev.key)
+            buttons = set(pads.mask(0, pg.key.get_pressed()).split("+")) - {""}
+            fresh = buttons - last
+            last = buttons
+            if command in ("1", "2", "3", "4") or fresh & {"r2", "l2"}:
+                sample = (
+                    int(command) - 1
+                    if command in ("1", "2", "3", "4")
+                    else (sample + (1 if "r2" in fresh else -1)) % 4
+                )
+                g.load(0, CONTACT_X[sample])
+            elif command == "0":
+                g.load(0)
+            elif command == "r" or "start" in fresh:
+                g.load(g.idx)
+            elif command == "h" or "select" in fresh:
+                g.set_harm(not g.harm)
+            elif command == "e" or "r1" in fresh:
+                g.load((g.idx + 1) % 13)
+            elif command == "q" or "l1" in fresh:
+                g.load((g.idx - 1) % 13)
+            pad = "+".join(
+                sorted(
+                    buttons
+                    & {
+                        "left",
+                        "right",
+                        "up",
+                        "down",
+                        "circle",
+                        "square",
+                        "cross",
+                        "triangle",
+                    }
+                )
+            )
+            g.tick("right" if demo else pad)
+            audio.push(e.take_audio())
+            w, h, fmt, pitch, buf = e.raw_frame()
+            frame = gameview.frame_surface(frame, fmt, pitch, h)
+            frame.get_buffer().write(buf)
+            width, height = screen.get_size()
+            f = min(width / w, max(height - 80, 1) / h)
+            dw, dh = round(w * f), round(h * f)
+            screen.fill("#0c0915")
+            screen.blit(
+                pg.transform.scale(frame.subsurface((0, 0, w, h)), (dw, dh)),
+                ((width - dw) // 2, 37),
+            )
+
+            def label(t, x, y, face=small, col="#e6dfef", right=False):
+                a = face.render(t, True, col)
+                screen.blit(a, (x - a.get_width() if right else x, y))
+
+            label(f"{g.idx:02}    {g.room['name']}", 14, 7, title, "#f1d195")
+            door = g.near()
+            msg = f"{e.snapshot()['hp']} HP" if not g.grace else g.last_hit
+            if door:
+                arrow = dict(left="←", right="→", up="↑", down="↓")[door[0]]
+                msg = arrow + "   " + rooms[door[1]]["name"] + "      " + msg
+            label(
+                msg + "    •    " + ("Dano ativo" if g.harm else "Sem dano"),
+                width - 14,
+                10,
+                font,
+                "#ffc3a1" if g.grace else "#9ce4c6",
+                True,
+            )
+            label(
+                "Q / E   Salas     •     1–4   Criaturas     •     H   Dano     •     Z   Pular     •     R   Reiniciar     •     Esc   Sair",
+                12,
+                dh + 40,
+            )
+            label(
+                "Controle     L1 / R1   Salas        L2 / R2   Criaturas        Select   Dano        Start   Reiniciar",
+                12,
+                dh + 58,
+                small,
+                "#baafc9",
+            )
+            pg.display.flip()
+            count += 1
+            if demo and count == 65:
+                pg.image.save(screen, "janela.png")
+                audio.close()
+                return
+            clock.wait()
+
+
+if __name__ == "__main__":
+    import sys
+
+    play("--demo" in sys.argv)
