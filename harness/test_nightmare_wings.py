@@ -213,7 +213,38 @@ def back(n):
         print("PASS", n, "players and ten entrances", flush=True)
 
 
-def go(n, reverse, zone, combat=False, route=False):
+def evade(walk, zone, boss, distance, face, x, wounded):
+    """Use only the pad. Save enough time after a sword swing to dodge the tell."""
+    delay = (144 if zone == 1 else 105) - (15 if wounded else 0)
+    prep = 25 if wounded else 34
+    if boss.pose == wing_combat.IDLE:
+        if boss.timer < delay - 32 or abs(distance) >= 130:
+            return False
+        walk(2)
+    elif zone == 1:
+        if boss.pose == wing_combat.STRIKE:
+            walk(7, face)
+        elif boss.timer > prep - 14:
+            walk(32, "cross+" + face)
+            walk(10, face)
+        else:
+            walk(4)
+    else:
+        direction = "left" if boss.target > 384 else "right"
+        delta = abs(boss.target - x)
+        if delta > (90 if zone == 0 else 72):
+            walk(7)
+        elif boss.pose == wing_combat.WARNING and delta < 15 and zone != 3:
+            if boss.timer < prep - 14:
+                walk(2)
+            else:
+                walk(40, direction + "+cross")
+        else:
+            walk(6, direction)
+    return True
+
+
+def go(n, reverse, zone, combat=False, route=False, levelled=False):
     with (
         OnlineSession(
             ultimate_disc(), "entrance", bind_host="127.0.0.1", in_process=True
@@ -225,9 +256,19 @@ def go(n, reverse, zone, combat=False, route=False):
         g = games[0]
         setup(games)
         s.step(75)
+        if levelled:
+            from test_nightmare_garden import level_character
+            assert n == 1 and combat and not route and not reverse
+            profile = ("Hippogryph", "Minotaur & Werewolf", "Lesser Demon", "Richter")[zone]
+            level_character(s, g, profile)
+            initial_hp = g.snapshot()["hp"]
+            if zone == 3:
+                g.eclipse(0xff0)  # Lente and Contrapeso from the two prior wings
 
         def walk(t, pad=""):
             s.step(t, (pad,) * n if n > 1 else pad)
+            if levelled:
+                assert g.snapshot()["hp"] > 0, (profile, idx())
 
         def idx(game=g):
             return game.read(game.entity(CONTROL) + 124, "B")
@@ -263,7 +304,10 @@ def go(n, reverse, zone, combat=False, route=False):
                 if abs(d) < tol:
                     return
                 pad = "left" if d < 0 else "right"
-                if _ % 11 in (5, 6) and _ > 11 and abs(d) > 86:
+                jump = _ % 11 in (5, 6) and _ > 11 and abs(d) > 86
+                if levelled and zone != 1:
+                    jump = _ % 7 in (1, 2, 3) and abs(d) > 80
+                if jump:
                     pad += "+cross"
                 walk(max(1, min(abs(d) // 2, 14)), pad)
             frame("stuck")
@@ -320,6 +364,9 @@ def go(n, reverse, zone, combat=False, route=False):
                 x = g.read(g.entity(88) + 121, "h")
                 d = x - pos()
                 face = "right" if d > 0 else "left"
+                if levelled and evade(walk, zone, g.w.campaign.portal.run.combat.actors[0],
+                                     d, face, pos(), hp() * 2 <= start):
+                    continue
                 if abs(d) > 54:
                     walk(min(13, (abs(d) - 20) // 2), face)
                 else:
@@ -330,15 +377,18 @@ def go(n, reverse, zone, combat=False, route=False):
                     print("hit", q, x, pos(), hp(), g.snapshot()["hp"], flush=True)
                     frame(f"hit{q}")
             walk(12)
+            if levelled:
+                print("PASS", profile, "HP", initial_hp, "->", g.snapshot()["hp"], flush=True)
             print("done", hp(), hex(seals()), flush=True)
             assert seals() & (8 << ((i - 13) // 8 * 4))
 
         def enter(a, r):
             a += 32 * reverse
             x, y, i = EXTRA[(a, r)]
-            for game in games:
-                for off in (0x23C, 0x240):
-                    game.write("g_Status", 9600, "i", off + game.status_shift())
+            if not levelled:
+                for game in games:
+                    for off in (0x23C, 0x240):
+                        game.write("g_Status", 9600, "i", off + game.status_shift())
             travel(s, games, a, r // 8, x, y - 5, 242)
             walk(23, "up")
             walk(39)
@@ -383,7 +433,7 @@ def go(n, reverse, zone, combat=False, route=False):
                     i = j
                 else:
                     site(i)
-            if route and zone == 3:
+            if (route or levelled) and zone == 3:
                 assert seals() & 0x88 == 0x88
                 edge(i,44)
                 i=44
@@ -597,6 +647,7 @@ if __name__ == "__main__":
         back(n)
     for z in range(4):
         go(1, False, z, z != 3)
+        go(1, False, z, combat=True, levelled=True)
     go(3, True, 0)
     go(1, False, 0, combat=True, route=True)
     saved_castle()

@@ -216,8 +216,8 @@ def quest(inverted, out):
         print('PASS', stage, 'three lights, boss gate, simulated KO, four shortcuts', flush=True)
 
 
-def early_character(s, g):
-    """Create a pre-library character in memory. Reload so the core derives attack and defense."""
+def level_character(s, g, name):
+    """Create a stage-appropriate character in memory. Reload so the core derives attack and defense."""
     import bossstarts as starts
     from link.mailbox import CMD_LOAD_SAVE, CMD_SAVE_NOW
 
@@ -236,7 +236,7 @@ def early_character(s, g):
             for relic in profile['relics']:
                 e.write(key, 3, 'B', starts.RELICS.index(relic))
 
-    profile = next(b for b in starts.B if b['name'] == 'Doppleganger10')
+    profile = next(b for b in starts.B if b['name'] == name)
     starts.apply(Profile(), profile, e.read_bytes('g_Status', 0x334, shift), {})
     seq = g.mailbox('save_seq')
     p = g.mailbox('self_presence')
@@ -250,10 +250,10 @@ def early_character(s, g):
     g.mailbox('command', CMD_LOAD_SAVE)
     s.step(720)
     assert g.snapshot()['game_state'] == 2
-    for name in ('soul of bat', 'form of mist', 'leap stone', 'jewel of open'):
-        assert not e.read('g_Status', 'B', starts.RELICS.index(name))
-    assert e.read('g_Status', 'i', shift + starts.STATUS_LEVEL) == 12
-    assert e.read('g_Status', 'i', shift + starts.STATUS_EQUIP) == starts.HAND['gladius']
+    for relic in ('soul of bat', 'form of mist', 'leap stone', 'jewel of open'):
+        assert bool(e.read('g_Status', 'B', starts.RELICS.index(relic))) == (relic in profile['relics'])
+    assert e.read('g_Status', 'i', shift + starts.STATUS_LEVEL) == profile['level']
+    assert e.read('g_Status', 'i', shift + starts.STATUS_EQUIP) == starts.HAND[profile['gear'][0]]
     assert g.snapshot()['hp'] == e.read('g_Status', 'i', shift + starts.STATUS_HP + 4)
 
 
@@ -265,7 +265,7 @@ def pilgrimage(out):
         g = s.local
         setup([g])
         s.step(70)
-        early_character(s, g)
+        level_character(s, g, 'Doppleganger10')
         travel(s, [g], 7, 2, 596, 169, 258)
         full = g.snapshot()['hp']
         s.step(22, 'up')
