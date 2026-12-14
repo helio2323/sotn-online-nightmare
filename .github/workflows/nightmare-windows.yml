@@ -30,3 +30,6 @@ jobs:
           assert report.read_text().strip() == 'missing PS1 Saturn PSP'
           test = pathlib.Path('installer/nightmare/tests/windows_smoke.py').absolute()
           subprocess.run([str(dest / 'python/python.exe'), '-I', '-B', '-X', 'utf8', str(test)], cwd=dest, check=True, timeout=120)
+      - name: Click through the published Win32 assistant in a clean folder
+        run: python installer/nightmare/tests/windows_online.py
+        timeout-minutes: 4
