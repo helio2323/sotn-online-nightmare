@@ -8,12 +8,14 @@ from struct import pack, pack_into
 
 from nightmare_art import BANK_ID, PALETTE
 import nightmare_patrols as patrols
+import nightmare_caverns as caves
 from nightmare_v5 import TARGETS
 
 
 # Card: world x, floor top, first free sprite page.
 PLACEMENTS = {
     **patrols.PLACEMENTS,
+    **caves.PLACEMENTS,
     14: (1702, 192, 80),
     17: (312, 1136, 80),
     24: (144, 160, 75),
@@ -28,6 +30,7 @@ PLACEMENTS = {
 # Enemy: center above floor, hurtbox half-width and half-height, cycle.
 PROFILES = {
     **patrols.PROFILES,
+    **caves.PROFILES,
     31: (30, 21, 24, 188),
     124: (19, 9, 16, 128),
     133: (41, 20, 30, 166),
@@ -54,6 +57,8 @@ def companion(at, card):
 # Child slots occupied by the actor being replaced. An unexpected slot
 # belongs to someone else, so leave the original encounter untouched.
 CHILDREN = {
+    74: (59,), 77: (31, 31), 78: (34, 0, 0), 86: (72, 72),
+    96: (24, 23, 23), 98: (53, 53),
     25: (34,), 35: (52,), 37: (75,), 39: (62,), 48: (40,),
     51: (65,)*16, 53: (55,), 55: (35,), 63: (61, 62),
     85: (69,), 92: (79,), 103: (57,),
@@ -81,10 +86,15 @@ def init(e, at, card, number, body):
     for raw in (actor, strike):
         pack_into("<H", raw, 90, page)
         pack_into("<H", raw, 0x7c, number)
+        if number == 350:
+            pack_into("<H", raw, 64, 50)
+        if number in (221, 217):
+            # Neutral damage here: never curse or freeze a swimmer.
+            pack_into("<H", raw, 66, 0x20)
         if number == 224:
             # The hidden chest is optional. Cap this guard at 40 ATK.
             pack_into("<H", raw, 64, 40)
-        if card in (136, 137, 138) or number == 323:
+        if card in (86, 136, 137, 138) or number in (323, 372):
             # An arena ID here would pull other players in and mark a boss
             # fight. Preserve the displaced enemy's kill/drop identity.
             pack_into("<H", raw, 58, before)
@@ -93,7 +103,12 @@ def init(e, at, card, number, body):
     pack_into("<HH", actor, 84, 0x8000 | BANK_ID, 1)
     pack_into("<I", strike, 52, 0x0c000000)
     pack_into("<HH", strike, 60, 0, 32767)
-    if card == 138:
+    if number == 350:
+        # The lake animates its own water palette. Use its live bank.
+        pack_into("<H", actor, 84, 0x8009)
+        pack_into("<H", actor, 22, 539)
+        pack_into("<H", actor, 90, 80)
+    if number in (253, 372):
         pack_into("<H", actor, 84, 0x8000 | (BANK_ID-1))
         pack_into("<H", actor, 22, PALETTE+6)
     if card in (14, 137):
@@ -101,7 +116,7 @@ def init(e, at, card, number, body):
     if len(CHILDREN.get(card, ())) > 1:
         e.write_bytes(at+188, bytes(188*len(CHILDREN[card])))
     e.write_bytes(at, actor)
-    e.write_bytes(companion(at, card), strike*(3 if number == 138 else 1))
+    e.write_bytes(companion(at, card), strike*(3 if number in (136, 138) else 1))
 
 
 def update(e, me, at, card, number, prey):
@@ -110,7 +125,7 @@ def update(e, me, at, card, number, prey):
     strike = companion(at, card)
     t = e.read(at + 0x80, "<H")
     if e.read(at + 62, "<h") <= 0 or e.read(at + 52) & 0x100:
-        if number == 138:
+        if number in (136, 138):
             e.write_bytes(strike+188, bytes(376))
         # Stop all damage on the first death frame, including a live beam.
         e.write(strike+60, 0, "<H")
@@ -124,6 +139,12 @@ def update(e, me, at, card, number, prey):
             e.write(at+0x80, max(t, 299)+1, "<H")
         return
 
+    if card in (77, 78, 80):
+        # Give a party arriving via a room transition time to take control.
+        grace = e.read(at+0x88, "<H")
+        if grace < 57:
+            e.write(at+0x88, grace+1, "<H")
+            t = 0
     x, y = origin, ground - above
     if t < 30:
         dx = prey.x - x
@@ -139,9 +160,12 @@ def update(e, me, at, card, number, prey):
     frame = 1
     sx, sy, effect, w, h = x, y, 0, 0, 0
 
-    if number == 253 and t >= 30:
+    if number in (253, 372) and t >= 30:
         direction *= -1
-    if number in patrols.PROFILES:
+    if number in caves.PROFILES:
+        x, y, frame, sx, sy, effect, w, h = caves.motion(
+            e, me, at, strike, card, number, x, y, t, direction, distance, prey)
+    elif number in patrols.PROFILES:
         x, y, frame, sx, sy, effect, w, h = patrols.motion(
             e, me, at, strike, card, number, x, y, t, direction, distance, prey)
     elif number == 211:
@@ -340,7 +364,7 @@ def update(e, me, at, card, number, prey):
         # recovery pose allow passage and keep the exposed body attackable.
         e.write(at+60, 0x22 if t >= 88 else 0x23, "<H")
 
-    if number == 138:
+    if number in (136, 138):
         e.write(at+2, x-me.scroll_x, "<h")
         e.write(at+6, y-me.scroll_y, "<h")
         e.write(at+86, frame, "<H")

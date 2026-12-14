@@ -107,6 +107,23 @@ def frames(data, bank, count, dest=POSES, *, selected=None, effects=()):
 # stage, sprite bank, last pose, palette, number of palettes, graphics
 # group and zero-based entries in that group, in local sprite page order.
 SOURCES = {
+    14: ("RNO2", 7, 19, 542, 2, 2, (3,)),
+    23: ("LIB", 10, 47, 585, 5, 7, (3, 4, 5)),
+    38: ("RNO4", 3, 17, 544, 7, 1, (3,)),
+    41: ("LIB", 13, 20, 628, 3, 6, (0,)),
+    61: ("NO1", 6, 15, 531, 2, 2, (8,)),
+    71: ("CAT", 4, 52, 548, 12, 3, (0, 1, 2)),
+    77: ("CAT", 4, 16, 548, 9, 3, (0, 1)),
+    79: ("RNZ0", 5, 19, 541, 1, 2, (7, 8)),
+    131: ("CAT", 3, 46, 534, 13, 1, (2, 3)),
+    136: ("DAI", 13, 8, 564, 9, 7, (0,)),
+    153: ("RNO4", 4, 34, 551, 2, 1, (0, 1, 2)),
+    217: ("RCAT", 3, 31, 512, 6, 1, (0, 1, 2)),
+    221: ("CHI", 3, 60, 516, 2, 3, (0, 1)),
+    229: ("RCAT", 4, 57, 518, 11, 1, (3, 4)),
+    233: ("NO0", 14, 44, 568, 4, 1, (6, 7, 8)),
+    350: ("NO4", 9, 6, 539, 2, 5, (3,)),
+    392: ("RNO4", 7, 45, 564, 17, 1, (8, 9)),
     97: ("NO0", 5, 22, 555, 3, 1, (3,)),
     122: ("ARE", 3, 35, 513, 2, 3, (0, 1, 2)),
     138: ("RDAI", 4, 8, 533, 9, 2, (0,)),
@@ -147,6 +164,9 @@ SOURCES = {
 # Include only the poses actually used by each visitor. The room has
 # 3584 bytes for poses, whatever the size of the donor animation table.
 SELECTED = {
+    71: {1, *range(25, 38), 49, 50, 51, 52},
+    233: {1, 3, 5, *range(8, 19), 26, 30, *range(38, 45)},
+    392: {1, *range(3, 31), *range(40, 46)},
     122: {1, 2, 3, 4, 5, 6, 17, 19, *range(22, 35)},
     167: {1, *range(41, 51), 53, 54, 55, 65, 66, 67, 68},
     228: {1, 2, 3, 4, *range(6, 15), 18, 19, 20, 21},
@@ -208,6 +228,25 @@ class EnemyArt:
         if number in (97, 186, 190):
             from nightmare_poses import assembled
             extra = assembled(data, pointer(data, pointer(data, 20) + bank*4), number)
+        if number in (71, 79):
+            # Use the early flame from the mine's gremlin at a private
+            # page offset for the two demons that use primitive fire.
+            source = overlay(disc, "CHI")
+            group = pointer(source, pointer(source, 36)+2*4)
+            self.tiles.append(tile(source, pointer(source, group+12)))
+            bank_at = pointer(source, pointer(source, 20)+2*4)
+            flame = []
+            for i in range(7, 16):
+                start = pointer(source, bank_at+4*i)
+                parts = unpack_from("<H", source, start)[0]
+                raw = bytearray(source[start:start+2+parts*22])
+                for j in range(parts):
+                    off = 12+j*22
+                    pal = unpack_from("<H", raw, off)[0]
+                    pack_into("<HH", raw, off, total+pal, len(self.tiles)-1)
+                flame.append(raw)
+            self.colors.extend(palette(source, 512+i) for i in range(4))
+            extra = tuple(flame)
         if number in (102, 126, 165):
             rows, colors, extra = effects(number, len(pages), total)
             self.tiles.append(rows)

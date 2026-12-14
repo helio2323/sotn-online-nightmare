@@ -221,6 +221,75 @@ def test_skeletons(n, out):
             print("Guard", card, n, "players, strike and recovery OK", flush=True)
 
 
+DEPTHS = (
+    (70, 89, 115, 263), (71, 98, 228, 244), (74, 175, 473, 262),
+    (77, 242, 123, 270), (78, 100, 610, 258), (80, 725, 126, 265),
+    (86, 164, 346, 252), (94, 1022, 153, 246), (96, 163, 515, 255),
+    (98, 954, 891, 270),
+)
+
+
+def test_depths(n, out):
+    from nightmare_visitors import MARK
+    cue = ultimate_disc()
+    with (Session(cue, ("entrance",)*n) if n > 1 else
+          OnlineSession(cue, "entrance", bind_host="127.0.0.1")) as s:
+        games = s.games if n > 1 else [s.local]
+        setup(games)
+        s.step(65)
+        if n == 3:
+            travel(s, games, 9, 25, 98, 228, 250)
+            for g in games:
+                assert g.read(g.entity(112)+58, "<H") == 350
+                assert not g.read(g.entity(112)+120) == MARK
+        for card, x, y, wait in DEPTHS:
+            if n == 1 and card not in (86, 98):
+                continue
+            stage, room, slot, _, before, *_ = TARGETS[card]
+            source = {86: 142, 98: 143}[card] if n == 1 else card
+            enemy, boss = ENCOUNTERS[source][3][n-1][0]
+            _, hp, atk = next(v for v in UNITS.values() if v[0] == enemy)
+            for g in games:
+                g.write("g_Status", 85, "i", 0x23c+g.status_shift())
+                if card == 71:
+                    g.write("g_Status", 3, "B", 14)
+            travel(s, games, stage, room//8, x, y, wait)
+            for g in games:
+                actor = g.entity(slot)
+                assert g.read(actor+120) == MARK, (card, n, g.name, actors(g))
+                assert g.read(actor+124, "<H") == enemy, (card, n, g.name)
+                assert g.read(actor+62, "<h") == hp*((1, 3, 6)[n-1] if boss else n)
+                assert g.read(actor+64, "<h") == (50 if enemy == 350 else (atk*(n+1)+1)//2)
+                assert g.read(actor+58, "<H") == (before if boss else enemy)
+                assert not g.mailbox("self_presence").flags & BOSS
+                assert g.snapshot()["hp"] > 0, (card, n)
+                if card == 74 and n == 3:
+                    assert not any(i in (82, 86) and who == 108 for i, who, *_ in actors(g))
+                g.screenshot().save(out / f"depths-{card}-{n}-{g.name}.png")
+            if card == 86:
+                s.step(72)
+                for g in games:
+                    assert g.read(g.entity(82)+58, "<H") == 225
+                    assert [i for i, who, *_ in actors(g) if who == 225 and
+                            g.read(g.entity(i)+120) == MARK and i not in (80, 81)] == [82]
+                    assert not g.mailbox("self_presence").flags & BOSS
+                    g.screenshot().save(out / f"summon-{n}-{g.name}.png")
+            if card == 96 and n == 2:
+                for g in games:
+                    g.write(g.entity(84)+62, 0, "<h")
+                s.step(12)
+                for g in games:
+                    assert_actor(g, 40, 22, 14)
+                    assert g.read(g.entity(84)+58, "<H") == 40
+                    g.screenshot().save(out / f"pilot-{g.name}.png")
+            if card == 98:
+                s.step(75)
+                for g in games:
+                    assert not g.mailbox("self_presence").flags & BOSS
+                    assert g.read(g.entity(96)+124, "<H") == enemy
+            print("Depths", card, n, "players, enemy", enemy, "OK", flush=True)
+
+
 # card, position, frames to capture. Walk-up cameras and ground levels differ
 # from the original source checks, which aim to find the entity slot.
 MID_ROUTE = (
@@ -546,6 +615,7 @@ if __name__ == "__main__":
         test_combat(size, out)
         test_lab(size, out)
         test_route(size, out)
+        test_depths(size, out)
     for size in (2, 3):
         test_patrols(size, out)
         test_arena(size, out)

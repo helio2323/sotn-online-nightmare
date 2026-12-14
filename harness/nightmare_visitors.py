@@ -5,6 +5,7 @@ from link.mailbox import COOP_PARTNERS, IN_PLAY, ROLE_GUEST
 from nightmare_art import EnemyArt, BANKS, BANK_ID, API_BANKS, PALETTE
 from nightmare_native import QUEUE_DATA
 import nightmare_arena as arena
+import nightmare_caverns as caves
 import nightmare_encounters as encounters
 import nightmare_patrols as patrols
 from nightmare_v5 import TARGETS, ENCOUNTERS
@@ -18,6 +19,16 @@ ENTRANCE = 0x801bdb78
 # (stage, room byte offset) -> source card, stage sprite table, supported
 # party sizes. Capture the spawn once, never replace it during combat.
 ROOMS = {
+    (9, 16): (70, 0x8018002c, (2, 3)),
+    (9, 200): (71, 0x8018002c, (2, 3)),
+    (9, 24): (74, 0x8018002c, (2, 3)),
+    (5, 88): (77, 0x80180040, (2, 3)),
+    (5, 24): (78, 0x80180040, (2, 3)),
+    (5, 32): (80, 0x80180040, (2, 3)),
+    (3, 168): (86, 0x8018002c, (1, 2, 3)),
+    (4, 56): (94, 0x8018002c, (2, 3)),
+    (4, 0): (96, 0x8018002c, (2, 3)),
+    (4, 64): (98, 0x8018002c, (1, 2, 3)),
     (1, 72): (25, 0x8018002c, (2, 3)),
     (1, 104): (26, 0x8018002c, (3,)),
     (2, 24): (35, 0x8018002c, (2, 3)),
@@ -283,6 +294,8 @@ class Visitors:
 
     def tick(self, e, mailbox, me, size):
         room = ROOMS.get((me.stage, me.room_id))
+        if room and room[0] == 71 and size == 3 and not e.read("g_Status", "B", 14) & 1:
+            room = None
         # Soul of Bat marks the return from the lower Library. Latch the
         # choice until departure, including if a partner finds it mid-room.
         if room and room[0] in (35, 39):
@@ -359,8 +372,10 @@ class Visitors:
             # even on the frame the room changes authority.
             helper = encounters.companion(at, card)
             present = e.read(helper + 0x78) == MARK and e.read(helper + 40) == IDLE
+            if card == 86 and not active and e.read(at+376+0x78) == MARK:
+                e.write_bytes(at+376, bytes(188))
             if present and not active:
-                count = 3 if card == 51 and e.read(helper+124, "<H") == 138 else 1
+                count = 3 if card in (51, 78) and e.read(helper+124, "<H") in (136, 138) else 1
                 e.write_bytes(helper, bytes(188*count))
             elif active and not present:
                 e.write_bytes(at, bytes(188))
@@ -368,29 +383,38 @@ class Visitors:
         if active:
             number = e.read(at + (0x7c if patrol_room else 58), "<H")
         elif size in sizes:
-            number = ENCOUNTERS[card][3][size-1][0][0]
+            source = {86: 142, 98: 143}.get(card, card) if size == 1 else card
+            number = ENCOUNTERS[source][3][size-1][0][0]
         else:
             return
         page = 76 if card == 22 else 80
         if patrol_room:
             page = encounters.PLACEMENTS[card][2]
-        key = card, original, number
+        art_id = 41 if number == 40 else number
+        key = card, original, art_id
         if table != BANKS or self.loaded != key:
             if table not in (BANKS, original):
                 return
-            if number not in self.cache:
-                self.cache[number] = (arena.ArenaArt(self.disc, library=True) if number == 253
-                                      else EnemyArt(self.disc, number))
-            if number == 253:
-                self.cache[number].load(e, original)
+            if art_id not in self.cache:
+                self.cache[art_id] = (arena.ArenaArt(self.disc, double_page=page) if number in (253, 372)
+                                      else EnemyArt(self.disc, art_id))
+            if number in (253, 372):
+                self.cache[art_id].load(e, original)
             else:
-                self.cache[number].load(e, original, page)
+                self.cache[art_id].load(e, original, page)
             e.write_bytes(IDLE, pack("<II", 0x03e00008, 0))
             self.loaded = key
         if me.role == ROLE_GUEST:
             return
         patrols.separate(e, card, number)
         if not active:
+            if card == 77 and number == 233:
+                # Require the two players to have reached the chamber.
+                if not any(mailbox.partner_age(i) < 20 and
+                           mailbox.partner_presence(i).room == me.room and
+                           mailbox.partner_presence(i).y >= 110
+                           for i in range(COOP_PARTNERS)) or me.y < 110:
+                    return
             if e.read(at + 38, "<H") != kind or e.read(at + 58, "<H") != before:
                 return
             if patrol_room:
@@ -408,6 +432,11 @@ class Visitors:
             else:
                 flier(e, at, card, number)
         if patrol_room:
+            if card == 86:
+                caves.entourage(e, me, at, body, MARK)
+            if number == 41 and (e.read(at+62, "<h") <= 0 or e.read(at+52) & 256):
+                number = 40
+                encounters.init(e, at, card, number, body)
             prey = target(mailbox, me, encounters.PLACEMENTS[card][0])
             encounters.update(e, me, at, card, number, prey)
         elif card == 0:

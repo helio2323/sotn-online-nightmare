@@ -200,6 +200,7 @@ def motion(e, me, at, strike, card, number, x, y, t, d, distance, prey):
 # V5 exclusions are local to this variant. Only retire the named actor
 # and its own children. Never alter spawn records or persistent kills.
 EXCLUDES = {
+    (74, 153): ((82, 76, 108), (86, 76, 108)),
     (53, 386): ((116, 50, 6), (117, 52, 7)),
     (85, 389): ((84, 50, 71), (85, 54, 74)),
     (103, 195): ((128, 88, 304),),

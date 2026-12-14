@@ -14,11 +14,13 @@ class ArenaArt:
     """Keep both guests resident. The double uses packed character frames,
     not a normal enemy bank. Never overwrite a player's streaming texture.
     """
-    def __init__(self, disc, *, library=False):
-        self.wolf = None if library else EnemyArt(disc, WOLF)
+    def __init__(self, disc, *, double_page=None):
+        self.wolf = None if double_page is not None else EnemyArt(disc, WOLF)
         if self.wolf and POSES + len(self.wolf.poses) > RESERVE:
             raise ValueError("No room to load the double")
-        page_x, page_y = (128, 256) if library else (192, 384)
+        page = double_page or 78
+        page_x = (page//4-16)*64+(page & 1)*32
+        page_y = 256+(page & 2)*64
         data = overlay(disc, "BO6")
         table = pointer(data, pointer(data, 20) + 4)
         frames = (1, 3, 6, 9, 11, 12, 17, 19, 21, 42, 101, 191)
