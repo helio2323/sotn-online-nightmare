@@ -329,6 +329,8 @@ class Visitors:
         # during a warp. Wait for the engine to finish loading the banks.
         if me.flip_x & FLIP_LOADING:
             return
+        if (me.stage, me.room_id) == (60, 0) and me.room_frames:
+            reverse.retire_death(e, me)
         if (me.stage, me.room_id) in reverse.LONG_FIGHTS and me.room_frames:
             reverse.reserve(e, me, size, body, IDLE)
         room = self.surprises.pick(e, me, ROOMS.get((me.stage, me.room_id)))
@@ -452,9 +454,12 @@ class Visitors:
                     self.cache[key] = PairArt(self.disc, card, waves.pair(card))
                 self.cache[key].load(e, original)
                 e.write_bytes(IDLE, pack("<II", 0x03e00008, 0))
-                if card != 135:
+                if card != 135 and card not in waves.BATTLES:
                     waves.install(e, card, IDLE)
                 self.loaded = key
+            if card in waves.BATTLES:
+                waves.inverted(e, me, mailbox, size, wave, self.cache[key], body, target, MARK)
+                return
             if card == 135:
                 waves.guard(e, me, mailbox, size, self.cache[key], body, target, MARK)
                 return

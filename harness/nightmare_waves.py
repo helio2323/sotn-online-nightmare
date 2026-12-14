@@ -4,9 +4,21 @@ from struct import pack, pack_into
 from link.mailbox import ROLE_GUEST, CUTSCENE, BOSS
 from nightmare_caverns import path
 from nightmare_v5 import ENCOUNTERS
+from nightmare_inverted_plan import BATTLES, battle_extras
 
 # card, sprite bank, host slot, host ID, left/right bounds, walkable floor
 ROOMS = {
+    (58, 0): ("The Creature", 0x8018002c, 80, 370, 110, 402, 192),
+    (45, 0): ("Darkwing Bat", 0x80180040, 80, 273, 46, 210, 208),
+    (55, 0): ("Akmodan II", 0x8018002c, 96, 267, 56, 456, 448),
+    (59, 0): ("Medusa", 0x8018002c, 80, 366, 85, 427, 208),
+    (60, 0): ("Death", 0x8018002c, 80, 356, 48, 464, 224),
+    (57, 0): ("Doppelgänger40", 0x80180034, 64, 372, 38, 218, 224),
+    (62, 0): ("Fake Trio", 0x8018002c, 80, 328, 54, 458, 224),
+    (61, 0): ("Beelzebub", 0x80180040, 80, 324, 40, 435, 448),
+    (54, 0): ("Galamoth", 0x8018002c, 80, 198, 160, 324, 448),
+    (40, 8): ("Shaft", 0x80180040, 80, 351, 308, 460, 480),
+    (56, 16): ("Dracula", 0x80180040, 80, 379, 38, 218, 208),
     (26, 0): (125, 0x80180034, 64, 253, 42, 470, 192),
     (2, 0): (126, 0x8018002c, 80, 23, 279, 748, 704),
     (25, 0): (127, 0x8018002c, 80, 300, 85, 427, 208),
@@ -32,7 +44,7 @@ TAG = 0x35574156
 
 def control(card):
     # The mirror sequence uses slots 64 through 143 for the clone's effects.
-    return 152 if card == 125 else 138
+    return 152 if card == 125 or card in BATTLES else 138
 
 
 EMPTY = bytes(188)
@@ -89,6 +101,8 @@ def gate(e, card, idle, idx, pending):
 
 
 def pair(card):
+    if card in BATTLES:
+        return BATTLES[card][:2]
     return tuple(who for who, _ in ENCOUNTERS[card][3][2][-2:])
 
 
@@ -130,6 +144,8 @@ def move(e, at, who, room, me, mailbox, target, hold):
     length = e.read(at+134, "<H")
     e.write(at+128, max(left, min(right, x)), "<h")
     y = floor-rise
+    if card == "Beelzebub":
+        y = max(68, min(448-rise, prey.y-94))
     if card == 132:
         y = max(85, min(360, prey.y-94))
     strike = at+188
@@ -435,3 +451,92 @@ def guard(e, me, mailbox, size, art, body, target, mark):
         e.write("g_PlayerX", e.read("g_PlayerX", "<i")+dx, "<i")
         if e.read(player+8, "<i") < 0:
             e.write(player+8, 0, "<i")
+
+
+def inverted(e, me, mailbox, size, room, art, body, target, mark):
+    """Escorts never hold the native victory, change a record or lock an exit."""
+    if me.role == ROLE_GUEST:
+        return
+    card, _, slot, host, left, right, _ = room
+    first = control(card)+1
+    lead, ctrl = e.entity(slot), e.entity(first-1)
+    armed = e.read(ctrl+120) == TAG
+    if armed and e.read(ctrl+DONE, "B"):
+        return
+
+    def active(j, who):
+        at = e.entity(j)
+        return e.read(at+38, "<H") and e.read(at+58, "<H") == who and not dead(e, at)
+
+    step = e.read(lead+44, "<H")
+    fighting = active(slot, host)
+    ready = bool(e.read(lead+60, "<H"))
+    if card == "Fake Trio":
+        # A revived impostor must not summon the same wave again.
+        alive = sum(bool(active(j, n)) for j, n in ((80, 328), (88, 334), (96, 337)))
+        fighting = alive > 0
+        ready = alive == 3 and all(e.read(e.entity(j)+60, "<H") for j in (80, 88, 96))
+    elif card == "Shaft":
+        fighting = fighting and step in (2, 3) and any(
+            e.read(e.entity(j)+38, "<H") == 26 for j in (83, 84))
+    elif card in ("Death", "Dracula"):
+        fighting = fighting and step > 1
+    elif card in ("Doppelgänger40", "Beelzebub"):
+        ready = ready and step > 1
+    fighting = fighting and me.flags & BOSS and not me.flags & CUTSCENE
+    if not armed:
+        if not fighting or not ready or size not in (2, 3):
+            return
+        if any(e.read(e.entity(j)+38, "<H") for j in range(first-1, first+4)):
+            return
+        raw = body(e, 64, 5, 0)
+        pack_into("<I", raw, 52, 0x0c000000)
+        pack_into("<HH", raw, 60, 0, 32767)
+        pack_into("<IBBBB", raw, 120, TAG, size, 0, 0, 38)
+        e.write_bytes(ctrl, raw)
+    party = e.read(ctrl+PARTY, "B")
+    spawned = e.read(ctrl+NEXT, "B")
+    wait = e.read(ctrl+WAIT, "B")
+    guests = pair(card)
+    living = []
+    for i in range(spawned):
+        at = e.entity(first+2*i)
+        if fighting and e.read(at+120) == mark and not dead(e, at):
+            living.append(i)
+            continue
+        for part in (at, at+188):
+            if e.read(part+120) == mark:
+                e.write_bytes(part, EMPTY)
+    if not fighting or (not living and spawned == party-1):
+        e.write(ctrl+DONE, 1, "B")
+        return
+    if card == "Fake Trio" and alive == 3 and not spawned:
+        return
+    if wait:
+        e.write(ctrl+WAIT, wait-1, "B")
+    elif spawned < party-1:
+        at = e.entity(first+2*spawned)
+        if e.read(at+38, "<H") or e.read(at+188+38, "<H"):
+            e.write(ctrl+PARTY, spawned+1, "B")
+        else:
+            who = guests[spawned]
+            spawn(e, at, who, art, room, me, body)
+            # In the second castle some of these IDs normally scale as
+            # ordinary monsters. Only these two escort slots get boss HP.
+            e.write(at+62, battle_extras(card, party)[spawned][1], "<h")
+            if card in ("The Creature", "Akmodan II", "Galamoth") or spawned:
+                side = me.x < (left+right)//2
+                if card == "Akmodan II":
+                    side = not side
+                if card == "Galamoth":
+                    side = e.read(lead+2, "<h")+me.scroll_x < (left+right)//2
+                if spawned:
+                    side = not side
+                e.write(at+128, right if side else left, "<h")
+            living.append(spawned)
+            e.write(ctrl+NEXT, spawned+1, "B")
+            e.write(ctrl+WAIT, 89, "B")
+    for i in living:
+        other = e.entity(first+2*(1-i))
+        hold = 1-i in living and 40 < e.read(other+130, "<H") < 122
+        move(e, e.entity(first+2*i), guests[i], room, me, mailbox, target, hold)

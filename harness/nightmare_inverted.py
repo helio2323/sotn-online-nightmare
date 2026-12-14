@@ -78,3 +78,22 @@ def reserve(e, me, size, body, idle):
     if spent:
         e.write(ctrl+128, remaining-spent)
         e.write(head+62, hp+spent, "<h")
+
+
+def retire_death(e, me):
+    """Retired limbs must stop pulling other players back to a won arena."""
+    from link.mailbox import ROLE_GUEST
+
+    if me.role == ROLE_GUEST or not e.read("g_Settings", "<I", 0x30+4*12):
+        return
+    root = e.entity(96)
+    if (e.read(root+38, "<H") != 27 or e.read(root+58, "<H") != 361 or
+            e.read(root+44, "<H") != 6 or e.read(root+46, "<H") != 5 or
+            not e.read(root+52) & 256):
+        return
+    for j in range(97, 109):
+        part = e.entity(j)
+        if (e.read(part+38, "<H") == 28 and e.read(part+58, "<H") == 361 and
+                e.read(part+44, "<H") == 3 and not e.read(part+60, "<H") and
+                e.read(part+62, "<h") > 0):
+            e.write(part+62, 0, "<h")

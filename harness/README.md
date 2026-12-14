@@ -13,10 +13,11 @@ Headless SOTN games for testing, plus the tests that drive them.
 | `nightmare_patrols.py` | Mid-castle moves, return encounters and recovery windows. |
 | `nightmare_arena.py` | V5 reinforcements and native reward timing in the Laboratory. |
 | `nightmare_boss_art.py` | Compact per-arena sprite banks for boss reinforcements from the local disc. |
-| `nightmare_inverted_plan.py` | Survey, party choices and proposed second-castle reinforcements. |
+| `nightmare_inverted_plan.py` | Survey, party choices and second-castle reinforcements. |
 | `nightmare_inverted.py` | Inverted room bindings, stage banks, child guards and floor positions. |
 | `test_inverted_plan.py` | Offline survey and scale invariants. |
 | `test_nightmare_reserve.py` | Shared Galamoth and Dracula health beyond the 16-bit bar. |
+| `test_nightmare_escorts.py` | Inverted escort stats, native phase changes and final transitions on independent cores. |
 | `test_nightmare_inverted.py` | Live checks for 73 party variations in the inverted castle. |
 | `nightmare_waves.py` | V5 arena triggers, shared boss moves and release of the original fight. |
 | `nightmare_encounters.py` | Patrols, attack tells and projectiles for routed encounters. |
