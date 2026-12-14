@@ -6,9 +6,15 @@ Travel between doors, combat hits and the return route run through the core.
 
 import sys
 from pathlib import Path
-from test_nightmare_campaign import OnlineSession, Session, setup, ultimate_disc, travel
-from nightmare_garden import B, CONTROL, EXTRA, NORMAL, REVERSE
-from experiments.cinzas import wings, wing_combat
+
+# Sets the standalone runner search path before importing game modules.
+# isort: split
+from test_nightmare_campaign import OnlineSession, Session, setup, travel, ultimate_disc
+
+# isort: split
+from nightmare_garden import CONTROL, EXTRA, NORMAL, REVERSE, B
+
+from experiments.cinzas import mechanisms, wing_combat, wings
 
 
 def verify(reverse):
@@ -200,7 +206,7 @@ def go(n, reverse, zone, combat=False):
                     pad = "up"
                     break
             else:
-                side, x, t = next(d for d in r["doors"] if d[2] == j)
+                side, x, _ = next(d for d in r["doors"] if d[2] == j)
                 if side in "lr":
                     x = 17 if side == "l" else r["w"] * 256 - 17
                 pad = {"l": "left", "r": "right", "u": "up", "d": "down"}[side]
@@ -235,7 +241,6 @@ def go(n, reverse, zone, combat=False):
             def hp():
                 return g.read(g.entity(88) + 62, "h")
 
-            c = g.entity(CONTROL)
             start = hp()
             print("boss", start, flush=True)
             for q in range(1450):
@@ -319,11 +324,123 @@ def go(n, reverse, zone, combat=False):
                 assert game.read(game.entity(89) + 64, "h") == attack
 
 
+def story(rev):
+    with OnlineSession(
+        ultimate_disc(), "entrance", bind_host="127.0.0.1", in_process=True
+    ) as s:
+        g = s.local
+        setup([g])
+        s.step(69)
+        g.write("g_Status", 9600, "i", 0x23C + g.status_shift())
+        g.write("g_Status", 9600, "i", 0x240 + g.status_shift())
+        seals = 0
+        for first, ids in [
+            (13, [14, 16, 18, 20, 31, 33, 34, 36]),
+            (21, [24, 25, 23, 28]),
+            (37, [39, 40, 42, 44]),
+        ]:
+            key = next(
+                k for k, v in EXTRA.items() if v[2] == first and (k[0] >= 32) == rev
+            )
+            a, r = key
+            x, y, _ = EXTRA[key]
+            travel(s, [g], a, r // 8, x, y - 4, 258)
+            s.step(24, "up")
+            s.step(42)
+            run = g.w.campaign.portal.run
+            print("arrive", a, run.idx, hex(run.seals), flush=True)
+            assert run.seals == seals
+
+            def at(idx, x):
+                current = g.w.campaign.portal.run
+                current.load(idx, x, 199)
+                s.step(3)
+                current.lock = 0
+
+            # Fast-forward the approach and final hit to test persistence separately.
+            for j in ids:
+                room = run.layout[j]
+                if room["sites"]:
+                    px = room["sites"][0][0]
+                    at(j, px)
+                    s.step(4, "up")
+                    s.step(6)
+                else:
+                    assert wings.allowed(j, run.seals)
+                    at(j, 384)
+                    s.step(116)
+                    g.write(g.entity(88) + 62, 0, "h")
+                    s.step(5)
+                    assert run.seals & wings.AWARDS[room["zone"]]
+                    g.screenshot().save(out / f"won{rev}-{j}.png")
+                    saved = g.save_state()
+                    s.step(6)
+                    g.load_state(saved)
+                    s.step(4)
+                    run = g.w.campaign.portal.run
+                    assert run.seals & wings.AWARDS[room["zone"]]
+                print("at", j, hex(run.seals), flush=True)
+            seals = run.seals
+            to = {13: 18, 21: 27, 37: 37}[first]
+            at(to, wings.landing(run.layout[to]))
+            s.step(20, "up" if rev else "down")
+            s.step(270)
+            p = g.mailbox("self_presence")
+            print("back", p.stage, p.room_id, flush=True)
+            assert g.read("g_Tilemap") != B and EXTRA[(p.stage, p.room_id)][2] == to
+        assert seals == 65535
+
+
+def effects(rev):
+    with OnlineSession(
+        ultimate_disc(), "entrance", bind_host="127.0.0.1", in_process=True
+    ) as s:
+        g = s.local
+        setup([g])
+        s.step(69)
+        for off in (0x23C, 0x240):
+            g.write("g_Status", 9600, "i", off + g.status_shift())
+        a = 34 if rev else 2
+        travel(s, [g], a, 6, 358 if rev else 389, 158, 250)
+        s.step(23, "up")
+        s.step(39)
+        run = g.w.campaign.portal.run
+
+        def at(i, x, feet=224):
+            run.load(i, mechanisms.point(run.layout[i], x), feet - 25)
+            s.step(5)
+            run.lock = 0
+            g.screenshot().save(out / f"fx{a}-{i}.png")
+
+        run.seals = 0x7777
+        for i, x in ((16, 192), (14, 304)):
+            at(i, x, 160)
+            assert abs(g.snapshot()["world_y"] - 135) < 2
+            s.step(5, "up")
+            assert run.idx == 30 - i
+        for i, x in ((23, 207), (26, 216), (28, 388), (43, 158), (44, 615)):
+            at(i, x, 160)
+            assert abs(g.snapshot()["world_y"] - 135) < 2, (i, g.snapshot())
+        run.seals = 0x100
+        at(33, 400)
+        run.remaining = 5
+        s.step(15)
+        assert run.idx == 29 and run.seals == 0x100
+        for i in (20, 28, 36, 44):
+            run.seals = 65535
+            at(i, 384)
+            s.step(6, "up")
+            assert run.idx == i - 7, (i, run.idx)
+        print("PASS", a, "shelves, ferry, rings, midnight and return", flush=True)
+
+
 if __name__ == "__main__":
     out = Path(sys.argv[1])
     out.mkdir(exist_ok=True, parents=True)
     for reverse in (False, True):
         verify(reverse)
+        story(reverse)
+        effects(reverse)
     for n in (1, 2, 3):
         back(n)
     for z in range(4):

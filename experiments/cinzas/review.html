@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atlas das cinco alas · Nightmare Edition</title>
+<style>
+*{box-sizing:border-box}body{--gold:#efc785;--mint:#8de2cc;--ink:#f5ebd8;--muted:#b9b4c9;--line:#383448;margin:0;background:radial-gradient(ellipse at 48% 28%,#221a36,transparent 65%),#0c0b13;color:var(--ink);font:15px/1.5 system-ui,sans-serif;min-height:100vh}
+main{max-width:1380px;margin:auto;padding:24px 4vw}h1,h2,h3,p{margin:0}h1,h2,h3,nav button{font-family:Georgia,serif;font-weight:400}h1{font-size:clamp(28px,3.3vw,52px);line-height:1.25}h2{font-size:clamp(23px,2.4vw,36px);margin-bottom:10px}h3{font-size:23px;color:var(--gold)}
+header,.flex,nav,#tabs,#party,.bar,.links,article,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.bar,footer{justify-content:space-between}small,b,.index{font:12px/1.4 ui-monospace,monospace;letter-spacing:.11em;color:var(--gold);text-transform:uppercase}small{letter-spacing:.2em}
+button{color:var(--muted);background:none;border:1px solid var(--line);padding:8px 13px;cursor:pointer;font:inherit;border-radius:3px}button:hover,button:focus-visible{color:var(--mint);border-color:var(--mint)}button[aria-pressed=true]{background:#292439;color:var(--ink);border-color:#917a61}#tabs,#party{gap:0}#party button{font-size:14px}
+nav{margin:22px 0;gap:0;border-block:1px solid #534659}nav button{flex:auto;border:0;border-radius:0;font-size:20px;padding:14px}nav button[aria-pressed=true]{background:linear-gradient(transparent,#49345070);box-shadow:inset 0 -2px var(--gold);color:var(--gold)}
+.layout{display:grid;grid-template-columns:260px 1fr;gap:32px}aside button{display:flex;width:100%;gap:10px;align-items:center;text-align:left;border-color:transparent;padding:6px 8px;font-size:14px}aside button em{margin-left:auto;font-style:normal;color:var(--mint)}aside button[aria-pressed=true]{border-color:transparent;box-shadow:inset 2px 0 var(--gold)}
+aside button .index{color:#9389a4}aside button[aria-pressed=true] .index{color:var(--gold)}aside small{display:block;margin:4px 0 12px 8px}
+#panel{min-width:0}.frame{position:relative;background:#090813;border:1px solid #74627a;box-shadow:0 10px 32px #0006;display:grid;place-items:center;min-height:210px;background-image:repeating-linear-gradient(120deg,#ffffff03 0 1px,transparent 1px 7px)}canvas{image-rendering:pixelated;display:block}#view{max-width:100%;max-height:450px;height:auto;object-fit:contain}
+#guide{color:var(--mint);font-size:14px}#note,p,footer{color:var(--muted)}#note{margin-top:12px}.bar{margin:16px 0 10px}.links{gap:7px;margin:10px 0}.links button,.links span{font-size:14px;padding:6px 10px}.links span{color:var(--mint)}
+#roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:10px}article{background:#15131f;border-top:1px solid #584759;padding:10px;gap:8px;flex-wrap:nowrap}article div:first-child{width:56px;display:grid;place-items:center;flex:none}article canvas{max-width:58px;max-height:72px}article strong{font:18px Georgia,serif}article p{font-size:13px}article b{display:block;color:var(--mint);margin:4px 0;letter-spacing:0}
+section{margin:22px 0 10px;border-top:1px solid var(--line);padding-top:16px}section p{font-size:14px;margin-top:5px}footer{font-size:13px;border-top:1px solid var(--line);margin-top:22px;padding-top:12px}a{color:var(--mint)}
+@media(max-width:860px){.layout{grid-template-columns:1fr;gap:14px}aside{display:flex;overflow-x:auto}aside small{display:none}aside button{white-space:nowrap;width:auto}nav button{font-size:16px;padding:8px}nav{margin:12px 0}main{padding:16px}header{gap:10px}.frame{min-height:110px}section{margin:12px 0}.bar{margin:12px 0}}
+</style>
+<main>
+<header><div><small>Nightmare Edition &nbsp;✦&nbsp; 88 salas</small><h1>Atlas das cinco alas</h1></div><div id="tabs"></div></header>
+<nav aria-label="Alas"></nav>
+<div class="layout">
+<div><aside aria-label="Salas"></aside><section><h3 id="quest"></h3><p id="task"></p><p id="guide"></p></section></div>
+<div id="panel">
+<div class="flex"><small id="room"></small></div><h2></h2>
+<div class="frame"><canvas id="view" role="img"></canvas></div>
+<p id="note"></p><div class="links" aria-label="Passagens"></div>
+<div class="bar"><h3>Encontros</h3><div id="party"></div></div>
+<div id="roster"></div>
+</div>
+</div>
+<section><h3>Como entrar</h3>
+<p>Escolha Ultimate 1.5 e Nightmare Edition. Reúna o grupo na mesma sala do castelo. Quem lidera segura ↑ por cerca de um terço de segundo no arco verde. Nas correntes, toque ↑ ou ↓ uma vez para chamar o elevador. Use ↑ nos pontos marcados com ◆.</p>
+<p>Para voltar, use a saída por onde entrou. No Arquivo e no Aqueduto, vencer o chefe abre o outro extremo. Nas quatro alas depois do Jardim, pressione ↑ no centro da arena após a vitória para voltar ao início da ala.</p></section>
+<footer>Posições iniciais e atributos de ataque antes da defesa. Este guia não lê seu save.<span>◆ Objetivo &nbsp; ✦ Chefe &nbsp; · &nbsp; ← → Navegar</span></footer>
+</main>
+<script>
+const [pages,art]=/*BANK*/null;
+const $=s=>document.querySelector(s), id=n=>String(n).padStart(2,'0');
+const starts=[1,13,21,29,37,45],zones=['Jardim','Arquivo','Aqueduto','Aldeia','Observatório'];
+const goals=[
+ ['As três árvores','Acenda as árvores nas salas 04, 06 e 11. Entre na nave pela varanda da 06.','Entrada ou Laboratório. A rota para o Laboratório fica fechada durante a introdução.'],
+ ['A lente de prata','Ative as estantes 14, 16 e 18. A segunda ergue uma passagem entre presente e passado.','Biblioteca ou Torre do Relógio. O retrato na sala 19 leva à Aldeia.'],
+ ['O contrapeso','Abra as válvulas 24, 25 e 23 para elevar as pontes e entrar no porto.','Cavernas ou Muralha Externa.'],
+ ['A carta de Lisa','Resgate as memórias 31, 33 e 34. A cada 90 segundos, a praça chama você de volta e preserva os resgates.','Entre pelo retrato na sala 19 do Arquivo.'],
+ ['O eclipse','Alinhe os anéis 39, 40 e 42. A cúpula também exige a lente do Arquivo e o contrapeso do Aqueduto.','Torre de Menagem.']
+];
+const names=[['Lírio Voraz','Mariposa Fúnebre','Vigia de Bronze','Jardineira Cega'],['','Máscara Alada','Escriba','Restaurador','Grimório'],['','Arraia','Mergulhador','Barqueiro de Chumbo','Anêmona'],['','Corvo','Sacristão','Carrilhoneiro','Sino Errante'],['','Estrela','Astrólogo','Astrônomo Cego','Engrenagem']];
+const bosses=['Use ↑ sob os sinos para distraí-la. Atraia a chefe para a luz do vitral.','Saia da mancha de tinta antes que ela se espalhe.','Salte por cima da proa durante a investida.','Espere a segunda badalada antes de avançar.','Afaste-se da estrela antes da queda da coluna.'];
+let side=0,party=1,num=2,token=0,banks;
+const hash=location.hash.slice(1).split('-').map(Number);
+if([0,1].includes(hash[0])&&pages[0][hash[1]-1]&&[0,1,2].includes(hash[2]))[side,num,party]=hash;
+function btn(parent,label,action,active){
+ const e=document.createElement('button');e.textContent=label;e.onclick=action;
+ if(active!==undefined)e.setAttribute('aria-pressed',active);
+ parent.appendChild(e);return e;
+}
+function choices(selector,labels,current,pick){
+ const el=$(selector);el.replaceChildren();
+ labels.forEach((v,i)=>btn(el,v,()=>{pick(i);draw()},current===i));
+}
+async function unpack(str){
+ const stream=new Blob([Uint8Array.from(atob(str),c=>c.charCodeAt(0))]).stream();
+ return new Uint8Array(await new Response(stream.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+}
+function paint(c,w,h,bytes,pixel){
+ c.width=w;c.height=h;const ctx=c.getContext('2d'),im=ctx.createImageData(w,h);
+ for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
+  const j=pixel(x,y);if(j<0)continue;
+  const v=bytes[j]|(bytes[j+1]<<8);
+  im.data[i]=(v&31)*255/31;im.data[i+1]=((v>>5)&31)*255/31;im.data[i+2]=((v>>10)&31)*255/31;im.data[i+3]=255;
+ }
+ ctx.putImageData(im,0,0);return ctx;
+}
+function sprite(z,k,frame=0){
+ const [w,h,u,v,p]=z?({1:[40,38,0,0,0],2:[52,58,0,38,0],4:[46,48,0,96,0],3:[80,80,0,144,0]})[k]:
+ [[64,56,0,0,0],[48,31,0,0,0],[46,59,48,0,1],[105,94,96,0,2]][k];
+ const b=banks[z?z+1:k?1:0],c=document.createElement('canvas');
+ paint(c,w,h,b,(x,y)=>{
+  x+=u+w*frame;y+=v;
+  const idx=(b[(!z&&k?128:32)+128*y+(x>>1)]>>(4*(x%2)))&15;
+  return idx?p*32+idx*2:-1;
+ });return c;
+}
+function go(i){num=i;draw()}
+async function draw(){
+ const t=++token,rooms=pages[side],r=rooms[num-1],z=starts.findIndex(n=>n>num)-1;
+ history.replaceState(null,'','#'+[side,num,party].join('-'));
+ choices('#tabs',['Castelo normal','Invertido'],side,i=>side=i);
+ choices('nav',zones,z,i=>num=starts[i]);
+ choices('#party',['Solo','Dupla','Trio'],party,i=>party=i);
+ const a=$('aside');a.innerHTML='<small>Salas da ala</small>';
+ for(const q of rooms.slice(starts[z]-1,starts[z+1]-1)){
+  const b=btn(a,'',()=>go(q.id),q.id===num);
+  b.innerHTML='<span class="index">'+id(q.id)+'</span>'+q.name+'<em>'+(q.sites.length?'◆':q.enemies.some(e=>e[0]===3)?'✦':'')+'</em>';
+  if(q.id===num&&a.clientWidth<a.scrollWidth)a.scrollLeft=b.offsetLeft-18;
+ }
+ [$('#quest').textContent,$('#task').textContent,$('#guide').textContent]=goals[z];
+ $('#room').textContent=zones[z]+'  /  Sala '+id(num)+'  ·  '+r.w+' × '+r.h+' telas';
+ $('h2').textContent=r.name;
+ const links=$('.links');links.replaceChildren();
+ const link=(d,tag)=>btn(links,tag+' '+id(d)+' · '+rooms[d-1].name,()=>go(d));
+ for(const [s,x,d] of r.doors){
+  const arrow={l:'←',r:'→',u:'↑',d:'↓'}[s];
+  if(typeof d==='number')link(d,arrow);
+  else{let e=document.createElement('span');e.textContent=arrow+' '+d;links.appendChild(e)}
+ }
+ for(const l of r.links)link(l.to,({tomb:'Lápide',mirror:'Espelho',portrait:'Retrato',village:'Retrato'})[l.icon]);
+ if([14,16].includes(num))link(30-num,'Estante elevada');
+ if(z&&num===starts[z+1]-1)link(starts[z],'Após a vitória');
+ $('#note').textContent=r.sites.length?'◆ '+['Acenda a árvore','Ative a estante','Abra a válvula','Recupere a memória','Alinhe o anel'][z]+' com ↑.':num===starts[z+1]-1?bosses[z]:!side&&r.desc?r.desc:'';
+ const raw=await unpack(r.raw);if(t!==token)return;
+ const n=r.w*r.h*256,c=$('#view');c.style.width=(r.w*512)+'px';c.setAttribute('aria-label',r.name);
+ const back=document.createElement('canvas');
+ paint(back,r.w*256,r.h*256,raw,(x,y)=>{
+  const tile=(y>>4)*r.w*16+(x>>4),page=(y>>8)*r.w+(x>>8);
+  const b=raw[n+8192+(y%256)*512+page*128+((x%256)>>1)];
+  return n+raw[tile]*32+2*((b>>(4*(x%2)))&15);
+ });
+ c.width=back.width;c.height=back.height;const ctx=c.getContext('2d');
+ const roster=$('#roster');roster.replaceChildren();
+ if(!r.enemies.length)roster.textContent='Sala de descanso. Nenhum inimigo.';
+ const frames={};
+ for(const k of new Set(r.enemies.map(e=>e[0]))){
+  const [hp,atk]=r.team[k][party],count=r.enemies.filter(e=>e[0]===k).length;
+  const tactic=k===3?bosses[z]:!z?['Mordida e disparo','Mergulho marcado','Varredura de luz'][k]:['','Mergulho marcado','Golpe frontal','','Disparo em arco'][k];
+  const e=document.createElement('article');
+  e.innerHTML='<div></div><div><strong>'+(count>1?count+' × ':'')+names[z][k]+'</strong><b>'+hp+' HP · '+atk+' ATQ</b><p>'+tactic+'</p></div>';
+  e.firstChild.appendChild(sprite(z,k));roster.appendChild(e);
+  frames[k]=Array.from({length:z?(k===3?3:4):1},(_,i)=>sprite(z,k,i));
+ }
+ function tick(ms){
+  if(t!==token)return;
+  ctx.drawImage(back,0,0);
+  for(const [k,x,y] of r.enemies){
+   const img=frames[k][Math.floor(ms/160)%frames[k].length];
+   ctx.drawImage(img,x-(!z&&k===3?40:img.width/2),y-img.height);
+  }
+  for(const [x,y] of r.sites){
+   ctx.fillStyle='#07232a';ctx.strokeStyle='#85ffe2';ctx.lineWidth=2;
+   ctx.beginPath();ctx.moveTo(x,y-63);ctx.lineTo(x+7,y-56);ctx.lineTo(x,y-49);ctx.lineTo(x-7,y-56);ctx.closePath();ctx.fill();ctx.stroke();
+  }
+  if(z&&!matchMedia('(prefers-reduced-motion: reduce)').matches)setTimeout(()=>requestAnimationFrame(tick),140);
+ }
+ tick(0);c.dataset.current=side+'-'+num+'-'+party;
+}
+window.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key))go((num+(e.key==='ArrowRight'?0:42))%44+1)};
+Promise.all(art.map(unpack)).then(a=>{banks=a;return draw()}).catch(e=>$('#note').textContent=String(e));
+</script>
+</html>

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from math import sin
 from struct import Struct, iter_unpack, pack_into
 
-from . import wings, ritual
+from . import mechanisms, ritual, wings
 from .combat import box
 from .garden_moves import Rect
 from .scene import Scene, install
@@ -31,6 +31,9 @@ def stats(zone, kind, size, reverse):
     ) // 2
 
 
+EMPTY = Rect(0, 0, 0, 0)
+
+
 @dataclass
 class Fighter:
     kind: int
@@ -42,7 +45,7 @@ class Fighter:
     height: int = 0
     pose: int = IDLE
     frame: int = 0
-    rect: Rect = Rect(0, 0, 0, 0)
+    rect: Rect = EMPTY
 
     def encode(self):
         return STATE.pack(
@@ -66,7 +69,7 @@ class Fighter:
     def step(self, zone, width, home, time, players, phase, reverse):
         if self.pose == DEAD:
             return
-        self.rect = Rect(0, 0, 0, 0)
+        self.rect = EMPTY
         k = self.kind
         speed = 2 if reverse or phase else 1
         if self.pose == IDLE:
@@ -150,7 +153,7 @@ class Fighter:
             length = 28
             self.rect = Rect(tx - 25, 36, 50, 188)
         if t >= length:
-            self.pose, self.timer, self.rect = IDLE, 0, Rect(0, 0, 0, 0)
+            self.pose, self.timer, self.rect = IDLE, 0, EMPTY
 
     def paint(self, scene, zone):
         if self.pose == DEAD:
@@ -253,6 +256,8 @@ class Fighter:
 class Ensemble:
     def __init__(self, e, assets, room, idle, size, mirror, seals):
         self.atlas = room
+        self.remaining = mechanisms.MIDNIGHT
+        self.built = None
         self.zone = room["zone"]
         self.reverse = bool(room.get("inverted"))
         self.width = room["w"] * 256
@@ -261,6 +266,8 @@ class Ensemble:
         # The lift and spark sheet stays on page 13. The four new sets
         # take turns on the flower page. A room never needs both.
         install(e, assets)
+        props = wings.bank(f"props{self.zone}.4bpp")
+        e.write_vram(832, 208, iter_unpack("<64H", props))
         raw = wings.bank(f"actors{self.zone}.4bpp")
         e.write_vram(896, 15, iter_unpack("<16H", raw[:32]))
         e.write_vram(768, 24, iter_unpack("<64H", raw[32:]))
@@ -304,6 +311,10 @@ class Ensemble:
         else:
             r = self.atlas
             ritual.navigation(scene, r, 7)
+            mechanisms.lights(scene, r, self.seals)
+            if self.built != self.seals:
+                mechanisms.raise_bridges(e, e.read("g_Tilemap") + 0x2001, r, self.seals)
+                self.built = self.seals
             for x, y, bit in r["sites"]:
                 active = (bit << (4 * self.zone)) & self.seals
                 scene.quad(
@@ -334,12 +345,29 @@ class Ensemble:
             if r["id"] in wings.BOSSES and self.seals & wings.AWARDS[self.zone]:
                 scene.sparks(384 - scene.x, 190, True)
         for actor in self.actors:
+            if self.zone == 3 and actor.kind == 3 and actor.pose != DEAD:
+                scene.quad(
+                    actor.x - 40 - scene.x,
+                    39,
+                    actor.frame * 80,
+                    144,
+                    80,
+                    80,
+                    pal=-1,
+                    page=12,
+                    flip=actor.facing < 0,
+                    light=55,
+                    upside=True,
+                )
             actor.paint(scene, self.zone)
         if not lift:
-            wings.ribbon(
-                scene,
-                wings.hint(r, s["world_x"], s["world_y"] + 25, self.seals, self.clock),
-            )
+            x, feet = s["world_x"], s["world_y"] + 25
+            text = wings.hint(r, x, feet, self.seals, self.clock)
+            if mechanisms.shortcut(r, x, feet, self.seals):
+                text = "^ VOLTAR" if r["id"] in wings.BOSSES else "^ ATALHO"
+            elif not text and self.zone == 2 and self.seals & 0x700 != 0x700:
+                text = f"SINO {self.remaining // 60:02}"
+            wings.ribbon(scene, text)
         scene.finish(e)
 
     def mirror(self, e, s, flags, clock, lift):

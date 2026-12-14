@@ -19,7 +19,7 @@ class Scene:
         self.raw = bytearray(52*CAPACITY)
         self.count = 0
 
-    def quad(self, x, y, u, v, w, h, pal=3, flip=False, light=128, width=None, height=None, z=164, page=13):
+    def quad(self, x, y, u, v, w, h, pal=3, flip=False, light=128, width=None, height=None, z=164, page=13, upside=False):
         dw, dh = width or w, height or h
         if x+dw < 0 or x > 256 or y+dh < 0 or y > 240:
             return
@@ -29,7 +29,7 @@ class Scene:
             dx, dy = i%2, i//2
             pack_into('<4BhhBBH', self.raw, self.count*52+4+i*12,
                       light, light, light, 4 if not i else 0,
-                      int(x+dw*dx), int(y+dh*dy), u+(dx ^ flip)*(w-1), v+24+dy*(h-1),
+                      int(x+dw*dx), int(y+dh*dy), u+(dx ^ flip)*(w-1), v+24+(dy ^ upside)*(h-1),
                       (249+pal, page, z, 4)[i])
         self.count += 1
 

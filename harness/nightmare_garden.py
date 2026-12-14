@@ -4,7 +4,7 @@ from struct import pack, pack_into, unpack
 
 from experiments.cinzas.jardim import Garden, B, ROOM_CLUTS, assets, rooms, place, stage, Encounter, Combat
 from experiments.cinzas.scene import FIRST, CAPACITY
-from experiments.cinzas import ritual, wings
+from experiments.cinzas import ritual, wings, mechanisms
 from experiments.cinzas.wing_combat import Ensemble
 from experiments.cinzas.reflection import invert
 
@@ -95,6 +95,7 @@ class Expedition(Garden):
         self.notice = self.message = self.last_hit = ""
         self.grace = self.message_time = 0
         self.leaving = self.exit_wait = 0
+        self.remaining = mechanisms.MIDNIGHT
         self.mirror = mirror
         self.party = None
         self.previous = {}
@@ -168,6 +169,7 @@ class Expedition(Garden):
         self.opened = {v for i, v in enumerate(("mirror", "tomb")) if e.read(self.ctrl+126, "B") & 1<<i}
         e.write_bytes("g_PrimBuf", bytes(52*(FIRST+CAPACITY-832)), 52*832)
         self.encounter = Encounter(e, assets, self.room)
+        self.remaining = e.read(self.ctrl+138,'H') or mechanisms.MIDNIGHT
         self.start_combat(True)
         self.combat.clock = e.read(self.ctrl+136, "H")
         if 'zone' in self.room:
@@ -248,6 +250,7 @@ class Expedition(Garden):
         if self.mirror:
             dest = e.read(self.ctrl+127, "B")
             self.seals = e.read(self.ctrl+140)
+            self.remaining = e.read(self.ctrl+138,'H') or mechanisms.MIDNIGHT
             if dest in RETURN or dest in (13,18,21,27,37):
                 self.exit_wait += 1
                 if self.exit_wait >= 18:
@@ -271,6 +274,7 @@ class Expedition(Garden):
                 lift = x, y
             if 'zone' in self.room:
                 self.combat.seals = self.seals
+                self.combat.remaining = self.remaining
             self.combat.mirror(e, e.snapshot(), self.flags, e.read(self.ctrl+136, "H"), lift)
             return
         if self.exit_wait:
@@ -295,6 +299,14 @@ class Expedition(Garden):
         s = e.snapshot()
         px, py = s['world_x'], s['world_y']
         self.clamp(px, py)
+        if self.room.get("zone")==2 and self.seals & 0x700 != 0x700 and not self.lift:
+            self.remaining -= 1
+            if self.remaining <= 0:
+                self.remaining = mechanisms.MIDNIGHT
+                self.load(29,672 if self.inverted else 96,199)
+                self.e.write(self.ctrl+138,self.remaining,'H')
+                return
+            self.combat.remaining = self.remaining
         if not self.lock and not self.lift:
             if 'zone' in self.room and not self.wait_release:
                 origin = ENTRY[self.key][2]
@@ -304,6 +316,11 @@ class Expedition(Garden):
                         self.depart(self.idx)
                         return
                 if buttons & 0x1000:
+                    warp = mechanisms.shortcut(self.room,px,py+25,self.seals)
+                    if warp:
+                        target, wx, feet = warp
+                        self.load(target,wx,feet-25)
+                        return
                     bit = wings.site(self.room,px,py+25)
                     if bit and not self.seals & bit:
                         self.seals |= bit
@@ -329,6 +346,7 @@ class Expedition(Garden):
         if not self.leaving:
             if 'zone' in self.room:
                 self.seals = self.combat.seals
+            e.write(self.ctrl+138,self.remaining,"H")
             e.write(self.ctrl+140, self.seals)
             bits = int("mirror" in self.opened) | 2*int("tomb" in self.opened)
             e.write_bytes(self.ctrl+125, bytes((self.flags, bits)))

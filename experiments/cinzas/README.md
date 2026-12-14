@@ -24,3 +24,6 @@ This manual fixture requires an existing Ultimate Co-op installation with the 8 
 | wings.json | Door graph, balconies, lifts, sites and initial actors for the Archive, Aqueduct, Village and Observatory. |
 | wings.py | Mirrored route, awards, site and entrance interaction, in-game labels. |
 | wing_combat.py | Four rosters of enemies, party scaling, hit boxes, attack cues and network pose records. |
+| mechanisms.py | Shared bridge collisions, clock, rescued villagers and return routes. |
+| review.py | Builds the offline room guide from the runtime assets and stat functions. |
+| review.html | Portuguese room inspector template. Run `python -m experiments.cinzas.review atlas.html` from the project root. |

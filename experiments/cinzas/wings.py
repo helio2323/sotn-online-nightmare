@@ -9,7 +9,7 @@ HERE = Path(__file__).parent
 ROOMS = json.loads((HERE / "wings.json").read_text(encoding="utf8"))
 BOSSES = (20, 28, 36, 44)
 AWARDS = (8, 128, 2048, 32768)
-OPPOSITE = dict(l="r", r="l", u="d", d="u")
+OPPOSITE = {"l":"r", "r":"l", "u":"d", "d":"u"}
 
 
 @lru_cache(maxsize=12)
