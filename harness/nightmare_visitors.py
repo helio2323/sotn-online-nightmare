@@ -4,6 +4,7 @@ from struct import pack, pack_into, unpack_from
 from link.mailbox import COOP_PARTNERS, IN_PLAY, ROLE_GUEST
 from nightmare_art import EnemyArt, BANKS, BANK_ID, API_BANKS, PALETTE
 from nightmare_native import QUEUE_DATA
+import nightmare_encounters as encounters
 from nightmare_v5 import TARGETS, ENCOUNTERS
 
 # Permanent, empty update for host-directed actors. AI state lives in the
@@ -15,6 +16,10 @@ ENTRANCE = 0x801bdb78
 # (stage, room byte offset) -> source card, stage sprite table, supported
 # party sizes. Capture the spawn once, never replace it during combat.
 ROOMS = {
+    (12, 160): (6, 0x8018002c, (2, 3)),
+    (12, 152): (9, 0x8018002c, (2, 3)),
+    (12, 80): (10, 0x8018002c, (2, 3)),
+    (12, 24): (136, 0x8018002c, (1, 2, 3)),
     (65, 16): (0, ENTRANCE, (2,)),
     (65, 56): (4, ENTRANCE, (2, 3)),
     (65, 120): (5, ENTRANCE, (2, 3)),
@@ -249,10 +254,29 @@ class Visitors:
     def __init__(self, disc):
         self.disc = disc
         self.cache = {}
+        self.last_arena = 0
+        self.defense = None
         self.loaded = None
 
     def tick(self, e, mailbox, me, size):
         room = ROOMS.get((me.stage, me.room_id))
+        if me.stage == 12 and me.room_id == 128:
+            self.last_arena = 300
+        elif self.last_arena:
+            self.last_arena -= 1
+        if room and room[0] == 136 and (self.last_arena or not e.read("g_CastleFlags", "B", 132)):
+            room = None
+        # The Tin Man has 36 DEF in the inverted library. Apply the V5
+        # introductory reduction only here, apart from any HP rewrites.
+        defense = e.read("g_api", "<I", 0x94) + 264*40 + 10
+        if room and room[0] == 9 and size == 3:
+            if e.read(defense, "<h") == 36:
+                e.write(defense, 8, "<h")
+                self.defense = 36
+        elif self.defense is not None:
+            if e.read(defense, "<h") == 8:
+                e.write(defense, self.defense, "<h")
+            self.defense = None
         table = e.read(API_BANKS)
         if self.loaded and (not room or self.loaded[0] != room[0]):
             if table == BANKS:
@@ -265,7 +289,8 @@ class Visitors:
         _, _, slot, kind, before, *_ = TARGETS[card]
         at = e.entity(slot)
         active = e.read(at + 0x78) == MARK and e.read(at + 40) == IDLE
-        if card in (0, 5, 22) and me.role != ROLE_GUEST:
+        patrol_room = card in encounters.PLACEMENTS
+        if (patrol_room or card in (0, 5, 22)) and me.role != ROLE_GUEST:
             # The camera can cull the root first. Retire its strike with it,
             # even on the frame the room changes authority.
             helper = at + 188
@@ -276,12 +301,14 @@ class Visitors:
                 e.write_bytes(at, bytes(188))
                 return
         if active:
-            number = e.read(at + 58, "<H")
+            number = e.read(at + (0x7c if patrol_room else 58), "<H")
         elif size in sizes:
             number = ENCOUNTERS[card][3][size-1][0][0]
         else:
             return
         page = 76 if card == 22 else 80
+        if patrol_room:
+            page = encounters.PLACEMENTS[card][2]
         key = card, original, number
         if table != BANKS or self.loaded != key:
             if table not in (BANKS, original):
@@ -296,7 +323,11 @@ class Visitors:
         if not active:
             if e.read(at + 38, "<H") != kind or e.read(at + 58, "<H") != before:
                 return
-            if card == 0:
+            if patrol_room:
+                if e.read(at + 188 + 38, "<H"):
+                    return
+                encounters.init(e, at, card, number, body)
+            elif card == 0:
                 if e.read(at + 50, "<H") != 9 or e.read(at + 188 + 38, "<H") not in (0, 75):
                     return
                 duelist(e, at, 1408)
@@ -306,7 +337,10 @@ class Visitors:
                 skeleton(e, at, card, number, page)
             else:
                 flier(e, at, card, number)
-        if card == 0:
+        if patrol_room:
+            prey = target(mailbox, me, encounters.PLACEMENTS[card][0])
+            encounters.update(e, me, at, card, number, prey)
+        elif card == 0:
             fight(e, mailbox, me, at)
         elif card in (5, 22):
             patrol(e, mailbox, me, at, card, number)

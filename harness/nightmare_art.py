@@ -78,17 +78,27 @@ def palette(data, index):
     raise ValueError("Missing enemy palette")
 
 
-def frames(data, bank, count, dest=POSES):
+def frames(data, bank, count, dest=POSES, *, selected=None, effects=()):
     table = pointer(data, pointer(data, 20) + bank*4)
-    poses = bytearray((count+1)*4)
+    poses = bytearray((count+1+len(effects))*4)
+
+    def add(number, raw):
+        pack_into("<I", poses, 4*number, dest + len(poses))
+        poses.extend(raw)
+        poses.extend(bytes(-len(poses) % 4))
+
     for number in range(1, count+1):
+        if selected and number not in selected:
+            # A stale snapshot must never dereference a null frame.
+            poses[4*number:4*number+4] = poses[4:8]
+            continue
         frame = pointer(data, table + 4*number)
         parts = unpack_from("<H", data, frame)[0]
         if not 1 <= parts <= 24:
             raise ValueError("Unsupported multipart sprite")
-        pack_into("<I", poses, 4*number, dest + len(poses))
-        poses.extend(data[frame:frame+2+parts*22])
-        poses.extend(bytes(-len(poses) % 4))
+        add(number, data[frame:frame+2+parts*22])
+    for index, raw in enumerate(effects, count+1):
+        add(index, raw)
     if dest + len(poses) > 0x80300000:
         raise ValueError("Guest bank too large")
     return bytes(poses)
@@ -97,6 +107,13 @@ def frames(data, bank, count, dest=POSES):
 # stage, sprite bank, last pose, palette, number of palettes, graphics
 # group and zero-based entries in that group, in local sprite page order.
 SOURCES = {
+    6: ("NO1", 3, 50, 512, 2, 6, (0, 1)),
+    102: ("NO1", 9, 30, 534, 4, 2, (6,)),
+    126: ("RNO0", 8, 36, 532, 5, 1, (0, 1)),
+    146: ("LIB", 3, 26, 512, 1, 1, (1,)),
+    165: ("RNO4", 5, 40, 552, 4, 1, (4, 5)),
+    243: ("NZ0", 13, 35, 551, 3, 16, (0, 1, 2)),
+    264: ("RLIB", 4, 58, 518, 6, 1, (3,)),
     111: ("ARE", 24, 19, 553, 1, 9, (0, 1)),
     116: ("RNO0", 7, 21, 528, 1, 1, (2,)),
     118: ("DAI", 7, 23, 554, 1, 3, (0,)),
@@ -105,14 +122,65 @@ SOURCES = {
 }
 
 
+# Include only the poses actually used by each visitor. The room has
+# 3584 bytes for poses, whatever the size of the donor animation table.
+SELECTED = {
+    6: {*range(1, 9), *range(13, 23), *range(47, 51)},
+    146: {*range(1, 18), 21, 22, 23},
+    165: {*range(1, 18), *range(36, 41)},
+    243: {*range(1, 9), 10, 12, 14, 15, 16, 17, 18, 20, 27, 29, 30, 35},
+    264: {1, 2, 3, 4, 5, 6, 7, 8, 10, 14, 16, 18, 22, 31, 42, 53, 54, 55, 56, 57, 58},
+}
+
+
+def effects(number, page, color):
+    # Local geometry for impact and tell frames. No game texture is modified.
+    def part(x, y, w, h, u, v):
+        return pack("<11h", 0, x, y, w, h, color, page, u, v, u+w, v+h)
+
+    def pose(*parts):
+        return pack("<H", len(parts)) + b"".join(parts)
+
+    blue = number == 126
+    palette = ((0, 0x5004, 0x7c27, 0x7f10, 0x7fff) if blue else
+               (0, 0x0c17, 0x015f, 0x02ff, 0x7fff)) + (0,)*11
+    def ink(x, y):
+        if y < 16:
+            dy = abs(y-8)
+            return 4 if dy <= 1 else 3 if dy == 2 else 2 if dy < 5 else 1 if dy == 5 else 0
+        if y < 24:
+            return 3 if y == 20 and x%8 < 4 else 0
+        dx, dy = x-24, y-48
+        d = dx*dx + dy*dy
+        if y < 72 and d < 400 + (x*7+y*11)%11*14:
+            return 4 if d < 80 else 3 if d < 195 else 2 if d < 348 else 1
+        return 0
+    rows = [tuple(sum(ink(x+j,y) << (4*j) for j in range(4)) for x in range(0,48,4))
+            for y in range(72)]
+    if number == 126:
+        shots = [pose(*(part(-80+32*i,-4,32,8,0,16) for i in range(5))),
+                 pose(*(part(-80+32*i,-8,32,16,0,0) for i in range(5)))]
+    elif number == 102:
+        shots = [pose(part(-6,-3,12,6,0,5))]
+    else:
+        shots = [pose(part(-24,-24,48,48,0,24))]
+    return rows, palette, shots
+
+
 class EnemyArt:
     def __init__(self, disc, number):
         stage, bank, count, color, total, group, pages = SOURCES[number]
         data = overlay(disc, stage)
-        self.poses = frames(data, bank, count)
         self.colors = [palette(data, color+i) for i in range(total)]
         layout = pointer(data, pointer(data, 36) + group*4)
         self.tiles = [tile(data, pointer(data, layout + 12*(i+1))) for i in pages]
+
+        extra = ()
+        if number in (102, 126, 165):
+            rows, colors, extra = effects(number, len(pages), total)
+            self.tiles.append(rows)
+            self.colors.append(colors)
+        self.poses = frames(data, bank, count, selected=SELECTED.get(number), effects=extra)
 
     def load(self, e, base, first_page):
         # A private table keeps the existing stage's banks untouched. Pages
@@ -121,7 +189,8 @@ class EnemyArt:
         e.write(BANKS + BANK_ID * 4, POSES)
         e.write_bytes(POSES, self.poses)
         for i, page in enumerate(self.tiles):
-            e.write_vram((first_page//4-16)*64 + i*32, 256, page)
+            index = first_page + i
+            e.write_vram((index//4-16)*64 + (index & 1)*32, 256 + (index & 2)*64, page)
         for i, row in enumerate(self.colors, PALETTE):
             clut = e.read("g_ClutIds", "<H", 2*i)
             e.write_bytes("g_Clut", pack("<16H", *row), 32*i)

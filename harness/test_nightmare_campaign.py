@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "launcher"))
 from session import OnlineSession, Session
-from link.mailbox import CMD_ARRIVE, IN_PLAY, ROLE_AUTHORITY, ROLE_GUEST
+from link.mailbox import BOSS, CMD_ARRIVE, IN_PLAY, ROLE_AUTHORITY, ROLE_GUEST
 from module import ultimate_disc
 from nightmare import DEFS, STRIDE, COUNT, baseline
 from nightmare_native import LAYOUTS, SPAWNS
@@ -221,6 +221,76 @@ def test_skeletons(n, out):
             print("Guard", card, n, "players, strike and recovery OK", flush=True)
 
 
+def test_lab(n, out):
+    cue = ultimate_disc()
+    with (Session(cue, ("entrance",) * n) if n > 1 else
+          OnlineSession(cue, "entrance", bind_host="127.0.0.1")) as s:
+        games = s.games if n > 1 else [s.local]
+        setup(games)
+        s.step(70)
+        # No surprise the first time around. Seed the same completion byte
+        # used by the original boss manager for an isolated return test.
+        travel(s, games, 12, 3, 713, 122, 245)
+        for g in games:
+            assert g.read("g_CastleFlags", "B", 132) == 0
+            assert g.read("g_Entities", "<H", 102*188+58) == 13
+            assert not g.read("g_Entities", "<H", 102*188+124) == 243
+        travel(s, games, 12, 10, 211, 115, 235)
+        for g in games:
+            g.write("g_CastleFlags", 1, "B", 132)
+        travel(s, games, 12, 3, 713, 122, 296)
+        hp = []
+        for g in games:
+            p = g.mailbox("self_presence")
+            hp.append(g.snapshot()["hp"])
+            assert not p.flags & BOSS and p.x < 750
+            assert g.read("g_Entities", "<H", 102*188+124) == 243
+            assert g.read("g_Entities", "<h", 102*188+62) == (200, 600, 1200)[n-1]
+            assert g.read("g_Entities", "<h", 102*188+64) == (6, 9, 12)[n-1]
+            g.screenshot().save(out / f"return-{n}-{g.name}.png")
+        s.step(140, ("right",)*n if n > 1 else "right")
+        for g, before in zip(games, hp):
+            p = g.mailbox("self_presence")
+            assert p.x > 875 and not p.flags & BOSS and g.snapshot()["hp"] == before > 0, (n, p, before)
+            assert g.read("g_CastleFlags", "B", 132) == 1
+        print("NZ0 return", n, "players passed a living Slogra without damage or arena", flush=True)
+    if n == 1:
+        return
+    for card, x, y in ((6, 54, 634), (9, 232, 638), (10, 211, 115)):
+        with Session(cue, ("entrance",)*n) as s:
+            setup(s.games)
+            s.step(65)
+            _, room, slot, *_ = TARGETS[card]
+            travel(s, s.games, 12, room//8, x, y, 250)
+            enemy = ENCOUNTERS[card][3][n-1][0][0]
+            _, hp, atk = next(row for row in UNITS.values() if row[0] == enemy)
+            for g in s.games:
+                assert_actor(g, enemy, hp*n, (atk*(n+1)+1)//2)
+                assert g.read("g_Entities", "<H", slot*188+58) == enemy
+                if n == 3 and card == 9:
+                    assert g.read(DEFS + 264*STRIDE + 10, "<h") == 8
+                if n == 3 and card == 10:
+                    assert g.read("g_Entities", "<H", (slot+1)*188+86) == 37
+                    assert not g.read("g_Entities", "<H", (slot+1)*188+60)
+                    g.screenshot().save(out / f"warning-{g.name}.png")
+            s.step({6: 28, 9: 10, 10: 32 if n == 3 else 10}[card])
+            for g in s.games:
+                g.screenshot().save(out / f"lab-{card}-{n}-{g.name}.png")
+                if n == 3 and card == 10:
+                    assert g.read("g_Entities", "<H", (slot+1)*188+86) == 38
+                    assert g.read("g_Entities", "<H", (slot+1)*188+60)
+            s.step(60)
+            for g in s.games:
+                assert 0 < g.snapshot()["hp"] < 85, (card, n, g.name, g.snapshot()["hp"])
+                if card == 10:
+                    assert not g.read("g_Entities", "<H", (slot+1)*188+60)
+            if n == 3 and card == 9:
+                travel(s, s.games, 12, 3, 713, 122, 240)
+                for g in s.games:
+                    assert g.read(DEFS + 264*STRIDE + 10, "<h") == 36
+            print("NZ0", card, n, "players, enemy", enemy, "damage and timing OK", flush=True)
+
+
 def test_sources():
     # No substitutions in Normal. Check the exact live source actor first,
     # including the limbs/parts that share IDs with their parents.
@@ -288,6 +358,7 @@ if __name__ == "__main__":
     out.mkdir(parents=True, exist_ok=True)
     for size in (1, 2, 3):
         test_combat(size, out)
+        test_lab(size, out)
     for size in (2, 3):
         test_resident(size, out)
         test_fliers(size, out)
