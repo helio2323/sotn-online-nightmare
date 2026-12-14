@@ -12,10 +12,13 @@ Headless SOTN games for testing, plus the tests that drive them.
 | `nightmare_poses.py` | Assemble joint sprites for multi-part guards at load time. |
 | `nightmare_patrols.py` | Mid-castle moves, return encounters and recovery windows. |
 | `nightmare_arena.py` | V5 reinforcements and native reward timing in the Laboratory. |
+| `nightmare_boss_art.py` | Compact per-arena sprite banks for boss reinforcements from the local disc. |
+| `nightmare_waves.py` | V5 arena triggers, shared boss moves and release of the original fight. |
 | `nightmare_encounters.py` | Patrols, attack tells and projectiles for routed encounters. |
 | `nightmare_visitors.py` | Visiting enemies with host-directed movement and native collision. |
 | `nightmare_native.py` | Guarded room spawns, sprite pages and solo volley logic for Ultimate actors in their own stage. |
 | `nightmare_v5.py` | Approved normal-castle encounter parties, stats and choreography. |
+| `test_nightmare_waves.py` | Scripted arena falls, replicated party and native victory checks across UDP cores. |
 | `test_nightmare_campaign.py` | V5 checks on one, two and three cores, including native actors and the Normal Version control. |
 | `bots.py` | Scripted players. |
 | `categories.py` | The test categories, which source files touch which, and the PR gate's list (D179). |

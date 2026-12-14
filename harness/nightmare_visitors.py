@@ -1,10 +1,12 @@
 """Visiting combatants. The room authority directs, all cores draw and collide."""
 from struct import pack, pack_into, unpack_from
 
-from link.mailbox import COOP_PARTNERS, FLIP_LOADING, IN_PLAY, ROLE_GUEST
+from link.mailbox import CMD, CMD_ARRIVE, COOP_PARTNERS, FLIP_LOADING, IN_PLAY, ROLE_GUEST
 from nightmare_art import EnemyArt, BANKS, BANK_ID, API_BANKS, PALETTE
 from nightmare_native import QUEUE_DATA
 import nightmare_arena as arena
+import nightmare_waves as waves
+from nightmare_boss_art import PairArt
 import nightmare_caverns as caves
 import nightmare_encounters as encounters
 import nightmare_patrols as patrols
@@ -292,6 +294,7 @@ class Visitors:
         self.cache = {}
         self.surprises = surprises.Visits()
         self.rematch = False
+        self.dream_guest = False
         self.keep = None
         self.leaving_lab = False
         self.gallery_return = None
@@ -377,6 +380,22 @@ class Visitors:
                 room = (111, room[1], (1, 2, 3))
         else:
             self.keep = None
+        if me.stage != 18:
+            self.dream_guest = False
+        elif me.role == ROLE_GUEST:
+            self.dream_guest = True
+        elif self.dream_guest and e.read("g_Settings", "<I", 0x30+4*9):
+            # The scene splits the room. A follower can reload the pre-fight
+            # dream with a fresh Succubus. Wait for the shared wake-up flag
+            # before returning to the exact NO4 landing. Never grant an item.
+            if e.read("g_CastleFlags", "B", 0xd4):
+                if e.read(mailbox.address+CMD) == mailbox.command_done():
+                    mailbox.command(CMD_ARRIVE, 9, 296, 128, 167)
+                    self.dream_guest = False
+            return
+        wave = waves.ROOMS.get((me.stage, me.room_id))
+        if wave:
+            room = (*wave[:2], (2, 3))
         table = e.read(API_BANKS)
         if self.loaded and (not room or self.loaded[0] != room[0]):
             if table == BANKS:
@@ -386,6 +405,23 @@ class Visitors:
         if not room or not me.room_frames:
             return
         card, original, sizes = room
+        if wave:
+            if table not in (original, BANKS):
+                return
+            if size not in sizes and e.read(e.entity(waves.control(card))+120) != waves.TAG:
+                return
+            key = card, original, 0
+            if self.loaded != key or table != BANKS:
+                if key not in self.cache:
+                    self.cache[key] = PairArt(self.disc, card, waves.pair(card))
+                self.cache[key].load(e, original)
+                e.write_bytes(IDLE, pack("<II", 0x03e00008, 0))
+                waves.install(e, card, IDLE)
+                self.loaded = key
+            waves.update(e, me, mailbox, size, wave, self.cache[key], body, target, IDLE, MARK)
+            if card == 127 and e.read(e.entity(waves.control(card))+120) == waves.TAG and e.read(e.entity(waves.control(card))+waves.NEXT, "B"):
+                self.surprises.gaibon = True
+            return
         if card in (110, 111):
             # Both ends can be in view on different clients. Load both
             # banks and reserve a different hitbox for each encounter.

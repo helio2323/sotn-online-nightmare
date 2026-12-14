@@ -17,10 +17,13 @@ class Visits:
     def __init__(self):
         self.current = self.card = self.colosseum = None
         self.seen = set()
+        self.gaibon = False
         self.both = False
 
     def pick(self, e, me, normal):
         key = me.stage, me.room_id
+        if me.stage not in (6, 25):
+            self.gaibon = False
         if me.stage != 10:
             self.colosseum = None
         if not me.room_frames:
@@ -36,7 +39,7 @@ class Visits:
             elif key == (10, 48) and self.colosseum != 139:
                 if e.read("g_Settings", "<I", 0x30+4*4):
                     self.card = 146
-            elif key == (6, 136):
+            elif key == (6, 136) and not self.gaibon:
                 self.card = 140
             elif key == (9, 120) and e.read("g_CastleFlags", "B", 0xc3):
                 self.card = 141
