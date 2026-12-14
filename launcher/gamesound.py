@@ -218,6 +218,85 @@ def write_wav(path, rate, channels, samples):
         raise
 
 
+# Saturn SD25, Vampire Killer Remix 1 (Underground Garden). One byte per
+# stereo frame. Each group has four left bytes followed by four right bytes.
+THEME_FILES = ("vampire-killer-intro.wav", "vampire-killer-loop.wav")
+THEME_FRAMES = 4730880
+THEME_LOOP = 577536
+IMA_STEPS = (
+    7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45,
+    50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209,
+    230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796,
+    876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499,
+    2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132,
+    7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500,
+    20350, 22385, 24623, 27086, 29794, 32767,
+)
+
+
+def decode_saturn(data):
+    """Stereo DVI/IMA, high nibble first. Keep predictors across sector boundaries."""
+    if len(data) % 8:
+        raise ValueError("Incomplete Saturn audio block")
+    table = []
+    for index, step in enumerate(IMA_STEPS):
+        row = []
+        for code in range(16):
+            delta = step >> 3
+            for bit in range(3):
+                if code & (1 << bit):
+                    delta += step >> (2 - bit)
+            change = (-1, -1, -1, -1, 2, 4, 6, 8)[code & 7]
+            row.append((-delta if code & 8 else delta, max(0, min(88, index + change))))
+        table.append(row)
+    samples = array("h", [0]) * (len(data) * 2)
+    for side in (0, 1):
+        value = index = 0
+        pos = side
+        for offset in range(side * 4, len(data), 8):
+            for byte in data[offset:offset + 4]:
+                for code in (byte >> 4, byte & 15):
+                    delta, index = table[index][code]
+                    value += delta
+                    value = 32767 if value > 32767 else -32768 if value < -32768 else value
+                    samples[pos] = value
+                    pos += 2
+    return samples
+
+
+def theme_ready(out):
+    try:
+        for name, frames in zip(THEME_FILES, (THEME_LOOP, THEME_FRAMES - THEME_LOOP)):
+            path = Path(out) / name
+            if path.stat().st_size != 44 + 4 * frames:
+                return False
+            with wave.open(str(path), "rb") as wav:
+                if wav.getparams()[:4] != (2, 2, 44100, frames):
+                    return False
+        return True
+    except (OSError, EOFError, wave.Error):
+        return False
+
+
+def rip_theme(disc, out):
+    """Cache the intro and repeating section separately. Leave Prayer intact."""
+    import hashlib
+    from contextlib import closing
+    from characters import RawDisc, track1
+
+    with closing(RawDisc(track1(disc))) as source:
+        raw = source.read("SD/SD25.PCM")
+    if not raw or hashlib.sha256(raw).hexdigest() != "0f5e1c7bb067d974c4aeacd45ffa4c9b5be7aec1c41aa6863b56b4fbc48f476e":
+        return False
+    samples = decode_saturn(raw[2048:])
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    split = 2 * THEME_LOOP
+    write_wav(out / THEME_FILES[1], 44100, 2, samples[split:])
+    write_wav(out / THEME_FILES[0], 44100, 2, samples[:split])
+    return theme_ready(out)
+
+
 def ready(out):
     try:
         about = json.loads((Path(out) / "sound.json").read_text())

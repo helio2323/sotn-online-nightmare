@@ -8,17 +8,21 @@
 
 ## Instalação
 
-Os instaladores da revisão 2 incluem o ícone da lua vermelha e permitem criar um atalho **Nightmare Edition** na Mesa ou na área de trabalho. No Linux, o arquivo baixado é um script. O ambiente gráfico escolhe o ícone desse tipo de arquivo.
+Os instaladores da revisão 3 incluem o ícone da lua vermelha e permitem criar um atalho **Nightmare Edition** na Mesa ou na área de trabalho. No Linux, o arquivo baixado é um script. O ambiente gráfico escolhe o ícone desse tipo de arquivo.
 
 | Sistema | Instalador interativo | Como abrir |
 | --- | --- | --- |
-| Windows 10 ou 11 x64 | [Nightmare-Windows.exe](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r2/Nightmare-Windows.exe) | Abra o executável e escolha a pasta. |
-| macOS 13 ou posterior · Apple Silicon | [Nightmare-Mac.zip](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r2/Nightmare-Mac.zip) | Descompacte e abra **Instalar Nightmare**. |
-| Linux x64 | [Nightmare-Linux.sh](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r2/Nightmare-Linux.sh) | Na pasta do arquivo, execute `sh Nightmare-Linux.sh`. Com Zenity há uma janela. Sem ele, use o terminal. |
+| Windows 10 ou 11 x64 | [Nightmare-Windows.exe](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r3/Nightmare-Windows.exe) | Abra o executável e escolha a pasta. |
+| macOS 13 ou posterior · Apple Silicon | [Nightmare-Mac.zip](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r3/Nightmare-Mac.zip) | Descompacte e abra **Instalar Nightmare**. |
+| Linux x64 | [Nightmare-Linux.sh](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r3/Nightmare-Linux.sh) | Na pasta do arquivo, execute `sh Nightmare-Linux.sh`. Com Zenity há uma janela. Sem ele, use o terminal. |
 
-O instalador baixa o pacote pela internet e confere o SHA-256 antes de executá-lo. Em uma atualização, feche o jogo e selecione a pasta anterior do **Nightmare**. Os saves ficam em `data/`. Mantenha uma cópia de segurança durante a beta. Os instaladores ainda não têm assinatura comercial. [Conferir os hashes dos instaladores](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r2/SHA256SUMS.txt).
+O instalador baixa o pacote pela internet e confere o SHA-256 antes de executá-lo. Em uma atualização, feche o jogo e selecione a pasta anterior do **Nightmare**. Os saves ficam em `data/`. Mantenha uma cópia de segurança durante a beta. Os instaladores ainda não têm assinatura comercial. [Conferir os hashes dos instaladores](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r3/SHA256SUMS.txt).
 
 Os arquivos dos jogos não acompanham o mod. Para montar o **SOTN Ultimate 1.5** pela primeira vez, use suas próprias imagens de *Symphony of the Night* de PlayStation (EUA), *Dracula X* de Saturn (Japão, T-9527G) e *The Dracula X Chronicles* de PSP (EUA, ULUS-10277). No Linux, tenha `curl`, `sha256sum` ou `shasum` e `unzip` ou `bsdtar`.
+
+### Música do menu
+
+A revisão 3 toca **Vampire Killer Remix 1**, tema do Underground Garden. Ao configurar o disco de Saturn, o jogo prepara a introdução e o trecho que se repete em `data/art/`. Sem essa faixa, o menu usa **Prayer**. Em Opções, use **Menu music** e **Menu volume** para desligar ou ajustar a música. As trilhas das fases continuam iguais.
 
 ### Aviso do macOS
 
@@ -31,7 +35,7 @@ O aplicativo ainda não tem assinatura Developer ID nem notarização da Apple. 
 3. Para jogar online, usem a mesma versão, o mesmo preset e a mesma edição. A chave de 500 de ouro vale para o grupo inteiro.
 4. Na Biblioteca, compre **Chave Jardim**. Saia da loja e vá à estante à direita do livreiro. Reúna o grupo na sala e peça a quem controla a sala para segurar **↑** no arco verde.
 
-Partidas anteriores conservam as regras com que foram criadas. A Beta v0.1 corresponde à compilação interna `0.1.0-local9`, que pode aparecer durante a instalação e nos guias como **Versão local 9**.
+Partidas anteriores conservam as regras com que foram criadas. A Beta v0.1 corresponde à compilação interna `0.1.0-local10`. Os guias da compilação 9 continuam válidos para a campanha.
 
 ## As novas áreas da Nightmare Edition
 

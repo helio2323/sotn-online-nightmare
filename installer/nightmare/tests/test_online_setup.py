@@ -43,3 +43,32 @@ class OnlineSetup(unittest.TestCase):
             self.assertIn("--proto '=https'", script)
             self.assertNotIn("@INSTALL@", script)
             self.assertLess(script.index('REAL" = "$ESPERADO'), script.index('unzip -q'))
+
+
+class MacSigning(unittest.TestCase):
+    def test_no_adhoc_notarization(self):
+        from online.mac_bundle import build_mac
+        from unittest.mock import patch
+        with patch.dict("os.environ", {"NIGHTMARE_NOTARY_PROFILE": "test"}, clear=True):
+            with self.assertRaisesRegex(ValueError, "Developer ID Application"):
+                build_mac(None, None, None, None)
+
+    def test_apple_rejection_stops_before_stapling(self):
+        from online.mac_bundle import notarize
+        from unittest.mock import patch
+        with patch("online.mac_bundle.subprocess.run") as run:
+            run.return_value.stdout = '{"status":"Invalid","id":"rejected-test"}'
+            with self.assertRaisesRegex(RuntimeError, "rejected-test"):
+                notarize(Path("Test.app"), "test", Path("."))
+            self.assertEqual(run.call_count, 2)
+
+    def test_accepted_requires_ticket_and_gatekeeper(self):
+        from online.mac_bundle import notarize
+        from unittest.mock import patch
+        with patch("online.mac_bundle.subprocess.run") as run:
+            run.return_value.stdout = '{"status":"Accepted","id":"test"}'
+            notarize(Path("Test.app"), "test", Path("."))
+            commands = [c.args[0] for c in run.call_args_list]
+            self.assertEqual([cmd[2] for cmd in commands if cmd[0] == "xcrun"], ["submit", "staple", "validate"])
+            self.assertEqual(commands[-1][:2], ["spctl", "--assess"])
+            self.assertTrue(all(c.kwargs["check"] for c in run.call_args_list))

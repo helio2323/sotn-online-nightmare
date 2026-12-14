@@ -22,13 +22,13 @@ A opção `--shell-only` gera apenas os scripts Unix. O arquivo intermediário `
 
 ## Publicar uma versão
 
-Mantenha os pacotes completos em um caminho imutável. Publique somente os três assistentes, o arquivo de hashes e os guias na pasta indicada em `index.html`. A Beta v0.1 usa `beta-v0.1/` para os clientes e `0.1.0-local9/` para os pacotes. Cada versão nova precisa de novos links, hashes e identificação na interface.
+Mantenha os pacotes completos em um caminho imutável. Publique somente os três assistentes, o arquivo de hashes e os guias na pasta indicada em `index.html`. A revisão 3 usa `beta-v0.1-r3/` para os clientes, `0.1.0-local10/` para os pacotes e `beta-v0.1/` para os guias. Cada versão nova precisa de novos links, hashes e identificação na interface.
 
 Gere o bestiário, o atlas e a jornada como descrito em [cinzas](../../../experiments/cinzas/README.md). A capa fica em `launcher/assets/nightmare/eclipse.png`. O servidor só precisa servir arquivos estáticos por HTTPS. Não inclua imagens de discos, credenciais ou dados de jogadores.
 
 ## Ícones e atalhos da revisão 2
 
-A revisão 2 mantém os pacotes de jogo da Beta v0.1. Só os assistentes ficam em `beta-v0.1-r2/`. Use os hashes de [SHA256SUMS.txt](SHA256SUMS.txt) para verificar os downloads públicos dessa compilação. Uma nova compilação pode gerar outros hashes.
+A revisão 2 mantém os pacotes de jogo da Beta v0.1. Só os assistentes ficam em `beta-v0.1-r2/`. O arquivo [SHA256SUMS.txt](SHA256SUMS.txt) acompanha a revisão pública mais recente. Uma nova compilação pode gerar outros hashes.
 
 | Arquivo | Função |
 | --- | --- |
@@ -38,4 +38,11 @@ A revisão 2 mantém os pacotes de jogo da Beta v0.1. Só os assistentes ficam e
 | `game.swift` | Executa o launcher instalado ao lado do aplicativo. |
 | `shortcuts.swift` | Instala o aplicativo e cria um alias opcional no Finder. |
 
-Para uma distribuição notarizada, compile com um certificado **Developer ID Application** em `NIGHTMARE_DEVELOPER_ID`. Use o [processo de notarização da Apple](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution) e valide o resultado antes de publicar. A assinatura local de desenvolvimento não substitui essa etapa.
+## Distribuição para macOS
+
+Por padrão a compilação local usa assinatura ad hoc. Para [notarizar pela Apple](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow), configure o certificado **Developer ID Application** com a chave privada no Mac de compilação e salve as credenciais interativamente com `xcrun notarytool store-credentials Nightmare`. Use uma pasta de saída nova.
+
+- Defina `NIGHTMARE_DEVELOPER_ID` com o nome completo exibido por `security find-identity -v -p codesigning`, incluindo o prefixo `Developer ID Application: `.
+- Defina `NIGHTMARE_NOTARY_PROFILE=Nightmare` para habilitar o envio à Apple durante a compilação. Essa variável contém apenas o nome do perfil no Chaves.
+- O processo assina com Hardened Runtime e carimbo de tempo, envia o aplicativo de jogo e depois o instalador, anexa os comprovantes e verifica cada aplicativo com `stapler`, `codesign` e `spctl`. O ZIP de distribuição só é gerado depois dessas verificações.
+- O pacote de execução baixado da VPS é separado. Valide também a assinatura dos executáveis e bibliotecas desse pacote e teste a instalação pela internet em um segundo Mac antes de anunciar a distribuição como verificada.

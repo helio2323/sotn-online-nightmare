@@ -139,6 +139,33 @@ def main():
           "the plain font, from one whose letters come out at different heights (Android's: #323)")
 
     with tempfile.TemporaryDirectory() as d:
+        import gamesound
+        from ui.sound import MenuSound
+        from unittest.mock import patch
+
+        # Synthetic Saturn audio. Each side gets four bytes and starts at predictor zero.
+        samples = gamesound.decode_saturn(bytes.fromhex("11000000 99000000"))
+        check(list(samples[:6]) == [1, -1, 2, -2, 2, -2], "high nibble first and independent left/right state")
+        with patch("gamesound.ready", return_value=True), patch("gamesound.theme_ready", return_value=True), \
+                patch("pygame.mixer.music") as player:
+            folder = Path(d)
+            for name in (*gamesound.THEME_FILES, "music.wav"):
+                (folder / name).touch()
+            menu = MenuSound(folder, {})
+            menu.music()
+            player.load.assert_called_once_with(str(folder / "music.wav"))
+            menu.settings["saturn_disc"] = "synthetic.cue"
+            menu.music()
+            menu.theme_worker.join()
+            menu.music()
+            player.load.assert_called_with(str(folder / gamesound.THEME_FILES[0]))
+            player.queue.assert_called_once_with(str(folder / gamesound.THEME_FILES[1]), loops=-1)
+            menu.music()
+            check(player.load.call_count == 2, "Saturn replaces Prayer once and never restarts on home refresh")
+            menu.settings["menu_music"] = False
+            menu.refresh()
+            check(not menu.playing, "mute also stops the Saturn theme")
+
         check(not th.Theme(d).ok, "a folder with no art: the theme says it isn't ready")
         made_up_art(d)
         theme = th.Theme(d)

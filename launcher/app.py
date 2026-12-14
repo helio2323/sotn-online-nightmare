@@ -3264,7 +3264,7 @@ class Launcher:
                  "hint": "Which game's music plays, on the couch."},
                 {"kind": "slider", "key": "partner_vol", "label": "Partner's sounds", "value": st.get("partner_vol", 60), "low": 0, "high": 100, "step": 10,
                  "hint": "Your partner's attacks and steps."},
-                switch("menu_music", "Menu music", "The title screen's music.", True),
+                switch("menu_music", "Menu music", "Vampire Killer with Saturn, Prayer otherwise.", True),
                 {"kind": "slider", "key": "menu_volume", "label": "Menu volume", "value": st.get("menu_volume", 70), "low": 0, "high": 100, "step": 10,
                  "hint": "The menus' music and sounds."},
                 head("While you play"),
