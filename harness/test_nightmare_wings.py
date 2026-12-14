@@ -142,7 +142,7 @@ def back(n):
         print("PASS", n, "players and ten entrances", flush=True)
 
 
-def go(n, reverse, zone, combat=False):
+def go(n, reverse, zone, combat=False, route=False):
     with (
         OnlineSession(
             ultimate_disc(), "entrance", bind_host="127.0.0.1", in_process=True
@@ -273,55 +273,87 @@ def go(n, reverse, zone, combat=False):
             walk(39)
             check(i)
 
-        if zone == 0:
-            enter(2, 48)
-            steps = [13, 14, 0, 15, 16, 0, 19, 17, 18, 0, 17, 19, 20]
-        elif zone == 1:
-            enter(9, 72)
-            steps = [21, 22, 24, 0, 25, 0, 26, 23, 0, 27, 28]
-        elif zone == 2:
-            enter(13, 24)
-            steps = [
-                18,
-                17,
-                19,
-                29,
-                30,
-                31,
-                0,
-                30,
-                29,
-                32,
-                33,
-                0,
-                32,
-                29,
-                34,
-                0,
-                35,
-                36,
-            ]
-        else:
-            enter(11, 16)
-            steps = [37, 38, 40, 0, 41, 42, 0, 39, 0, 38, 40, 41, 43]
-        i = steps[0]
-        for j in steps[1:]:
-            if j:
-                edge(i, j)
-                i = j
+        for zone in ([0,1,3] if route else [zone]):
+            if zone == 0:
+                enter(2, 48)
+                steps = [13, 14, 0, 15, 16, 0, 19, 17, 18, 0, 17, 19, 20]
+            elif zone == 1:
+                enter(9, 72)
+                steps = [21, 22, 24, 0, 25, 0, 26, 23, 0, 27, 28]
+            elif zone == 2:
+                enter(13, 24)
+                steps = [
+                    18,
+                    17,
+                    19,
+                    29,
+                    30,
+                    31,
+                    0,
+                    30,
+                    29,
+                    32,
+                    33,
+                    0,
+                    32,
+                    29,
+                    34,
+                    0,
+                    35,
+                    36,
+                ]
             else:
-                site(i)
-        if zone == 3:
-            move(17 if reverse else 751, 43)
-            walk(45, "left" if reverse else "right")
-            check(43)
-        elif combat:
-            battle(i)
-        else:
-            hp, attack = wing_combat.stats(zone, 3, n, reverse)
-            for game in games:
-                assert game.read(game.entity(88) + 62, "h") == hp
-                assert game.read(game.entity(89) + 64, "h") == attack
+                enter(11, 16)
+                steps = [37, 38, 40, 0, 41, 42, 0, 39, 0, 38, 40, 41, 43]
+            i = steps[0]
+            for j in steps[1:]:
+                if j:
+                    edge(i, j)
+                    i = j
+                else:
+                    site(i)
+            if route and zone == 3:
+                assert seals() & 0x88 == 0x88
+                edge(i,44)
+                i=44
+                battle(i)
+            elif zone == 3:
+                move(17 if reverse else 751, 43)
+                walk(45, "left" if reverse else "right")
+                check(43)
+            elif combat:
+                battle(i)
+            else:
+                hp, attack = wing_combat.stats(zone, 3, n, reverse)
+                for game in games:
+                    assert game.read(game.entity(88) + 62, "h") == hp
+                    assert game.read(game.entity(89) + 64, "h") == attack
+
+            if route:
+                walk(65)
+                goal = (8 << (4 * zone))
+                assert all(game.eclipse()[0] >> (24 if reverse else 4) & goal for game in games)
+                move(384, i)
+                walk(6)
+                walk(12, "up")
+                walk(41)
+                first = i - 7
+                check(first)
+                r = (REVERSE if reverse else NORMAL)[first]
+                move(wings.landing(r), first)
+                walk(10)
+                walk(24, 'up' if reverse else 'down')
+                walk(270)
+                for game in games:
+                    assert game.read('g_Tilemap') != B, (game.name, game.snapshot())
+                print("PASS", n, "boss, award and altar return", zone, flush=True)
+
+        if route and not reverse:
+            travel(s, games, 11, 2, 1620, 897, 246)
+            walk(275, "left")
+            assert all(not game.eclipse()[1] for game in games)
+            assert all(game.eclipse()[0] & 0xf0ff0 == 0xf0ff0 for game in games)
+            print("PASS", n, "Eclipse cleared with native damage and staircase reopened", flush=True)
 
 
 def story(rev):
@@ -434,6 +466,53 @@ def effects(rev):
         print("PASS", a, "shelves, ferry, rings, midnight and return", flush=True)
 
 
+def saved_castle():
+    """Copy the host's normal and inverted unlocks to a guest, then restart solo."""
+    from os import environ
+    from tempfile import TemporaryDirectory
+    from unittest.mock import patch
+    from archive import Castle
+    from gameview import GameView
+
+    def view(game, castle, guest):
+        v = GameView.__new__(GameView)
+        v.rules = {"edition": "nightmare"}
+        v.playthrough, v.rush = castle, None
+        v.joiner, v.online, v.games = guest, True, [game]
+        v.earned = v.valid_earnings(castle.info.get("eclipse"))
+        return v
+
+    with TemporaryDirectory() as tmp, patch.dict(environ, {"COOP_DATA": tmp}):
+        source = Castle.new(name="Local")
+        copy = Castle.new(name="Online", cid=source.info["id"], received=True)
+        awards = 0xf0ff0 | (0xf000f << 20)
+        with Session(ultimate_disc(), ("entrance",) * 2) as s:
+            setup(s.games)
+            s.step(145)
+            a, b = s.games
+            host, guest = view(a, source, False), view(b, copy, True)
+            host.sync_eclipse()
+            assert host.earned == guest.earned == 0
+            a.eclipse(awards)
+            host.sync_eclipse()
+            assert source.meta()["eclipse"] == awards
+            assert b.eclipse()[0] == 0
+            s.step(135)
+            guest.sync_eclipse()
+            assert guest.earned == awards and b.eclipse()[0] == awards
+        with OnlineSession(
+            ultimate_disc(), "entrance", bind_host="127.0.0.1", in_process=True
+        ) as s:
+            setup([s.local])
+            s.step(72)
+            restored = view(s.local, Castle(copy.dir), False)
+            assert s.local.eclipse()[0] == 0
+            restored.sync_eclipse()
+            assert s.local.eclipse()[0] == awards
+            assert "eclipse" not in Castle.new().meta()
+        print("PASS independent restart of guest copy, both journals and clean new game")
+
+
 if __name__ == "__main__":
     out = Path(sys.argv[1])
     out.mkdir(exist_ok=True, parents=True)
@@ -446,3 +525,5 @@ if __name__ == "__main__":
     for z in range(4):
         go(1, False, z, z != 3)
     go(3, True, 0)
+    go(1, False, 0, combat=True, route=True)
+    saved_castle()

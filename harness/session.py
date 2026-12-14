@@ -99,6 +99,19 @@ class _Worker:
                     self.link_hosts()
                     self.host_ms.append((time.perf_counter() - t0) * 1000)
             return emu.snapshot()
+        if cmd == "eclipse":
+            if not self.campaign:
+                return 0, False
+            from nightmare_garden import progress
+            portal = self.campaign.portal
+            bits = progress(emu, args)
+            if portal.run:
+                field = bits >> (20 if portal.run.inverted else 0)
+                portal.run.flags |= field & 15
+                portal.run.seals |= (field >> 4) & 65535
+                if 'zone' in getattr(portal.run, 'room', {}):
+                    portal.run.combat.seals = portal.run.seals
+            return bits, portal.stairs
         if cmd == "host_ms":
             out = list(self.host_ms)
             self.host_ms.clear()
@@ -334,6 +347,9 @@ class Game:
         if status != "ok":
             raise RuntimeError(f"game {self.name}: {value}")
         return value
+
+    def eclipse(self, earned=0):
+        return self._ask("eclipse", earned)
 
     def step(self, n=1, p1=0):
         return self._ask("step", (n, p1))

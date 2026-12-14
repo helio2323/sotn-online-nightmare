@@ -190,7 +190,10 @@ class Castle:
 
     def meta(self):
         """What a host tells its partner about this castle (in its HELO)."""
-        return {"id": self.info["id"], "name": self.info.get("name"), "created": self.info["created"]}
+        meta = {"id": self.info["id"], "name": self.info.get("name"), "created": self.info["created"]}
+        if self.info.get("eclipse"):
+            meta["eclipse"] = self.info["eclipse"]
+        return meta
 
     def set_rules(self, rules):
         """The castle's rules (launcher/rules.py). A joiner's copy gets the host's."""

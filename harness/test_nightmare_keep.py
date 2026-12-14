@@ -39,6 +39,19 @@ def throne(out, n, rescue, night=True):
                     g.write(a+62, 0, "<h")
                     g.write(a+52, g.read(a+52) | 256)
 
+        if night:
+            # Verify the mandatory route before fast-forwarding the three awards.
+            advance(335, "left")
+            assert all(p.stage == 11 and p.x >= 1130 for p in players()), players()
+            for g in games:
+                bits, closed = g.eclipse()
+                assert closed and not bits & (32768 << 4)
+                assert g.read(g.entity(138)+120) != TAG
+            advance(105, "right")
+            assert all(p.x > 1240 for p in players()), players()
+            for g in games:
+                assert g.eclipse(0xf0ff0)[0] & 0xf0ff0 == 0xf0ff0
+            travel(s, games, 11, 2, 1620, 897, 248)
         guards = [328, 372][:n-1] if night else []
         if guards:
             advance(136, "left")

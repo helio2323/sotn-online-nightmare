@@ -431,7 +431,9 @@ class Visitors:
             return
         wave = waves.ROOMS.get((me.stage, me.room_id))
         if (me.stage, me.room_id) == (11, 16) and waves.guard_room(e, me, size, mailbox):
-            wave = waves.KEEP
+            from nightmare_garden import sealed
+            if not sealed(e, me):
+                wave = waves.KEEP
         if wave:
             room = (*wave[:2], (2, 3))
         table = e.read(API_BANKS)

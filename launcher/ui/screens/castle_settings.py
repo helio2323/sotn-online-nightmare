@@ -260,7 +260,11 @@ def castle_settings(m, name, rules, apply, read_only=False, start=False, mode=No
                 caption(s, f"Vozes   {dub}      Equilíbrio   {balance}      Richter   {richter}      Maria   {maria}", 17, 206, 11)
             else:
                 caption(s, "Os saves existentes continuam com suas próprias versões.", 17, 206, 11)
-            caption(s, "Use Edition para trocar a edição." if ult() else "Troque em Mod preset. Para jogar online, usem a mesma versão.", 17, 221, 10, DIM)
+            tip = "Troque em Mod preset. Para jogar online, usem a mesma versão."
+            if ult():
+                tip = ("Antes de Richter, conclua o Arquivo, o Aqueduto e o Observatório."
+                       if rules["edition"] == "nightmare" else "Use Edition para ligar os mapas e os desafios de Nightmare.")
+            caption(s, tip, 17, 221, 10, DIM)
         else:
             t.paragraph(s, hint, HINT[0] + 8, HINT[1] + 7, 56, 3, DIM)
         if read_only:

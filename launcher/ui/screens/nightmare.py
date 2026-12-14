@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pygame as pg
 
+from experiments.cinzas import catalogue as book
 from ..theme import _hide
 
 ART = Path(__file__).resolve().parents[2] / "assets" / "nightmare"
@@ -182,9 +183,6 @@ def presets(m, rows, selected, default, preferred, current, latest):
         m.show()
 
 
-# Use the same room definitions, actors and attributes as the running campaign.
-from experiments.cinzas import catalogue as book
-
 TABS = ("Cenário", "Mapa", "Bestiário")
 # Junction coordinates, in units of the diagram grid. Links come from the game.
 GRIDS = (
@@ -248,6 +246,8 @@ def floorplan(m, area, reverse, room):
         label(s, f"↑  Atalho para {link['to']:02}", 282, 141, 11, GOLD)
     label(s, "ACESSO  /  SEGURE ↑ NO ARCO", 282, 170, 10, GOLD)
     label(s, origin, 282, 186, 11, PAPER, limit=178)
+    if area == 4 and not reverse:
+        objective = "Vença o Eclipse para abrir a escada de Richter."
     label(s, objective, 14, 222, 11, MINT, limit=308)
     label(s, "Verde  Objetivo    Rubi  Chefe", 465, 222, 10, DIM, right=True)
 

@@ -441,6 +441,11 @@ class GameView:
         self.partner_vol = partner_vol
         self.joiner = joiner  # online, in the host's castle: its rules are the host's
         self.set_rules(rules)
+        self.eclipse_hint = ""
+        self.earned = 0
+        if self.rules["edition"] == "nightmare" and playthrough and not rush:
+            self.earned = self.valid_earnings(playthrough.info.get("eclipse"))
+            self.sync_eclipse()
         self.save_cards = save_cards  # (path A, path B) or (path local,)
         self.frames, self.profile = frames, profile
         self.canvas = display.canvas
@@ -483,6 +488,54 @@ class GameView:
             g.host("set_rules", words, None if self.joiner else self.rules, nightmare=self.rules["edition"] == "nightmare")
         if self.s.joint:
             self.s.joint.shared_level = self.rules["shared_level"]
+
+    @staticmethod
+    def valid_earnings(value):
+        return value if type(value) is int and 0 <= value < 1 << 40 else 0
+
+    def sync_eclipse(self):
+        """Objective unlocks last for this castle, including deaths and new partners."""
+        if self.rules["edition"] != "nightmare" or not self.playthrough or self.rush:
+            return
+        bits = self.earned
+        if self.joiner:
+            hello = self.games[0].host("status").get("partner_hello") or {}
+            meta = hello.get("castle")
+            if isinstance(meta, dict) and meta.get("id") == self.playthrough.info.get("id"):
+                bits |= self.valid_earnings(meta.get("eclipse"))
+        blocked = False
+        for g in self.games:
+            current, stairs = g.eclipse(bits)
+            bits |= current
+            blocked |= stairs
+        if bits != self.earned:
+            gained = bits & ~self.earned
+            self.earned = bits
+            if hasattr(self, "notice_until"):
+                awards = ((19, "O eclipse terminou. A escada de Richter está aberta."),
+                          (15, "Carta de Lisa recuperada. A aldeia está em paz."),
+                          (11, "Contrapeso recuperado. A passagem para a Muralha está aberta."),
+                          (7, "Lente de Prata recuperada. A passagem para a Torre está aberta."),
+                          (3, "A Jardineira repousa. Use a lápide para voltar à galeria."))
+                for shift in (0, 20):
+                    line = next((msg for bit, msg in awards if gained & (1 << (bit + shift))), "")
+                    if line:
+                        if shift and gained & (1 << 39):
+                            line = "Eclipse invertido concluído. O céu voltou a girar."
+                        self.say(line, 300)
+                        break
+            self.playthrough.info["eclipse"] = bits
+            self.playthrough.save_info()
+            if self.online and not self.joiner:
+                self.games[0].host("set_castle", self.playthrough.meta())
+        self.eclipse_hint = ""
+        if blocked:
+            if not bits & (8 << 4):
+                self.eclipse_hint = "Escada selada. Busque a Lente de Prata no Arquivo, pela Biblioteca."
+            elif not bits & (128 << 4):
+                self.eclipse_hint = "Escada selada. Busque o Contrapeso no Aqueduto, pelas Cavernas."
+            else:
+                self.eclipse_hint = "Conclua o Eclipse. Desça ao arco na Torre de Menagem e segure ↑."
 
     def follow_host(self):
         """A joiner: the host changed the castle's rules. They go on the joiner's copy too."""
@@ -1071,6 +1124,7 @@ class GameView:
                         self.music = want
                         for i, g in enumerate(self.games):
                             g.mailbox("set_control", (0 if i == self.music else CONTROL_MUTE_MUSIC) | self.aggro)
+                self.sync_eclipse()
                 status, pres_list = self.status_line(clock)
                 self.scene_speed = self.scene_speed_now()
                 self.journal.note(self.frame, pres_list, getattr(self, "partner_state", None))
@@ -1084,6 +1138,8 @@ class GameView:
                 text = f"{self.rush.text()}  ·  {status}"
             if self.goal and self.frame < 600:
                 text = self.goal[:150]
+            if self.eclipse_hint and not self.mismatch:
+                text = self.eclipse_hint
             if not self.started:  # the game's boot: say so instead of the black (Tucker, 2026-10-26)
                 self.started = self.frame > 3600 or any(f is not None and _not_black(f) for f in frames)
             if self.frame % 30 == 0:  # Settings > Show ping: the round trip to the partner, online
@@ -1107,6 +1163,7 @@ class GameView:
             pacer.wait(self.suggest_buttons if self.online and len(self.games) == 1 else None)
             clock.tick()  # for the status bar's fps
         self.write_cards()
+        self.sync_eclipse()
         self.moment("Quit")
         if self.audio:
             self.audio.clear()

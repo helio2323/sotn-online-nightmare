@@ -84,6 +84,48 @@ def journal(key):
     return PROGRESS + (16 if 32 <= key[0] < 64 else 0)
 
 
+# Two independent 20-bit records per castle. Only the objective bits leave
+# the core. The transient animation clock, room number and lift never do.
+def progress(e, earned=0):
+    result = 0
+    for offset in (0, 16):
+        shift = 20 if offset else 0
+        addr = PROGRESS + offset
+        field = (earned >> shift) & 0xfffff
+        if e.read(addr) == TAG:
+            field |= (e.read(addr+8, 'B') & 15) | ((e.read(addr+12) & 65535) << 4)
+        if field:
+            if e.read(addr) != TAG:
+                e.write(addr, TAG)
+                e.write(addr+4, 0)
+            e.write(addr+8, field & 15, 'B')
+            e.write(addr+12, field >> 4)
+        result |= field << shift
+    return result
+
+
+def at_stairs(me):
+    return (me.stage, me.room_id) == (11, 16) and 1024 <= me.x <= 1516 and 768 <= me.y <= 1016
+
+
+def sealed(e, me):
+    # Never relock a cleared castle or intercept a cutscene or the lower Keep.
+    if not at_stairs(me) or e.read("g_Settings", "<I", 0x30 + 4*14):
+        return False
+    needed = wings.AWARDS[0] | wings.AWARDS[1] | wings.AWARDS[3]
+    return not (e.read(PROGRESS) == TAG and (e.read(PROGRESS+12) & needed) == needed)
+
+
+def hold_stairs(e, me):
+    if me.x < 1136:
+        player = e.entity(0)
+        dx = 1136 - me.x
+        e.write(player+2, e.read(player+2, "<h")+dx, "<h")
+        e.write("g_PlayerX", e.read("g_PlayerX", "<i")+dx, "<i")
+        if e.read(player+8, "<i") < 0:
+            e.write(player+8, 0, "<i")
+
+
 class Expedition(Garden):
     def __init__(self, e, mailbox, key, size, flags, mirror=False):
         self.e, self.mailbox, self.key, self.size = e, mailbox, key, size
@@ -92,6 +134,10 @@ class Expedition(Garden):
         self.seals = e.read(journal(key)+12) if e.read(journal(key)) == TAG else 0
         self.harm, self.flags = True, flags
         self.opened, self.visited = set(), set()
+        if flags & ritual.WON:
+            self.opened.add("tomb")
+        if flags & 4:
+            self.opened.add("mirror")
         self.notice = self.message = self.last_hit = ""
         self.grace = self.message_time = 0
         self.leaving = self.exit_wait = 0
@@ -360,9 +406,11 @@ class Portal:
         self.run = None
         self.hold = self.cooldown = self.flags = 0
         self.visible = False
+        self.stairs = False
 
     def tick(self, e, mailbox, me, size):
         key = me.stage, me.room_id
+        self.stairs = False
         if self.visible and (key not in ENTRY or e.read("g_Tilemap") == B or me.flip_x & FLIP_LOADING):
             sign(e)
             self.visible = False
@@ -397,8 +445,14 @@ class Portal:
                 self.run = None
                 self.cooldown = 180
             return True
+        if sealed(e, me):
+            self.stairs = True
+            hold_stairs(e, me)
+            sign(e, 1120-me.scroll_x, 976-me.scroll_y, me.frame, down=True)
+            self.visible = True
+            return False
         x, y, idx = ENTRY[key]
-        if -20 < x-me.scroll_x < 276 and not self.cooldown:
+        if -20 < x-me.scroll_x < 276 and -20 < y-me.scroll_y < 310 and not self.cooldown:
             sign(e, x-me.scroll_x, y+25-me.scroll_y, me.frame, self.hold)
             self.visible = True
         elif self.visible:
