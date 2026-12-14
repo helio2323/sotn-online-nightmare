@@ -229,6 +229,62 @@ DEPTHS = (
 )
 
 
+def test_surprises(n, out):
+    from nightmare_visitors import MARK
+    cue = ultimate_disc()
+    with (Session(cue, ("entrance",)*n) if n > 1 else
+          OnlineSession(cue, "entrance", bind_host="127.0.0.1")) as s:
+        games = s.games if n > 1 else [s.local]
+        setup(games)
+        s.step(65)
+        for card, x, y, wait in (
+            (139, 107, 171, 248), (140, 448, 602, 265), (141, 439, 119, 273),
+            (145, 1077, 161, 263), (146, 641, 146, 235), (147, 547, 126, 291)
+        ):
+            stage, room, slot, _, before, *_ = TARGETS[116 if card == 145 else card]
+            if card in (139, 145, 147):
+                travel(s, games, stage, room//8, x, y, 234)
+                for g in games:
+                    assert g.read(g.entity(slot)+124, "<H") != ENCOUNTERS[card][3][0][0][0]
+                travel(s, games, 1, 4, 110, 120, 260)
+            for g in games:
+                g.write("g_Status", 85, "i", 0x23c+g.status_shift())
+                if card == 141:
+                    g.write("g_CastleFlags", 1, "B", 0xc3)
+                if card == 146:
+                    g.write("g_Settings", 1, "<I", 0x30+4*4)
+            travel(s, games, stage, room//8, x, y, wait)
+            if card == 146:
+                for g in games:
+                    assert g.read(g.entity(80)+58, "<H") == 124
+                    assert g.read(g.entity(82)+58, "<H") == 124
+                    fallen = g.entity(82 if n != 3 else 80)
+                    g.write(fallen+62, 0, "<h")
+                    g.write(fallen+52, g.read(fallen+52) | 256)
+                    g.write(fallen+60, 0, "<H")
+                slot = 82 if n == 3 else 80
+                s.step(45)
+            enemy = ENCOUNTERS[card][3][n-1][0][0]
+            _, hp, atk = next(v for v in UNITS.values() if v[0] == enemy)
+            for g in games:
+                actor = g.entity(slot)
+                image = g.screenshot()
+                if card == 147:
+                    # Loading large sprites during the warp used to leave
+                    # a strip of bad tiles above the HUD on the next roof.
+                    assert not any(max(image.getpixel((i, j))[:3]) > 100
+                                   for i in range(64) for j in range(17))
+                image.save(out / f"extra-{card}-{n}-{g.name}.png")
+                assert g.read(actor+120) == MARK, (card, n, g.name, actors(g))
+                assert g.read(actor+124, "<H") == enemy, (card, n, g.name)
+                assert g.read(actor+62, "<h") == hp*(1, 3, 6)[n-1], (card, actors(g))
+                assert g.read(actor+64, "<h") == (atk*(n+1)+1)//2, (card, actors(g))
+                assert g.read(actor+58, "<H") == before
+                assert not g.mailbox("self_presence").flags & BOSS
+                assert g.snapshot()["hp"] > 0, (card, n)
+            print("Surprise", card, n, "players OK", flush=True)
+
+
 def test_return(n, out):
     from nightmare_visitors import MARK
     cue = ultimate_disc()
@@ -670,6 +726,7 @@ if __name__ == "__main__":
         test_combat(size, out)
         test_lab(size, out)
         test_route(size, out)
+        test_surprises(size, out)
         test_return(size, out)
         test_depths(size, out)
     for size in (2, 3):

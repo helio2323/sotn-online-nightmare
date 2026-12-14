@@ -78,7 +78,7 @@ def palette(data, index):
     raise ValueError("Missing enemy palette")
 
 
-def frames(data, bank, count, dest=POSES, *, selected=None, effects=()):
+def frames(data, bank, count, dest=POSES, *, selected=None, effects=(), remap=None):
     table = pointer(data, pointer(data, 20) + bank*4)
     poses = bytearray((count+1+len(effects))*4)
 
@@ -96,7 +96,13 @@ def frames(data, bank, count, dest=POSES, *, selected=None, effects=()):
         parts = unpack_from("<H", data, frame)[0]
         if not 1 <= parts <= 24:
             raise ValueError("Unsupported multipart sprite")
-        add(number, data[frame:frame+2+parts*22])
+        raw = data[frame:frame+2+parts*22]
+        if remap:
+            raw = bytearray(raw)
+            for j in range(parts):
+                off = 14+22*j
+                pack_into("<H", raw, off, remap[unpack_from("<H", raw, off)[0]])
+        add(number, raw)
     for index, raw in enumerate(effects, count+1):
         add(index, raw)
     if dest + len(poses) > 0x80300000:
@@ -107,6 +113,12 @@ def frames(data, bank, count, dest=POSES, *, selected=None, effects=()):
 # stage, sprite bank, last pose, palette, number of palettes, graphics
 # group and zero-based entries in that group, in local sprite page order.
 SOURCES = {
+    328: ("RBO0", 4, 50, 528, 9, 1, (0, 1, 2, 3, 4)),
+    254: ("RCHI", 4, 18, 515, 1, 1, (3, 4)),
+    366: ("RBO3", 3, 18, 544, 1, 1, (0, 1, 2, 3, 4)),
+    370: ("RBO4", 3, 18, 512, 1, 1, (0, 1, 2, 3, 6)),
+    203: ("BO2", 2, 18, 512, 2, 2, (0, 1, 2, 3)),
+    337: ("RBO0", 4, 195, 528, 10, 1, (4, 6, 7, 8)),
     188: ("RNO0", 9, 20, 544, 3, 1, (11,)),
     396: ("RNO0", 3, 15, 518, 6, 1, (6, 7, 8, 9)),
     280: ("NZ1", 11, 27, 562, 6, 1, (0, 1, 2, 3)),
@@ -170,6 +182,9 @@ SOURCES = {
 # Include only the poses actually used by each visitor. The room has
 # 3584 bytes for poses, whatever the size of the donor animation table.
 SELECTED = {
+    328: {1, 7, 8, 9, 12, 13, 14, 15, *range(34, 47), 50},
+    203: {1, 2, 3, 4, 9, 10, 11, 12, 15, 18},
+    337: {1, *range(169, 196)},
     71: {1, *range(25, 38), 49, 50, 51, 52},
     233: {1, 3, 5, *range(8, 19), 26, 30, *range(38, 45)},
     392: {1, *range(3, 31), *range(40, 46)},
@@ -196,7 +211,7 @@ def effects(number, page, color):
     def pose(*parts):
         return pack("<H", len(parts)) + b"".join(parts)
 
-    blue = number == 126
+    blue = number in (126, 337)
     palette = ((0, 0x5004, 0x7c27, 0x7f10, 0x7fff) if blue else
                (0, 0x0c17, 0x015f, 0x02ff, 0x7fff)) + (0,)*11
     def ink(x, y):
@@ -256,11 +271,12 @@ class EnemyArt:
                 flame.append(raw)
             self.colors.extend(palette(source, 512+i) for i in range(4))
             extra = tuple(flame)
-        if number in (102, 126, 165):
+        if number in (102, 126, 165, 337):
             rows, colors, extra = effects(number, len(pages), total)
             self.tiles.append(rows)
             self.colors.append(colors)
-        self.poses = frames(data, bank, count, self.dest, selected=SELECTED.get(number), effects=extra)
+        self.poses = frames(data, bank, count, self.dest, selected=SELECTED.get(number),
+                            effects=extra, remap={p: i for i, p in enumerate(pages)} if number in (337, 370) else None)
 
     def load(self, e, base, first_page):
         # A private table keeps the existing stage's banks untouched. Pages

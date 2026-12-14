@@ -1,13 +1,14 @@
 """Visiting combatants. The room authority directs, all cores draw and collide."""
 from struct import pack, pack_into, unpack_from
 
-from link.mailbox import COOP_PARTNERS, IN_PLAY, ROLE_GUEST
+from link.mailbox import COOP_PARTNERS, FLIP_LOADING, IN_PLAY, ROLE_GUEST
 from nightmare_art import EnemyArt, BANKS, BANK_ID, API_BANKS, PALETTE
 from nightmare_native import QUEUE_DATA
 import nightmare_arena as arena
 import nightmare_caverns as caves
 import nightmare_encounters as encounters
 import nightmare_patrols as patrols
+import nightmare_surprises as surprises
 from nightmare_v5 import TARGETS, ENCOUNTERS
 
 # Permanent, empty update for host-directed actors. AI state lives in the
@@ -289,6 +290,7 @@ class Visitors:
     def __init__(self, disc):
         self.disc = disc
         self.cache = {}
+        self.surprises = surprises.Visits()
         self.rematch = False
         self.keep = None
         self.last_arena = 0
@@ -300,7 +302,11 @@ class Visitors:
         self.loaded = None
 
     def tick(self, e, mailbox, me, size):
-        room = ROOMS.get((me.stage, me.room_id))
+        # The new room ID can coexist with the previous frame counter
+        # during a warp. Wait for the engine to finish loading the banks.
+        if me.flip_x & FLIP_LOADING:
+            return
+        room = self.surprises.pick(e, me, ROOMS.get((me.stage, me.room_id)))
         if (me.stage, me.room_id) != (7, 88):
             self.rematch = False
         elif not self.rematch and me.room_frames:
@@ -433,7 +439,11 @@ class Visitors:
             if me.role != ROLE_GUEST:
                 arena.update(e, me, mailbox, size, body, target, IDLE, MARK)
             return
-        _, _, slot, kind, before, *_ = TARGETS[card]
+        _, _, slot, kind, before, *_ = TARGETS[116 if card == 145 else card]
+        if card == 146:
+            slot = self.surprises.soldier(e, MARK)
+            if not slot:
+                return
         at = e.entity(slot)
         active = e.read(at + 0x78) == MARK and e.read(at + 40) == IDLE
         patrol_room = card in encounters.PLACEMENTS

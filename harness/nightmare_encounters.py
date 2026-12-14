@@ -9,11 +9,13 @@ from struct import pack, pack_into
 from nightmare_art import BANK_ID, PALETTE
 import nightmare_patrols as patrols
 import nightmare_caverns as caves
+import nightmare_surprises as surprises
 from nightmare_v5 import TARGETS
 
 
 # Card: world x, floor top, first free sprite page.
 PLACEMENTS = {
+    **surprises.PLACEMENTS,
     110: (1584, 1960, 76), 111: (1584, 1960, 76),
     112: (426, 1848, 82),
     99: (640, 175, 76), 100: (990, 848, 80),
@@ -33,6 +35,7 @@ PLACEMENTS = {
 
 # Enemy: center above floor, hurtbox half-width and half-height, cycle.
 PROFILES = {
+    **surprises.PROFILES,
     37: (10, 18, 8, 127), 396: (40, 12, 31, 178), 280: (34, 12, 27, 210),
     77: (49, 18, 34, 187), 183: (28, 14, 26, 186),
     271: (37, 12, 23, 148),
@@ -59,12 +62,13 @@ PROFILES = {
 def companion(at, card):
     # The adjacent Marionettes are independent. Keep both of them.
     # TOP 02 has another Flea Rider in slot 118. Slot 133 is spare.
-    return at + {17: 6, 112: 16}.get(card, 1)*188
+    return at + {17: 6, 112: 16, 141: 6}.get(card, 1)*188
 
 
 # Child slots occupied by the actor being replaced. An unexpected slot
 # belongs to someone else, so leave the original encounter untouched.
 CHILDREN = {
+    139: (76,), 146: (39,), 147: (60, 61, 61),
     110: (42,), 111: (42,),
     99: (60, 61, 61), 100: (71,), 117: (86,)*14+(91, 91, 0, 86),
     74: (59,), 77: (31, 31), 78: (34, 0, 0), 86: (72, 72),
@@ -88,7 +92,7 @@ def available(e, at, card):
 
 
 def init(e, at, card, number, body):
-    _, _, _, kind, before, *_ = TARGETS[card]
+    _, _, _, kind, before, *_ = TARGETS[116 if card == 145 else card]
     _, _, page = PLACEMENTS[card]
     _, width, height, _ = PROFILES[number]
     actor = body(e, kind, number, e.read(at+50, "<H"))
@@ -98,13 +102,13 @@ def init(e, at, card, number, body):
         pack_into("<H", raw, 0x7c, number)
         if number == 350:
             pack_into("<H", raw, 64, 50)
-        if number in (221, 217):
-            # Neutral damage here: never curse or freeze a swimmer.
+        if number in (221, 217, 366):
+            # No curse, freeze or petrification for the shoreline variants.
             pack_into("<H", raw, 66, 0x20)
         if number == 224 and card == 63:
             # The hidden chest is optional. Cap this guard at 40 ATK.
             pack_into("<H", raw, 64, 40)
-        if card in (86, 110, 111, 136, 137, 138) or number in (323, 372):
+        if card in surprises.PLACEMENTS or card in (86, 110, 111, 136, 137, 138) or number in (323, 372):
             # An arena ID here would pull other players in and mark a boss
             # fight. Preserve the displaced enemy's kill/drop identity.
             pack_into("<H", raw, 58, before)
@@ -183,7 +187,10 @@ def update(e, me, at, card, number, prey):
 
     if number in (253, 372) and t >= 30:
         direction *= -1
-    if number in caves.PROFILES:
+    if number in surprises.PROFILES:
+        x, y, frame, sx, sy, effect, w, h = surprises.motion(
+            e, me, at, number, x, y, t, direction, distance)
+    elif number in caves.PROFILES:
         x, y, frame, sx, sy, effect, w, h = caves.motion(
             e, me, at, strike, card, number, x, y, t, direction, distance, prey)
     elif number in patrols.PROFILES:
