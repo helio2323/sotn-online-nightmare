@@ -5,6 +5,9 @@ Headless SOTN games for testing, plus the tests that drive them.
 ## Files
 | File | What it does |
 |---|---|
+| `nightmare.py` | Nightmare Edition campaign scaling, once per worker with the player’s Ultimate 1.5 disc. |
+| `nightmare_v5.py` | Approved normal-castle encounter parties, stats and choreography. |
+| `test_nightmare_campaign.py` | V5 checks on one, two and three cores, including native actors and the Normal Version control. |
 | `bots.py` | Scripted players. |
 | `categories.py` | The test categories, which source files touch which, and the PR gate's list (D179). |
 | `commands.py` | Registers the launcher checks, UI flows and patcher test with the runner. |

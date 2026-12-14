@@ -36,6 +36,18 @@ def test_menu():
         version = library.add(launcher.settings, [library.ultimate_mod()])
         theme = Theme(Path(d))
 
+        import rules
+        from ui.screens.castle_settings import castle_settings, table
+        for presses, edition in (([], "nightmare"), (["right"], "normal"), (["left", "right"], "nightmare")):
+            mode = {"preset": version["id"], "presets": [(version["id"], "Ultimate")]}
+            frames = [[], ["down"], ["down"]] + [[k] for k in presses] + [["up"], ["up"], ["ok"]]
+            settings = rules.clean({"edition": "nightmare", "max_players": 3})
+            m = Menus(test_ui.Inputs(frames), theme, None)
+            assert castle_settings(m, "New", settings, settings.update, start=True, mode=mode, ultimate=True) == "start"
+            assert settings["edition"] == edition
+            assert (("difficulty", "") in table(settings, True, mode, False, True)) == (edition == "normal")
+        assert ("edition", "") not in table(rules.clean({}), True, None, False, False)
+
         def use(*frames):
             launcher.menus = Menus(test_ui.Inputs(frames), theme, None)
             launcher.mods_screen()

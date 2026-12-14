@@ -25,11 +25,14 @@ def table(rules, start, mode, read_only, ultimate=False):
         out.append(("mode", ""))
     if mode is not None and "presets" in mode:
         out.append(("preset", ""))
-    out.append(("difficulty", ""))
+    if ultimate:
+        out.append(("edition", ""))
+    if not ultimate or rules.get("edition") != "nightmare":
+        out.append(("difficulty", ""))
     if not read_only:
         out.append(("defaults", ""))
     sliders = {s[0] for s in castle_rules.SLIDERS}
-    custom = castle_rules.difficulty(rules) == castle_rules.CUSTOM  # the sliders, only then (#316)
+    custom = ("difficulty", "") in out and castle_rules.difficulty(rules) == castle_rules.CUSTOM  # the sliders, only then (#316)
     for heading, keys in castle_rules.GROUPS:
         out.append(("head", heading))
         out += [("slider" if k in sliders else "toggle", k) for k in keys if custom or k not in sliders]
@@ -63,23 +66,34 @@ def castle_settings(m, name, rules, apply, read_only=False, start=False, mode=No
         return pages[page % len(pages)], names
     shown, names = on_page()
 
+    def choose_edition(night):
+        rules["edition"] = "nightmare" if night else "normal"
+        if night:
+            rules["max_players"] = 3
+            castle_rules.set_difficulty(rules, "Medium")
+        else:
+            rules["max_players"] = 2
+
     def change(row, step):
         """step: -1 / +1 (left / right), 0 (OK or a click)."""
         kind, key = row
-        if kind == "mode":
-            if choose_mode:
-                mode["mode"] = "rush" if mode["mode"] == "story" else "story"
-            return
-        if kind == "preset":
-            ids = [p for p, _ in mode["presets"]]
-            mode["preset"] = ids[(ids.index(mode.get("preset")) + (step or 1)) % len(ids)]
-            return
         if read_only:
             return
-        if kind == "difficulty":
+        if kind == "mode" and choose_mode:
+            mode["mode"] = "rush" if mode["mode"] == "story" else "story"
+            choose_edition(ult() and mode["mode"] != "rush")
+        elif kind == "preset":
+            ids = [p for p, _ in mode["presets"]]
+            mode["preset"] = ids[(ids.index(mode.get("preset")) + (step or 1)) % len(ids)]
+            choose_edition(ult() and mode.get("mode") != "rush")
+        elif kind == "edition":
+            if not start or (choose_mode and mode.get("mode") == "rush"):
+                return
+            choose_edition(rules.get("edition") != "nightmare")
+        elif kind == "difficulty":
             castle_rules.set_difficulty(rules, castle_rules.next_difficulty(rules, step or 1))
         elif kind == "players":
-            n = castle_rules.MAX_PLAYERS
+            n = (2, 3) if rules.get("edition") == "nightmare" else castle_rules.MAX_PLAYERS
             rules["max_players"] = n[(n.index(rules["max_players"]) + (step or 1)) % len(n)]
         elif kind == "slider" and step:
             low, high, each = sliders[key][4:]
@@ -91,8 +105,9 @@ def castle_settings(m, name, rules, apply, read_only=False, start=False, mode=No
         elif kind == "ultimate":
             rules[key] = castle_rules.next_choice(rules, key, step)
         elif kind == "defaults" and step == 0:
+            edition = rules["edition"]
             rules.clear()
-            rules.update(castle_rules.clean({}))
+            rules.update(castle_rules.clean({"edition": edition}))
         else:
             return
         apply(dict(rules))
@@ -178,9 +193,14 @@ def castle_settings(m, name, rules, apply, read_only=False, start=False, mode=No
             elif kind == "preset":
                 label, value, row_hint = "Mod preset", dict(mode["presets"]).get(mode.get("preset"), "?"), \
                     "Left or right changes this castle only. Your partner needs the same version."
+            elif kind == "edition":
+                night = rules.get("edition") == "nightmare"
+                label, value, plain = "Edition", "Nightmare Edition" if night else "Normal Version", not night
+                row_hint = ("HP x1/2/3. Boss HP x1/3/6. ATK x1/1.5/2." if night else "Original co-op rules and difficulty options.")
+                row_hint += " Left / right to switch." if start and (not choose_mode or mode.get("mode") != "rush") else " Fixed for this castle."
             elif kind == "difficulty":
                 now = castle_rules.difficulty(rules)
-                label, value, row_hint, plain = "Difficulty", now, DIFFICULTY_HINT, now == "Medium"
+                label, value, row_hint, plain = "Difficulty", ("Nightmare (classic)" if now == "Nightmare" else now), DIFFICULTY_HINT, now == "Medium"
             elif kind == "players":
                 now = rules["max_players"]
                 label, value, row_hint, plain = "Max players", str(now), castle_rules.MAX_PLAYERS_HINT, now == 2
@@ -208,10 +228,12 @@ def castle_settings(m, name, rules, apply, read_only=False, start=False, mode=No
                 value, row_hint = castle_rules.button_label(rules["remap_map"].get(key, key)), "For both players."
             else:
                 label, row_hint = "Back to the defaults", ""
-            t.text(s, label, x + (6 if kind in ("start", "mode", "preset", "difficulty", "players", "defaults") else 14), ty, INK)
+            t.text(s, label, x + (6 if kind in ("start", "mode", "preset", "edition", "difficulty", "players", "defaults") else 14), ty, INK)
             if value is not None:
                 arrows = kind in ("mode", "preset", "difficulty", "players", "ultimate") and on and \
                     not (read_only and kind in ("difficulty", "players", "ultimate"))
+                if kind == "edition":
+                    arrows = start and on and not read_only and (not choose_mode or mode.get("mode") != "rush")
                 room = (LIST[2] - 32 - width(label)) // 8 - (8 if arrows else 0)  # (what's left of the row after its label)
                 t.text_right(s, ("{<} " if arrows else "") + shorten(str(value), room) + (" {>}" if arrows else ""), LIST[0] + LIST[2] - 12, ty, INK if plain else GREEN)
             if on:
@@ -230,13 +252,15 @@ def castle_settings(m, name, rules, apply, read_only=False, start=False, mode=No
         if not read_only and choose_mode and "presets" in mode and rows[sel][0] in ("preset", "start"):
             from .nightmare import label as caption, MINT
             current_name = dict(mode["presets"]).get(mode["preset"], "?")
+            if ult():
+                current_name += "   /   " + ("Nightmare Edition" if rules["edition"] == "nightmare" else "Normal Version")
             caption(s, "Versão desta partida   /   " + current_name, 17, 190, 12, MINT, limit=442)
             if ult():
                 dub, balance, richter, maria = [castle_rules.choice_name(rules, u[0]) for u in castle_rules.ULTIMATE]
                 caption(s, f"Vozes   {dub}      Equilíbrio   {balance}      Richter   {richter}      Maria   {maria}", 17, 206, 11)
             else:
                 caption(s, "Os saves existentes continuam com suas próprias versões.", 17, 206, 11)
-            caption(s, "Troque em Mod preset. Para jogar online, usem a mesma versão.", 17, 221, 10, DIM)
+            caption(s, "Use Edition para trocar a edição." if ult() else "Troque em Mod preset. Para jogar online, usem a mesma versão.", 17, 221, 10, DIM)
         else:
             t.paragraph(s, hint, HINT[0] + 8, HINT[1] + 7, 56, 3, DIM)
         if read_only:

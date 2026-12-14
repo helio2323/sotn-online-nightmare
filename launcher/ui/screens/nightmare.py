@@ -70,6 +70,8 @@ def foot(m, keys, pad, extra=""):
 def saved_version(castle):
     if not castle:
         return "Sem partida salva"
+    if (castle.info.get("rules") or {}).get("edition") == "nightmare":
+        return "Nightmare Edition"
     return castle.info.get("mod") or ("Versão indisponível" if castle.info.get("disc") else "Co-op básico")
 
 

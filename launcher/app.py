@@ -2369,6 +2369,8 @@ class Launcher:
             if self.menus:
                 from ui.screens.nightmare import default_id
                 default = default_id(self.settings)
+                if library.is_ultimate(library.get(self.settings, default)):
+                    rules.update(edition="nightmare", max_players=3)
                 mode = dict(mode or {}, preset=default, presets=[(None, library.PLAIN)] + [(g["id"], library.name(g)) for g in library.discs(self.settings)])
             if self.new_castle_settings(name or "New castle", rules, mode) is None:
                 continue  # back: to its name
@@ -2378,6 +2380,8 @@ class Launcher:
                 castle, fresh = self.new_boss_rush(name or None), False
             else:
                 castle, fresh = Castle.new(name=name or None), True
+            if not library.is_ultimate(library.current(self.settings)) or not fresh:
+                rules["edition"] = "normal"
             castle.set_rules(castle_rules.clean(rules))
             return castle, fresh
 

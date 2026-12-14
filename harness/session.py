@@ -46,6 +46,7 @@ class _Worker:
             from multiprocessing import shared_memory
             self.shm = shared_memory.SharedMemory(name=shm_name)
         # The launcher (real-time play) booting from the disc: faster disc reads until the title
+        self.disc, self.campaign = disc, None
         self.emu = emu = Emu(disc, audio=audio, boot_speedup=bool(audio and not start))
         emu.__enter__()
         if start:  # a savestate library name, or a .state file (e.g. a launcher bookmark)
@@ -134,6 +135,12 @@ class _Worker:
             self.linked = True
         elif cmd == "call":  # any Emu, Mailbox, Host, or UdpTransport method
             target, name, a, kw = args
+            if target == "host" and name == "set_rules":
+                enabled = kw.pop("nightmare", False) or (len(a) > 1 and isinstance(a[1], dict)
+                                                        and a[1].get("edition") == "nightmare")
+                if enabled and self.campaign is None:
+                    from nightmare import Campaign
+                    self.campaign = Campaign(self.disc)
             if target == "host" and name in self.HOST_SETTINGS:  # every partner's link gets them (M17)
                 self.host_settings[name] = (a, kw)
                 for h in self.room.all_hosts() if self.room else ():
@@ -220,6 +227,8 @@ class _Worker:
             self.suggest_errors = getattr(self, "suggest_errors", 0) + 1
 
     def link_hosts(self):
+        if self.campaign is not None:
+            self.campaign.tick(self.emu, self.mailbox)
         if self.room is not None:
             self.room.tick(game_running=True)
         else:

@@ -480,7 +480,7 @@ class GameView:
         self.music = None  # couch: the control word is written again, with the music's bit
         words = castle_rules.encode(self.rules)
         for g in self.games:
-            g.host("set_rules", words, None if self.joiner else self.rules)
+            g.host("set_rules", words, None if self.joiner else self.rules, nightmare=self.rules["edition"] == "nightmare")
         if self.s.joint:
             self.s.joint.shared_level = self.rules["shared_level"]
 
