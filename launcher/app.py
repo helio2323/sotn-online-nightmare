@@ -1757,6 +1757,9 @@ class Launcher:
     def other_versions(self):
         """Options › Help › Install another version (design/older-versions.md): back to an earlier
         release when a new one breaks something for a player, or forward again."""
+        if paths.nightmare_install():
+            self.ui.message("Nightmare Edition", "Use the Nightmare installer to update this copy.")
+            return
         import update
         if not paths.install_root() and not ANDROID and not os.environ.get("COOP_RELEASES_URL"):
             self.ui.message("Install another version", "This copy wasn't installed (a developer's checkout): use git instead.")
@@ -1802,6 +1805,9 @@ class Launcher:
 
     def check_updates(self):
         """Help › Check for updates: now, whatever the hour."""
+        if paths.nightmare_install():
+            self.ui.message("Nightmare Edition", "Use the Nightmare installer to update this copy.")
+            return
         import update
         release = self.ui_wait("Checking for updates", "On GitHub.", lambda progress: update.latest(self.updates.url))
         if release is None:

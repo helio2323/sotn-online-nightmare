@@ -115,6 +115,9 @@ class Checker:
 
     def wanted(self):
         """Installed (or a test's server), and not looked within the hour, unless it found one then."""
+        import paths
+        if paths.nightmare_install():
+            return False
         if not (self.installed or os.environ.get("COOP_UPDATE_URL")):
             return False
         seen = self.settings.get("update_seen") or {}
