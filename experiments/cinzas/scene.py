@@ -2,6 +2,11 @@
 from struct import iter_unpack, pack_into
 from math import sin
 
+if __package__:
+    from . import jardineira
+else:
+    import jardineira
+
 FIRST, CAPACITY = 840, 60
 
 
@@ -18,6 +23,7 @@ class Scene:
         self.x, self.y, self.t = x, y, t
         self.raw = bytearray(52*CAPACITY)
         self.count = 0
+        self.costume = None
 
     def quad(self, x, y, u, v, w, h, pal=3, flip=False, light=128, width=None, height=None, z=164, page=13, upside=False):
         dw, dh = width or w, height or h
@@ -54,6 +60,10 @@ class Scene:
         x, y, t = out.x-self.x, out.y-self.y, state.clock
         flip = out.facing > 0
         light = 139+(t//5%2)*55 if out.cue == 'warn' else 128
+        if state.kind == 3:
+            if out.pose != 'dead' or state.timer < 50:
+                jardineira.draw(self, state, out)
+            return
         if out.pose == 'dead':
             if state.timer < 50:
                 self.sparks(x, y-12, True)
@@ -66,10 +76,6 @@ class Scene:
             self.quad(x-23, y-59, 48, 0, 46, 59, 1, flip, light)
             if out.cue:
                 self.quad(x+out.facing*14-5, y-30, 99, 101, 11, 11, light=light)
-        else:
-            self.quad(x-(65 if flip else 40), y-94, 96, 0, 105, 94, 2, flip, light)
-            if state.phase or out.pose == 'roar':
-                self.sparks(x, y-48, True)
         rect = out.warning or out.hitbox
         if rect:
             rx, ry, w, h = rect.x-self.x, rect.y-self.y, rect.w, rect.h
@@ -78,6 +84,3 @@ class Scene:
                     self.quad(rx+j, ry+h-6, 99, 101, 11, 11, light=light, width=7, height=7)
             elif state.kind == 2:
                 self.quad(rx, ry, 148, 100, 96, 12, width=w, height=h, light=174)
-            elif state.kind == 3:
-                for j in range(0, w, 16):
-                    self.quad(rx+j-6, ry, 112, 100, 32, 80, flip=bool(j%32), width=28, height=h)

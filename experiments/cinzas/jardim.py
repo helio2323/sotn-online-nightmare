@@ -447,7 +447,7 @@ class Garden:
                 e.write(key, clamped, "i")
 
 
-def play(demo=False):
+def play(demo=False, boss=False):
     import pygame as pg
     import gameview
     import guia
@@ -458,7 +458,7 @@ def play(demo=False):
         (768, min(800, pg.display.get_desktop_sizes()[0][1] - 92)), pg.RESIZABLE
     )
     pg.display.set_caption(
-        "Nightmare   •   Jardim das Cinzas   |   Galerias e Lírio Voraz"
+        "Nightmare   •   Jardineira Cega   |   Treino" if boss else "Nightmare   •   Jardim das Cinzas"
     )
     font = pg.font.SysFont("arial", 15, True)
     small = pg.font.SysFont("arial", 14)
@@ -496,6 +496,13 @@ def play(demo=False):
     last = set()
     with emu.Emu(cue, audio=True) as e:
         g = Garden(e)
+
+        def practice():
+            g.flags = ritual.ALL
+            g.load(12, 433, 199)
+
+        if boss:
+            practice()
         count = 0
         opened_map = False
         while True:
@@ -528,8 +535,15 @@ def play(demo=False):
                 guia.show(pg, screen, g, rooms, image)
                 clock.wait()
                 continue
+            if boss and g.idx == 12 and (command == "f" or "r2" in fresh):
+                hp = e.read(e.entity(88)+62, "h")
+                if hp > g.combat.maximum[0]//2:
+                    e.write(e.entity(88)+62, g.combat.maximum[0]//2, "h")
             if command == "r" or "start" in fresh:
-                g.load(g.idx)
+                if boss:
+                    practice()
+                else:
+                    g.load(g.idx)
             elif command == "e" or "r1" in fresh:
                 g.load(g.idx % 12 + 1)
             elif command == "q" or "l1" in fresh:
@@ -549,6 +563,8 @@ def play(demo=False):
                     }
                 )
             )
+            if boss and e.snapshot()["hp"] <= 0:
+                practice()
             g.tick("" if demo else pad)
             audio.push(e.take_audio())
             w, h, fmt, pitch, buf = e.raw_frame()
@@ -568,7 +584,10 @@ def play(demo=False):
                 screen.blit(a, (x - a.get_width() if right else x, y))
 
             label(f"{g.idx:02}    {g.room['name']}", 14, 7, title, "#f1d195")
-            if g.encounter.text:
+            if boss and g.idx == 12:
+                hp = max(0, e.read(e.entity(88)+62, "h"))
+                label(f"Jardineira   {hp} / 480", width // 2 - 72, 9, font, "#ffa7b5")
+            elif g.encounter.text:
                 label(g.encounter.text, width // 2, 10, font, "#ffc17d")
             label(
                 f"{e.snapshot()['hp']} HP    •    " + ("Combate" if g.harm else "Sem dano"),
@@ -579,14 +598,16 @@ def play(demo=False):
                 True,
             )
             label(
-                "Passagens     " + g.hint(),
+                "Dê um passo para atraí-la. Salte os espinhos e agache-se no corte. Ataque quando ela se curvar."
+                if boss and g.idx == 12 and hp else "Passagens     " + g.hint(),
                 12,
                 dh + 39,
                 font,
                 "#f1d195" if g.exits() else "#c3b8db",
             )
             label(
-                "Tab  Mapa     •     Z  Pulo     •     X  Ataque     •     H  Dano     •     Q E  Salas     •     R  Reiniciar",
+                "Z  Pulo    •    X  Ataque    •    F / R2  Fase 2    •    H / L2  Dano    •    R / Start  Reiniciar    •    Esc  Sair"
+                if boss else "Tab  Mapa     •     Z  Pulo     •     X  Ataque     •     H  Dano     •     Q E  Salas     •     R  Reiniciar",
                 12,
                 dh + 59,
                 small,
@@ -615,4 +636,4 @@ def play(demo=False):
 if __name__ == "__main__":
     import sys
 
-    play("--demo" in sys.argv)
+    play("--demo" in sys.argv, "--jardineira" in sys.argv)

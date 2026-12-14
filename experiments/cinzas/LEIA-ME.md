@@ -26,6 +26,20 @@ O dano recebido começa desligado. Os ataques do jogador já funcionam. Acione o
 - A Mariposa mira antes do mergulho. Saia da marca e ataque ao pousar.
 - O Vigia aquece a lanterna e varre a plataforma. Salte sobre o feixe ou interrompa a preparação.
 - Acenda as três árvores com ↑ no tronco. Estão na sala 04 ao nível da água, na varanda da 06 e no patamar central da 11.
-- Na sala 12, a Jardineira segue os passos e fica exposta após atacar. Use ↑ sob um dos dois sinos centrais para distraí-la. Com as árvores acesas, o vitral a atordoa quando ela cruza a luz. Abaixo de metade da vida, a sequência de raízes fica mais rápida.
+- Na sala 12, a Jardineira segue os passos e fica exposta após atacar. Use ↑ sob um dos dois sinos centrais para distraí-la. Com as árvores acesas, o vitral a atordoa quando ela cruza a luz. Ao chegar à metade da vida, ela emenda a varredura com um pilar e chama a rosa de volta.
 
 Este laboratório é solo. A nave fica aberta para testar o chefe diretamente. O mapa acompanha a sessão. Visitas, luzes e atalhos se perdem ao fechar. O teste usa uma cópia temporária do estado do Laboratório e preserva a campanha.
+
+
+## Treino da Jardineira Cega
+
+No ambiente local de teste, defina `JARDIM_GAME_DIR` com a pasta de dados e estados do Ultimate Co-op e execute `python jardim.py --jardineira`. O treino abre a sala 12 com as três árvores acesas e o dano ao jogador desligado. Use **H / L2** para alternar o dano, **F / R2** para entrar na segunda fase, **R / Start** para reiniciar o duelo e **Esc** para sair. O treino não grava uma partida.
+
+| Sinal | Ataque | Esquiva |
+|---|---|---|
+| Ela puxa o cajado para trás e surgem brotos perto dos pés | Varredura | Salte. Na segunda fase, saia da marca do pilar ao pousar. |
+| Ela levanta o cajado e duas luzes se juntam no chão | Pilar de raízes | Saia da marca. O pilar fica no ponto onde ela ouviu o passo. |
+| O cajado fica na horizontal e surge uma fileira de espinhos no ar | Corte de seda | Agache-se até ela passar. Vire-se e ataque na freada. |
+| Uma rosa desabrocha diante da mão | Rosa de luto | Pule sobre a flor. Na segunda fase, agache-se quando ela subir e voltar. |
+
+A estrela no peito indica a abertura para contra-atacar. Na partida cooperativa, a Jardineira alterna entre os jogadores que fazem barulho. Quando ela se prepara para atacar, o alvo já está definido.

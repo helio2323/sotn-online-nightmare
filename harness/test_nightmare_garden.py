@@ -374,7 +374,13 @@ def pilgrimage(out):
             phases.add(state.phase)
             diff = state.x - x()
             face = 'right' if diff > 0 else 'left'
-            if state.mode == moves.G_ERUPT_WARN:
+            if state.mode in (moves.G_GLIDE_WARN, moves.G_GLIDE):
+                press('down', 4)
+            elif state.mode == moves.G_ROSE_WARN and state.timer > moves.CASTS[moves.G_ROSE_WARN][1][state.phase] - 17:
+                press('cross', 32)
+            elif state.mode == moves.G_ROSE:
+                press('down' if state.timer >= moves.ROSE_TRAVEL[state.phase] else '', 3)
+            elif state.mode == moves.G_ERUPT_WARN:
                 press('left' if state.target_x > 384 else 'right', 7)
             elif state.mode == moves.G_SWEEP_WARN and state.timer > 12:
                 press('cross', 31)

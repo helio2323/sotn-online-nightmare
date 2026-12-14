@@ -8,7 +8,7 @@ import zlib
 from functools import cache
 from pathlib import Path
 
-from . import catalogue, flor, garden_moves as garden, wing_combat as wing
+from . import catalogue, flor, jardineira, garden_moves as garden, wing_combat as wing
 from .scene import Scene
 
 # Uma ocorrência por criatura, na ordem de catalogue.NAMES. Usamos salas de um andar.
@@ -20,6 +20,7 @@ POSES = dict(
     beam="Feixe", cool="Resfriamento", alert="Alerta", stagger="Desequilíbrio",
     listen="Escuta", stalk="Perseguição", sweep_warn="Aviso da varredura",
     sweep="Varredura", erupt_warn="Aviso do pilar", erupt="Pilar",
+    glide_warn="Recuo do cajado", glide="Corte de seda", rose_warn="Botão de rosa", rose="Rosa de luto",
     recover="Recuperação", distracted="Distração", roar="Rugido", dead="Derrota",
 )
 # Categorias da linha do tempo
@@ -43,6 +44,11 @@ def png(pixels, size):
 
 @cache
 def sheet(index):
+    if index == -1:
+        return jardineira.bank()[:jardineira.FX_END]
+    if index >= 100:
+        offset = jardineira.FX_END + (index-100)*jardineira.STRIDE
+        return sheet(1)[64:96] + jardineira.bank()[offset:offset+jardineira.STRIDE]
     return catalogue.sheet(index)
 
 
@@ -52,8 +58,9 @@ def sprite(bank, pal, u, v, w, h):
     colors = catalogue.palette(raw, pal * 32, True)
     assert 0 <= u <= 256-w and 0 <= v <= 224-h
     rows = []
+    stride = jardineira.WIDTH//2 if bank >= 100 else 128
     for y in range(v, v+h):
-        pos = start + y*128 + u//2
+        pos = start + y*stride + u//2
         row = b"".join(colors[b] for b in raw[pos:pos+(w+1+u%2)//2])
         rows.append(row[4*(u%2):4*(u%2+w)])
     pixels = b"".join(rows)
@@ -72,10 +79,17 @@ class Recorder(Scene):
     def quad(self, x, y, u, v, w, h, pal=3, flip=False, light=128, width=None,
              height=None, z=164, page=13, upside=False):
         bank = self.bank if page == 12 else 1
+        if page == 12 and self.costume is not None:
+            bank = 100+self.costume if pal == 2 else -1
+            if bank < 0:
+                v -= jardineira.HEIGHT
+            pal = 0
         key = bank, max(0, pal), u, v, w, h
         index = self.images.setdefault(key, len(self.images))
         body = (page == 12 and ((v < 168 or u < 128) if not bank else u < 212)
                 or page == 13 and pal != 3) and not upside
+        if bank == -1 or bank >= 100:
+            body = bank >= 100
         self.draw.append([index, int(x), int(y), width or w, height or h, light,
                           int(flip) + 2*int(upside), int(body)])
 
@@ -168,11 +182,13 @@ def garden_clips(rec, atlas, home, hp, phase):
         frames = []
         for t in range(ticks):
             vx = 0
+            if k == 3 and t == (61 if phase else 0):
+                state.turn = {"glide": 1, "rose": 3}.get(action, 0)
             feet = room.floor
             distance = 76 if k == 1 else 90
             if k == 3:
                 distance = 48 if action == "sweep" else 134
-                if action in ("sweep", "pillar") and t in ((61, 62, 84) if phase else (0, 1)):
+                if action in ("sweep", "pillar", "glide", "rose") and t in ((61, 62, 84) if phase else (0, 1)):
                     vx = 2
                 if action == "walk":
                     distance = 280
@@ -220,11 +236,15 @@ def garden_clips(rec, atlas, home, hp, phase):
              "Ao ouvir um passo próximo, a Jardineira espalha raízes à frente." if not phase else
              "O rugido abre a fase. A varredura agora emenda um pilar antes da recuperação.", 210 if phase else 111)
         demo("pillar", "Pilar de raízes", "Um passo distante fixa a posição da coluna. As raízes sobem 80 px no ponto marcado.", 180 if phase else 119)
+        demo("glide", "Corte de seda", "Ela recolhe o cajado e dispara na direção dos espinhos. Agache-se e ataque na freada.", 209 if phase else 142)
+        demo("rose", "Rosa de luto", "A flor sai rente ao chão. Salte sobre ela." if not phase else
+             "Salte na ida. Quando a rosa subir e voltar, agache-se para deixá-la passar.", 270 if phase else 171)
         demo("walk", "Perseguição", "O som de uma corrida distante faz a chefe seguir a última posição ouvida.", 144 if phase else 138, "move")
         demo("idle", "Escuta", "Sem passos audíveis, a chefe permanece no lugar.", 115 if phase else 60, "move")
         demo("bell", "Distração pelo sino", "O sino desvia a Jardineira. Ela caminha em direção ao som e fica vulnerável.", 145 if phase else 125, "react")
         demo("light", "Luz do vitral", "A entrada de luz simula o contato com o vitral e deixa a chefe atordoada.", 137 if phase else 106, "react")
-    demo("death", "Derrota", "Ao zerar o HP, o corpo desaparece e restam partículas.", 60, "react")
+    demo("death", "Derrota", "A Jardineira se curva e se desfaz em pétalas." if k == 3 else
+         "Ao zerar o HP, o corpo desaparece e restam partículas.", 60, "react")
     return clips
 
 BOSSES = (

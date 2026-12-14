@@ -8,7 +8,7 @@ Conventions
   x grows to the right, y grows downwards and an actor's y is its sole.
 * One call to ``step`` is one tick at 60 fps.  No floats, no I/O, no randomness.
 * An actor's whole state is an ``ActorState`` that packs to ``STATE_SIZE`` bytes
-  (30).  The authority steps it and broadcasts the bytes; anyone holding the
+  (32).  The authority steps it and broadcasts the bytes; anyone holding the
   same ``Room`` and ``TickInput`` reproduces the same result.
 * Room geometry comes from one atlas room: cells of 256 px, tiles of 16 px,
   the floor top 32 px above the bottom of the room, a "d" door leaves a
@@ -78,9 +78,9 @@ BAND_H = 12
 
 # Jardineira Cega (index 0 = first phase, 1 = second phase)
 (G_LISTEN, G_STALK, G_SWEEP_WARN, G_SWEEP, G_ERUPT_WARN, G_ERUPT,
- G_RECOVER, G_DISTRACTED, G_STUNNED, G_ROAR) = range(10)
+ G_RECOVER, G_DISTRACTED, G_STUNNED, G_ROAR, G_GLIDE_WARN, G_GLIDE, G_ROSE_WARN, G_ROSE) = range(14)
 GARDENER_POSES = ("listen", "stalk", "sweep_warn", "sweep", "erupt_warn", "erupt",
-                  "recover", "distracted", "stunned", "roar")
+                  "recover", "distracted", "stunned", "roar", "glide_warn", "glide", "rose_warn", "rose")
 GARDENER_INSET = 40
 WALK_HEARING = 160
 RUN_HEARING = 320  # |vx| >= 3 counts as running
@@ -100,6 +100,14 @@ STALK_SPEED = (1, 2)
 ROAR_TICKS = 60
 GARDENER_BELL_GUARD = 360
 GARDENER_LIGHT_GUARD = 300
+ROSE_TRAVEL = (58, 44)
+ROSE_PAUSE = 20
+CASTS = {G_SWEEP_WARN: (G_SWEEP, SWEEP_WARN_TICKS, "roots"),
+         G_ERUPT_WARN: (G_ERUPT, ERUPT_WARN_TICKS, "roots"),
+         G_GLIDE_WARN: (G_GLIDE, (48, 38), "glide"),
+         G_ROSE_WARN: (G_ROSE, (54, 42), "bloom")}
+ACTIVE = {G_SWEEP: STRIKE_TICKS, G_ERUPT: ERUPT_STRIKE_TICKS, G_GLIDE: None,
+          G_ROSE: (ROSE_TRAVEL[0]+1, ROSE_TRAVEL[1]*2 + ROSE_PAUSE + 1)}
 
 
 class Rect(NamedTuple):
@@ -144,7 +152,7 @@ class Output:
     effect: str
 
 
-STATE_FORMAT = struct.Struct("<BBBbHHHHHHHhhhhhh")
+STATE_FORMAT = struct.Struct("<BBBbHHHHHHHhhhhhhH")
 STATE_SIZE = STATE_FORMAT.size
 
 
@@ -167,6 +175,7 @@ class ActorState:
     home_y: int = 0
     target_x: int = 0
     target_y: int = 0
+    turn: int = 0  # Garden cast and audible target rotation
 
     def pack(self) -> bytes:
         return STATE_FORMAT.pack(*(getattr(self, f.name) for f in fields(self)))
@@ -510,71 +519,108 @@ def _warden(s: ActorState, room: Room, inp: TickInput, hit: bool) -> Output:
 
 
 def _listen(s: ActorState, inp: TickInput) -> PlayerInput | None:
-    best, best_d = None, 0
-    for p in _alive(inp):
-        if p.vy != 0 or p.vx == 0:
-            continue  # standing still or airborne makes no noise
-        reach = RUN_HEARING if abs(p.vx) >= 3 else WALK_HEARING
-        d = abs(p.x - s.x)
-        if d <= reach and abs(p.y - s.y) <= 96 and (best is None or d < best_d):
-            best, best_d = p, d
-    return best
+    # A footstep, never an airborne player. Rotate audible targets between casts.
+    heard = [p for p in _alive(inp) if p.vy == 0 and p.vx and abs(p.y - s.y) <= 96
+             and abs(p.x - s.x) <= (RUN_HEARING if abs(p.vx) >= 3 else WALK_HEARING)]
+    if heard:
+        return heard[s.turn % len(heard)]
 
 
 def _gardener_body(s: ActorState) -> Rect:
     return Rect(s.x - 20, s.y - 64, 40, 64)
 
 
+def _cast(s, lo, hi):
+    """Commit to a direction. No tracking after the first tell."""
+    distance = abs(s.target_x - s.x)
+    option = s.turn % 4
+    if option == 1:
+        # The crook passes at shoulder height. The white train never hits.
+        end = _clamp(s.x + s.facing * min(154, distance + 68), lo, hi)
+        if abs(end - s.x) >= 60:
+            s.target_x = end
+            _set(s, G_GLIDE_WARN)
+            return
+    if option == 3:
+        edge = hi + 22 if s.facing > 0 else lo - 22
+        reach = min(abs(edge - s.x), _clamp(distance + 55, 114, 206))
+        if reach >= 64:
+            s.target_x = s.x + s.facing * reach
+            _set(s, G_ROSE_WARN)
+            return
+    _set(s, G_SWEEP_WARN if distance <= SWEEP_REACH else G_ERUPT_WARN)
+
+
+def _rose(s):
+    # A low skipping rose. After a short suspension it returns high in phase two.
+    n = ROSE_TRAVEL[s.phase]
+    k = min(s.timer, n)
+    back = max(0, s.timer - n - ROSE_PAUSE)
+    start = s.x + s.facing * 28
+    x = start + _scale(s.target_x - start, k - back, n)
+    height = 16 + 6 * 4 * k * (n - k) // (n*n)
+    if s.timer > n:
+        height += min(26, 26 * (s.timer - n) // ROSE_PAUSE)
+    return Rect(x - 10, s.y - height - 10, 20, 20)
+
+
 def _gardener(s: ActorState, room: Room, inp: TickInput, hit: bool) -> Output:
     lo, hi = gardener_span(room, s.home_x, s.home_y)
     ph = s.phase
     effect = ""
-    heard = _listen(s, inp)
-    if heard is not None and s.mode not in (G_ERUPT_WARN, G_ERUPT, G_DISTRACTED, G_ROAR):
+    if hit and s.mode in (G_RECOVER, G_DISTRACTED, G_STUNNED):
+        s.cooldown = 6  # Brief recoil inside the opening. Never prolong the opening.
+    hearing = s.mode in (G_LISTEN, G_STALK, G_RECOVER, G_STUNNED)
+    heard = _listen(s, inp) if hearing else None
+    if heard is not None:
         s.target_x, s.memory = _clamp(heard.x, lo, hi), 0
     else:
         s.memory = min(s.memory + 1, MEMORY_MAX)
 
-    if s.phase == 0 and inp.hp * 2 <= inp.hp_max:
-        s.phase = 1
+    if not ph and inp.hp * 2 <= inp.hp_max:
+        s.phase, s.turn, s.memory = 1, 0, MEMORY_MAX
         _set(s, G_ROAR)
         effect = "phase_two"
-    elif (inp.light is not None and s.light_guard == 0 and s.mode not in (G_STUNNED, G_ROAR)
+    elif (inp.light is not None and not s.light_guard and s.mode not in (G_STUNNED, G_ROAR)
           and inp.light.overlaps(_gardener_body(s))):
         _set(s, G_STUNNED)
-        s.light_guard = GARDENER_LIGHT_GUARD
+        s.light_guard, s.memory = GARDENER_LIGHT_GUARD, MEMORY_MAX
         effect = "stunned"
-    elif (inp.bell is not None and s.bell_guard == 0
-          and s.mode in (G_LISTEN, G_STALK, G_SWEEP_WARN, G_ERUPT_WARN, G_RECOVER)):
+    elif (inp.bell is not None and not s.bell_guard
+          and s.mode in (G_LISTEN, G_STALK, G_RECOVER, *CASTS)):
         s.target_x = _clamp(inp.bell, lo, hi)
         s.facing = _sign(s.target_x - s.x, s.facing)
         _set(s, G_DISTRACTED)
         s.bell_guard = GARDENER_BELL_GUARD
         effect = "bell_heard"
     elif s.mode == G_LISTEN:
-        if s.memory == 0:
+        if heard:
             _set(s, G_STALK)
     elif s.mode == G_STALK:
         dx = s.target_x - s.x
         s.facing = _sign(dx, s.facing)
         if s.memory > FORGET:
             _set(s, G_LISTEN)
-        elif s.cooldown == 0 and abs(dx) <= SWEEP_REACH and s.memory <= 20:
-            _set(s, G_SWEEP_WARN)
-        elif s.cooldown == 0 and SWEEP_REACH < abs(dx) <= ERUPT_REACH and s.memory == 0:
-            _set(s, G_ERUPT_WARN)
+        elif not s.cooldown and abs(dx) <= ERUPT_REACH and s.memory <= 20:
+            _cast(s, lo, hi)
         elif abs(dx) > 16:
             s.x = _toward(s.x, s.target_x, STALK_SPEED[ph])
-    elif s.mode == G_SWEEP_WARN and s.timer >= SWEEP_WARN_TICKS[ph]:
-        _set(s, G_SWEEP)
-        effect = "roots"
-    elif s.mode == G_SWEEP and s.timer >= STRIKE_TICKS[ph]:
-        _set(s, G_ERUPT_WARN if ph else G_RECOVER)  # second phase chains a root pillar
-    elif s.mode == G_ERUPT_WARN and s.timer >= ERUPT_WARN_TICKS[ph]:
-        _set(s, G_ERUPT)
-        effect = "roots"
-    elif s.mode == G_ERUPT and s.timer >= ERUPT_STRIKE_TICKS[ph]:
-        _set(s, G_RECOVER)
+    elif s.mode in CASTS:
+        active, delay, sound = CASTS[s.mode]
+        if s.timer >= delay[ph]:
+            _set(s, active)
+            effect = sound
+    elif s.mode in ACTIVE:
+        if s.mode == G_GLIDE:
+            s.x = _toward(s.x, s.target_x, (6, 8)[ph])
+        ended = (s.x == s.target_x if s.mode == G_GLIDE else s.timer >= ACTIVE[s.mode][ph])
+        if ended:
+            if ph and s.mode == G_SWEEP:
+                _set(s, G_ERUPT_WARN)
+            else:
+                s.turn = (s.turn + 1) % 12
+                s.memory = MEMORY_MAX
+                _set(s, G_RECOVER)
     elif s.mode in (G_RECOVER, G_STUNNED, G_ROAR):
         limit = {G_RECOVER: RECOVER_TICKS[ph], G_STUNNED: GARDENER_STUN_TICKS[ph],
                  G_ROAR: ROAR_TICKS}[s.mode]
@@ -590,20 +636,28 @@ def _gardener(s: ActorState, room: Room, inp: TickInput, hit: bool) -> Output:
             s.x = _toward(s.x, s.target_x, STALK_SPEED[ph])
     s.x, s.y = _clamp(s.x, lo, hi), s.home_y
 
-    if s.facing > 0:
-        sweep = _clip(room, Rect(s.x + 12, s.y - 24, 84, 24))
-    else:
-        sweep = _clip(room, Rect(s.x - 96, s.y - 24, 84, 24))
-    cue, warning, hitbox = "", None, None
-    if s.mode == G_SWEEP_WARN:
-        cue, warning = "warn", sweep
-    elif s.mode == G_SWEEP:
-        cue, hitbox = "attack", sweep
+    warning = hitbox = None
+    if s.mode in (G_SWEEP_WARN, G_SWEEP):
+        sweep = _clip(room, Rect(s.x + (12 if s.facing > 0 else -96), s.y - 24, 84, 24))
+        if s.mode == G_SWEEP_WARN:
+            warning = sweep
+        else:
+            hitbox = sweep
     elif s.mode == G_ERUPT_WARN:
-        cue, warning = "warn", _clip(room, Rect(s.target_x - 20, s.y - 6, 40, 6))
+        warning = Rect(s.target_x - 20, s.y - 6, 40, 6)
     elif s.mode == G_ERUPT:
-        cue, hitbox = "attack", _clip(room, Rect(s.target_x - 16, s.y - 80, 32, 80))
+        hitbox = Rect(s.target_x - 16, s.y - 80, 32, 80)
+    elif s.mode == G_GLIDE_WARN:
+        warning = _clip(room, Rect(min(s.x, s.target_x) + (0 if s.facing > 0 else -44),
+                                   s.y - 50, abs(s.x - s.target_x) + 44, 16))
+    elif s.mode == G_GLIDE:
+        hitbox = _clip(room, Rect(s.x + (0 if s.facing > 0 else -44), s.y - 50, 44, 16))
+    elif s.mode == G_ROSE_WARN:
+        warning = Rect(min(s.x, s.target_x), s.y-26, abs(s.target_x-s.x), 24)
+    elif s.mode == G_ROSE:
+        hitbox = _rose(s)
     vulnerable = s.mode in (G_RECOVER, G_DISTRACTED, G_STUNNED)
+    cue = "warn" if warning else "attack" if hitbox else ""
     return Output(s.x, s.y, GARDENER_POSES[s.mode], s.facing, vulnerable, cue, warning,
                   hitbox, _gardener_body(s), effect)
 

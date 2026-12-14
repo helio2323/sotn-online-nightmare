@@ -4,12 +4,12 @@ from struct import iter_unpack, pack_into, Struct
 if __package__:
     from .garden_moves import PlayerInput, TickInput, Rect, Room, spawn, step, WARDEN
     from .scene import Scene, install
-    from . import wings, ritual, garden_moves as moves
+    from . import wings, ritual, jardineira, garden_moves as moves
     from .flor import put
 else:
     from garden_moves import PlayerInput, TickInput, Rect, Room, spawn, step, WARDEN
     from scene import Scene, install
-    import wings, ritual, garden_moves as moves
+    import wings, ritual, jardineira, garden_moves as moves
     from flor import put
 
 STATS = ((32, 10), (44, 12), (78, 15), (480, 22))
@@ -42,6 +42,9 @@ class Combat:
         self.states, self.maximum, self.plants = [], [], {}
         self.clock, self.events = 0, []
         install(e, assets)
+        self.costume = None
+        if self.room.id == 12:
+            jardineira.install(e)
         self.rest_ticks = 0
         if self.room.id == 5:
             # The empty oratory can reuse the wing font on the flower page.
@@ -63,6 +66,12 @@ class Combat:
                           32767 if off else hp, atk, 1)
             if not mirror:
                 e.write_bytes(e.entity(88+2*j), pair)
+
+    def finish(self, e, scene):
+        if scene.costume is not None and self.costume != scene.costume:
+            jardineira.upload(e, scene.costume)
+            self.costume = scene.costume
+        scene.finish(e)
 
     def rest(self, e, s, scene, lift):
         """Each core restores only its own living character at the crystal."""
@@ -132,7 +141,7 @@ class Combat:
         if lift:
             scene.lift(*lift)
         self.rest(e, s, scene, lift)
-        scene.finish(e)
+        self.finish(e, scene)
 
     def mirror(self, e, s, flags, clock, lift):
         """Draw the authority's poses in this camera. Only local crystal recovery can change HP here."""
@@ -165,7 +174,7 @@ class Combat:
         if lift:
             scene.lift(*lift)
         self.rest(e, s, scene, lift)
-        scene.finish(e)
+        self.finish(e, scene)
 
 
 FLOWER = Struct('<BBBhhb')
