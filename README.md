@@ -8,15 +8,15 @@
 
 ## Instalação
 
-Os instaladores da revisão 5 incluem o ícone da lua vermelha e permitem criar um atalho **Nightmare Edition** na Mesa ou na área de trabalho. No Linux, o arquivo baixado é um script. O ambiente gráfico escolhe o ícone desse tipo de arquivo.
+Os instaladores da revisão 6 incluem o ícone da lua vermelha e permitem criar um atalho **Nightmare Edition** na Mesa ou na área de trabalho. No Linux, o arquivo baixado é um script. O ambiente gráfico escolhe o ícone desse tipo de arquivo.
 
 | Sistema | Instalador interativo | Como abrir |
 | --- | --- | --- |
-| Windows 10 ou 11 x64 | [Nightmare-Windows.exe](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r5/Nightmare-Windows.exe) | Abra o executável e escolha a pasta. |
-| macOS 13 ou posterior · Apple Silicon | [Nightmare-Mac.zip](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r5/Nightmare-Mac.zip) | Descompacte e abra **Instalar Nightmare**. |
-| Linux x64 | [Nightmare-Linux.sh](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r5/Nightmare-Linux.sh) | Na pasta do arquivo, execute `sh Nightmare-Linux.sh`. Com Zenity há uma janela. Sem ele, use o terminal. |
+| Windows 10 ou 11 x64 | [Nightmare-Windows.exe](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r6/Nightmare-Windows.exe) | Abra o executável e escolha a pasta. |
+| macOS 13 ou posterior · Apple Silicon | [Nightmare-Mac.zip](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r6/Nightmare-Mac.zip) | Descompacte e abra **Instalar Nightmare**. |
+| Linux x64 | [Nightmare-Linux.sh](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r6/Nightmare-Linux.sh) | Na pasta do arquivo, execute `sh Nightmare-Linux.sh`. Com Zenity há uma janela. Sem ele, use o terminal. |
 
-O instalador baixa o pacote pela internet e confere o SHA-256 antes de executá-lo. Em uma atualização, feche o jogo e selecione a pasta anterior do **Nightmare**. Os saves ficam em `data/`. Mantenha uma cópia de segurança durante a beta. Os instaladores ainda não têm assinatura comercial. [Conferir os hashes dos instaladores](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r5/SHA256SUMS.txt).
+O instalador baixa o pacote pela internet e confere o SHA-256 antes de executá-lo. Em uma atualização, feche o jogo e selecione a pasta anterior do **Nightmare**. Os saves ficam em `data/`. Mantenha uma cópia de segurança durante a beta. Os instaladores ainda não têm assinatura comercial. [Conferir os hashes dos instaladores](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r6/SHA256SUMS.txt).
 
 ### Preparar o Ultimate 1.5 para jogar online
 
@@ -36,6 +36,12 @@ Também aceitamos ZIP sem senha. Em **Downloads**, use nomes de ZIP que contenha
 
 **Quem cria a sala** inicia um castelo novo em Story, confere **SOTN Ultimate 1.5** e **Nightmare Edition** e confirma **Start**. **Quem entra** usa **Cooperativo online → Join** com o código do anfitrião.
 
+### Como acompanhar a preparação
+
+A primeira montagem pode levar vários minutos. A revisão 6 mostra o progresso total estimado, a etapa e o tempo decorrido no launcher. No Windows, o instalador online também acompanha a montagem. A conversão de sons e músicas pode demorar mesmo sem mudança de percentual.
+
+Abra `data/nightmare-setup.log` na pasta escolhida para instalar. Cada tentativa registra o horário, as etapas, o espaço livre e o resultado. As linhas “aguardando atualização” indicam que o monitor continua ativo. Uma nova contagem ou etapa confirma avanço da montagem. Ao final, procure `resultado=ready`. Se houver falha, guarde as últimas 15 linhas antes de tentar de novo. Revise os caminhos pessoais antes de compartilhar o trecho.
+
 ### Música do menu
 
 O menu toca **Vampire Killer Remix 1**, tema do Underground Garden. Ao configurar o disco de Saturn, o jogo prepara a introdução e o trecho que se repete em `data/art/`. Sem essa faixa, o menu usa **Prayer**. Em Opções, use **Menu music** e **Menu volume** para desligar ou ajustar a música. As trilhas das fases continuam iguais.
@@ -51,7 +57,7 @@ O aplicativo ainda não tem assinatura Developer ID nem notarização da Apple. 
 3. Para jogar online, usem a mesma versão, o mesmo preset e a mesma edição. A chave de 500 de ouro vale para o grupo inteiro.
 4. Na Biblioteca, compre **Chave Jardim**. Saia da loja e vá à estante à direita do livreiro. Reúna o grupo na sala e peça a quem controla a sala para segurar **↑** no arco verde.
 
-Partidas anteriores conservam as regras com que foram criadas. A Beta v0.1 corresponde à compilação interna `0.1.0-local12`. Os guias da compilação 9 continuam válidos para a campanha.
+Partidas anteriores conservam as regras com que foram criadas. A Beta v0.1 corresponde à compilação interna `0.1.0-local13`. Os guias da compilação 9 continuam válidos para a campanha.
 
 ## As novas áreas da Nightmare Edition
 

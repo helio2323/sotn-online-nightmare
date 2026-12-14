@@ -8,6 +8,8 @@ e `python/`, mantendo os saves e os discos de `data/`.
 | Arquivo | Para quê |
 |---|---|
 | `nightmare_pad.c` | Adaptador USB do controle 3537:1040 no Mac, compilado na preparação do pacote. |
+| `tests/windows_smoke.py` | Instalação e execução do Python, núcleo e Node no Windows do GitHub Actions com dados sintéticos. |
+| `tests/test_progress.py` | Progresso monotônico, respostas parciais e erros de gravação. |
 | `tests/test_auto_ultimate.py` | Testes com discos sintéticos, ZIPs, retomada e migração do co-op básico. |
 | `nightmare_install.py` | o instalador (só stdlib; janela Tk em PT-BR quando há Tk, senão terminal) |
 | `build_package.py` | gera o pacote a partir do stage do release (integração no build) |
@@ -39,8 +41,7 @@ troca falha, a versão anterior volta; uma instalação interrompida é arrumada
 
 Após a instalação, `launcher/nightmare_setup.py` procura imagens compatíveis nos caminhos
 configurados, em `data/discs`, em `Importar` e em `Downloads`. Cada imagem e o resultado
-passam por SHA-256. O status fica em `data/nightmare-setup.txt`, com detalhes de falhas
-em `data/nightmare-setup.log`. O instalador seleciona o Ultimate após a validação, inclusive ao atualizar uma instalação
+passam por SHA-256. O status fica em `data/nightmare-setup.txt`, com as etapas e erros em `data/nightmare-setup.log`. O instalador Windows acompanha a estimativa em `data/nightmare-progress.txt`. O instalador seleciona o Ultimate após a validação, inclusive ao atualizar uma instalação
 que usava outro preset. O launcher retoma automaticamente uma montagem pendente ao abrir.
 Depois de `ready`, trocar de preset pelo menu continua valendo nas próximas aberturas. Consulte [os formatos e regiões](../../README.md#preparar-o-ultimate-15-para-jogar-online).
 
