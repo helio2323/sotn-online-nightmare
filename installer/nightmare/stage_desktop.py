@@ -4,6 +4,7 @@ Only named files from the upstream release are used. Never point the packager
 at an installed game or at the directory containing a player's discs.
 """
 import argparse
+import subprocess
 from pathlib import Path
 from shutil import copy2, copytree, ignore_patterns
 
@@ -67,6 +68,10 @@ def stage(folder, release, runtime, wheels, core, node=None):
         for source in (ROOT/name).glob("*.py"):
             if not source.name.startswith("test_"):
                 add(source)
+    if core.suffix == ".dylib":
+        subprocess.run(["clang", "-O2", "-dynamiclib", "-arch", "arm64", "-mmacosx-version-min=13.0",
+                        "-framework", "CoreFoundation", "-framework", "IOKit", Path(__file__).with_name("nightmare_pad.c"),
+                        "-o", app/"launcher/nightmare_pad.dylib"], check=True)
     for name in ("launcher/assets", "launcher/ui"):
         copytree(ROOT/name, app/name, ignore=IGNORE)
     copytree(ROOT/"licenses", app/"LICENSES", dirs_exist_ok=True, ignore=IGNORE)

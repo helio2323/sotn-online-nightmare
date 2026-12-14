@@ -347,11 +347,26 @@ class Pads:
         from pygame._sdl2 import controller as sdl_controller
         self.sdl = sdl_controller
         sdl_controller.init()
+        self.wired = None
+        if sys.platform == "darwin" and Path(__file__).with_name("nightmare_pad.dylib").is_file():
+            try:
+                from nightmare_usb import Wired
+                self.wired = Wired()
+            except Exception:
+                logging.getLogger("launcher").exception("USB gamepad adapter unavailable")
         self.assign = list(assign)
         self.virtual = {}  # tests (launcher/uxdriver.py): instance id -> {name, pressed buttons}
         self.pad_maps = [pad_map(), pad_map()]  # each player's buttons (Your settings: issue 250)
         self.key_maps = [dict(KEYS[0]), dict(KEYS[1])]
         self.refresh()
+
+    def poll_usb(self):
+        if self.wired:
+            try:
+                self.wired.poll()
+            except Exception:
+                logging.getLogger("launcher").exception("USB gamepad adapter stopped")
+                self.wired = None
 
     def set_buttons(self, player, pad=None, keys=None):
         """A player's own buttons: {PlayStation button: SDL button name} and {button: key name}."""
@@ -768,6 +783,7 @@ class GameView:
     def ask_send(self):
         """Send the report, or keep it here?"""
         while True:
+            self.pads.poll_usb()
             for ev in pygame.event.get():
                 if self.display.handle(ev):
                     continue
@@ -859,6 +875,7 @@ class GameView:
                     ("report", "Report a problem (F9)"), ("menu", "Save and go back to the menu")]
             rows = [r for r in rows if r]
             items = self.pause_items = [text for _, text in rows]
+            self.pads.poll_usb()
             for ev in pygame.event.get():
                 if self.display.handle(ev):
                     continue
@@ -953,6 +970,7 @@ class GameView:
         if self.audio:
             self.audio.clear()
         while True:
+            self.pads.poll_usb()
             for ev in pygame.event.get():
                 if self.display.handle(ev):
                     continue
@@ -1041,6 +1059,7 @@ class GameView:
         result = "menu"
         while True:
             leave = None
+            self.pads.poll_usb()
             for ev in pygame.event.get():
                 if self.display.handle(ev):
                     continue
