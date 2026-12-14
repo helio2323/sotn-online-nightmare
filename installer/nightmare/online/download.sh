@@ -88,14 +88,14 @@ if [ "${1:-}" = --destino ] && [ -n "${2:-}" ] && [ "${3:-}" = --sim ]; then
     shortcuts "${4:-no}" || :
 elif command -v zenity >/dev/null && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
     dest=$(dialog --entry --title='Nightmare Edition • Linux' --width=520 \
-        --text='Pasta do Nightmare • 158 MB de download. Os saves serão preservados.\nNa primeira abertura, selecione seus discos.' --entry-text="$dest") || exit 0
+        --text='Pasta do Nightmare • 158 MB de download. Os saves serão preservados.\nDeixe seus discos de PS1, Saturn e PSP em Downloads (BIN, ISO ou ZIP).' --entry-text="$dest") || exit 0
     [ -n "$dest" ] || exit 0
     (install_package >"$work/log" 2>&1) &
     job=$!
     (while kill -0 "$job" 2>/dev/null; do
         bytes=$(wc -c <"$file" 2>/dev/null || echo 0)
         echo "$((bytes*95/size))"
-        if [ "$bytes" -ge "$size" ]; then echo '# Conferindo e instalando…'; fi
+        if [ "$bytes" -ge "$size" ]; then echo '# Instalando e preparando Ultimate 1.5. Pode levar alguns minutos…'; fi
         sleep 1
     done; echo 100) | dialog --progress --title='Nightmare Edition' --text='Baixando…' --no-cancel --auto-close || :
     if ! wait "$job"; then
@@ -104,11 +104,19 @@ elif command -v zenity >/dev/null && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; 
     make_link=no
     if dialog --question --text='Criar um atalho do Nightmare na área de trabalho?'; then make_link=yes; fi
     shortcuts "$make_link" || dialog --warning --text='Instalação concluída. Use o atalho na pasta do jogo.'
-    if dialog --question --text='Instalação concluída. Abrir o jogo agora?'; then
+    note=$(head -c 64 "$dest/data/nightmare-setup.txt" 2>/dev/null || :)
+    case "$note" in
+        ready) message="Ultimate 1.5 ativo. Use Join para entrar na partida." ;;
+        kept) message="Seleção mantida. Para trocar, use Preparar Ultimate 1.5 em Mods." ;;
+        missing*) message="Falta conferir ${note#missing }. Adicione em Importar." ;;
+        space) message="Libere 5 GB para montar o Ultimate." ;;
+        *) message="Instalado. Abra o jogo para terminar a configuração do Ultimate." ;;
+    esac
+    if dialog --question --no-markup --text="$message Abrir o jogo agora?"; then
         "$dest/jogar-sotn-nightmare.sh" >/dev/null 2>&1 &
     fi
 else
-    printf '\nNIGHTMARE EDITION  /  Linux x64\nDownload de 158 MB. Seus saves serão preservados.\nPasta [%s] ' "$dest"
+    printf '\nNIGHTMARE EDITION  /  Linux x64\nDownload de 158 MB. Deixe seus discos de PS1, Saturn e PSP em Downloads.\nPasta [%s] ' "$dest"
     read -r chosen
     dest=${chosen:-$dest}
     printf 'Instalar em "%s"? [s/N] ' "$dest"

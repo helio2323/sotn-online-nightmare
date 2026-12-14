@@ -7,6 +7,7 @@
 #include <shlobj.h>
 #include <commctrl.h>
 #include <stdio.h>
+#include <string.h>
 #include <wchar.h>
 #define DONE (WM_APP+1)
 #define UPDATE (WM_APP+2)
@@ -180,7 +181,7 @@ static LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM w,LPARAM l) {
         return 0;
     }
     if (msg==UPDATE) {
-        if (w==96) SetWindowTextW(label,L"Integridade confirmada. Instalando…");
+        if (w==96) SetWindowTextW(label,L"Instalando e preparando o Ultimate 1.5. Pode levar alguns minutos…");
         SendMessageW(bar,PBM_SETPOS,w,0);
         return 0;
     }
@@ -195,6 +196,30 @@ static LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM w,LPARAM l) {
         if (ready && SendMessageW(desk,BM_GETCHECK,0,0)==BST_CHECKED) {
             SetWindowTextW(label,shortcut()?L"Pronto! Abra Nightmare Edition na área de trabalho."
                 :L"Jogo instalado. Não foi possível criar o atalho. Use Abrir pasta.");
+        }
+        if (ready) {
+            wchar_t report[MAX_PATH];
+            swprintf(report,MAX_PATH,L"%ls\\data\\nightmare-setup.txt",dest);
+            FILE *file=_wfopen(report,L"rb");
+            char state[64]={0};
+            if (file) {
+                if (!fgets(state,sizeof state,file)) state[0]=0;
+                fclose(file);
+            }
+            if (!strncmp(state,"ready",5))
+                SetWindowTextW(label,L"Ultimate 1.5 ativo. Abra Nightmare Edition e use Join para entrar.");
+            else if (!strncmp(state,"missing ",8)) {
+                wchar_t msg[150];
+                swprintf(msg,150,L"Falta conferir:%ls%ls%ls. Coloque seus discos em Importar e abra o jogo.",
+                    strstr(state,"PS1") ? L" PS1" : L"", strstr(state,"Saturn") ? L" Saturn" : L"",
+                    strstr(state,"PSP") ? L" PSP" : L"");
+                SetWindowTextW(label,msg);
+            } else if (!strncmp(state,"kept",4))
+                SetWindowTextW(label,L"Seleção mantida. Para trocar, abra Mods e escolha Preparar Ultimate 1.5.");
+            else if (!strncmp(state,"space",5))
+                SetWindowTextW(label,L"Instalado. Libere 5 GB e abra o jogo para montar o Ultimate.");
+            else
+                SetWindowTextW(label,L"Instalado. Abra o jogo para terminar a configuração do Ultimate.");
         }
         EnableWindow(desk,!ready);
         EnableWindow(folder,!ready);EnableWindow(pick,!ready);EnableWindow(action,TRUE);
@@ -225,7 +250,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,LPWSTR args,int show) {
     control(L"STATIC",L"Pasta de instalação",0,24,101,470,22,0);
     folder=control(L"EDIT",dest,WS_BORDER|WS_TABSTOP|ES_AUTOHSCROLL,24,128,392,27,0);
     pick=control(L"BUTTON",L"Alterar…",WS_TABSTOP,426,126,102,30,1);
-    control(L"STATIC",L"Seus saves serão preservados. Na primeira abertura, selecione os seus discos de PlayStation, Saturn e PSP para montar o Ultimate.",0,24,169,506,43,0);
+    control(L"STATIC",L"Deixe seus discos de PS1, Saturn e PSP em Downloads (BIN, ISO ou ZIP). A montagem do Ultimate 1.5 é automática.",0,24,169,506,43,0);
     bar=control(PROGRESS_CLASSW,NULL,0,24,219,504,16,0);
     label=control(L"STATIC",L"O download começa quando você confirmar.",0,24,244,503,40,0);
     desk=control(L"BUTTON",L"Criar atalho na área de trabalho",WS_TABSTOP|BS_AUTOCHECKBOX,24,284,314,30,3);

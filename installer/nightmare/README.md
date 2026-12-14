@@ -1,12 +1,14 @@
 # Instalador do SOTN Online Nightmare (`installer/nightmare/`)
 
-Instalador desktop para macOS, Windows e Linux do pacote oficial de release do fork. Funciona
-100% offline com o pacote ao lado, usa o Python que vem no próprio pacote (o jogador não precisa de
-Python nem de pip) e segue o modelo do instalador Inno do upstream: tudo numa pasta só, uma
-atualização troca `app/` e `python/` e **nunca mexe em `data/`**.
+Instala a versão desktop no macOS, Windows ou Linux com o Python incluído no pacote.
+O pacote local permite instalar o aplicativo offline. A primeira preparação do Ultimate
+requer acesso à internet para obter a ferramenta verificada. A atualização troca `app/`
+e `python/`, mantendo os saves e os discos de `data/`.
 
 | Arquivo | Para quê |
 |---|---|
+| `nightmare_pad.c` | Adaptador USB do controle 3537:1040 no Mac, compilado na preparação do pacote. |
+| `tests/test_auto_ultimate.py` | Testes com discos sintéticos, ZIPs, retomada e preservação das escolhas. |
 | `nightmare_install.py` | o instalador (só stdlib; janela Tk em PT-BR quando há Tk, senão terminal) |
 | `build_package.py` | gera o pacote a partir do stage do release (integração no build) |
 | `instalar.sh` | inicializador macOS (copiado como `instalar.command`) e Linux |
@@ -35,8 +37,11 @@ plataforma. Também recusa instalar numa pasta com outra instalação (o SOTN Co
 com arquivos alheios. Tudo é conferido numa pasta temporária dentro do destino antes da troca; se a
 troca falha, a versão anterior volta; uma instalação interrompida é arrumada na próxima execução.
 
-Discos: nada muda no fluxo original. O pacote não traz nem baixa jogo; o launcher pede o
-`.cue + .bin` do próprio jogador na primeira vez.
+Após a instalação, `launcher/nightmare_setup.py` procura imagens compatíveis nos caminhos
+configurados, em `data/discs`, em `Importar` e em `Downloads`. Cada imagem e o resultado
+passam por SHA-256. O status fica em `data/nightmare-setup.txt`, com detalhes de falhas
+em `data/nightmare-setup.log`. Sem as três imagens, o jogador pode completar a preparação
+em **Versões e mods**. Consulte [os formatos e regiões](../../README.md#preparar-o-ultimate-15-para-jogar-online).
 
 ## Preparar o pacote local para desktop
 
@@ -67,7 +72,7 @@ A instalação interativa pede o destino no terminal. Um teste automatizado pode
 `--sem-gui --sim --destino "C:\Teste local"`. Para uma atualização, feche o jogo e use o mesmo destino.
 
  A pasta data do jogador
-fica fora do pacote. O jogo solicita os discos do jogador na primeira configuração. Para o Ultimate 1.5, a montagem baixa a ferramenta verificada do projeto e usa as imagens do jogador para PlayStation (EUA), Saturn (Japão) e PSP (EUA).
+fica fora do pacote. Para o Ultimate 1.5, a montagem baixa a ferramenta verificada do projeto e usa as imagens do jogador para PlayStation (EUA), Saturn (Japão) e PSP (EUA).
 
 ## Integração no build
 
@@ -112,7 +117,7 @@ depois de fechar o jogo.
 ## Testes (rodam no Mac, sem rede)
 
 ```sh
-python3 installer/nightmare/tests/test_nightmare_install.py -v
+python3 -m unittest discover -s installer/nightmare/tests -v
 ```
 
 Montam stages sintéticos (texto, sem jogo nem binário; o "Python do jogo" é um script que repassa ao

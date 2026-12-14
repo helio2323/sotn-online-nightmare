@@ -242,6 +242,8 @@ class UI:
         and ("hover", key). raw: also ("event", ev) for each. pixel: the mouse is on the pixel
         canvas (the screens in the game's style, launcher/ui)."""
         out = []
+        if self.pads:
+            self.pads.poll_usb()
         for ev in pygame.event.get():
             if raw:
                 out.append(("event", ev))
@@ -814,6 +816,9 @@ class Launcher:
             standing = library.standing(g)
             rows.append({"kind": "action", "key": g["id"], "label": library.name(g), "value": value(g["id"]), "colour": INK,
                          "hint": library.describe(g) + (f". {standing[0].upper() + standing[1:]}." if standing else ".")})
+        if paths.nightmare_install():
+            rows.append({"kind": "action", "key": "prepare", "label": "Preparar Ultimate 1.5", "value": "",
+                         "hint": "Downloads ou Importar"})
         rows.append({"kind": "action", "key": "new", "label": "New mod preset", "value": "",
                      "hint": "Choose mods, name it, and it's built."})
         return rows
@@ -838,6 +843,9 @@ class Launcher:
             sel = key
             row = rows[sel]
             did = row["key"]
+            if did == "prepare":
+                self.prepare_nightmare()
+                continue
             if did == "new":
                 self.preset_builder()
                 continue
@@ -1864,6 +1872,28 @@ class Launcher:
         self.settings.update(disc=str(cue), disc_source=str(copy), disc_patch=self.coop_patch_crc())
         save_settings(self.settings)
 
+    def prepare_nightmare(self):
+        """Retry after a player adds their own discs to Downloads or Importar."""
+        import nightmare_setup
+        save_settings(self.settings)
+        status = self.ui_wait("SOTN Ultimate 1.5", "Verificando discos e preparando o jogo. Aguarde.",
+                              lambda tick: nightmare_setup.run(lambda n, total, _: tick(n, total or 1), explicit=True))
+        if status == "ready":
+            self.settings.update(load_settings())
+            self.ui.message("Ultimate 1.5 ativo", "Nightmare Edition pronto para novos castelos.\nPara entrar em uma sala, use o codigo do anfitriao.")
+            return True
+        if status.startswith("missing "):
+            text = ("Falta uma copia compativel de " + status[8:] + ".\n"
+                    "PS1 EUA SLUS-00067 / Saturn JP T-9527G (2M)\n"
+                    "PSP EUA ULUS-10277. Use BIN, ISO ou ZIP.\n"
+                    "Coloque os arquivos em Importar e tente de novo.")
+        elif status == "space":
+            text = "Libere 5 GB no destino e tente de novo."
+        else:
+            text = "Confira a conexao e o espaco livre.\nVeja data/nightmare-setup.log e tente de novo."
+        self.ui.message("Ultimate pendente", text)
+        return False
+
     def wizard(self):
         ui = self.ui
         self.move_old_data()
@@ -1872,6 +1902,25 @@ class Launcher:
         if library.migrate(self.settings):  # the randomizer setting from before game discs
             save_settings(self.settings)
         self.update_disc()
+        if paths.nightmare_install() and not self.disc():
+            while True:
+                choice = ui.menu("Nightmare Edition", [
+                    ("Preparar Ultimate 1.5", "Verificar meus discos e ativar a versao online"),
+                    ("Abrir pasta Importar", "Coloque nesta pasta seus BIN, ISO ou ZIP"),
+                    ("Configurar manualmente", "Adicionar os discos individualmente"),
+                    ("Sair", "")],
+                    "Use suas copias em Downloads ou Importar.\nPS1 EUA  /  Saturn JP (2M)  /  PSP EUA")
+                if choice == 0:
+                    if self.prepare_nightmare():
+                        break
+                elif choice == 1:
+                    folder = paths.install_root() / "Importar"
+                    folder.mkdir(exist_ok=True)
+                    paths.open_folder(folder)
+                elif choice == 2:
+                    break
+                else:
+                    raise SystemExit
         if not self.disc() and not os.environ.get("COOP_OLD_WIZARD"):
             self.discs_screen(first_run=True)
         while not self.disc():
@@ -2908,6 +2957,12 @@ class Launcher:
         want = failed.theirs.get("mod")
         match = None if want is None else next((g for g in library.discs(self.settings) if library.describe(g) == want), None)
         if want is not None and not match:
+            if paths.nightmare_install() and want == "SOTN Ultimate v1.5":
+                if self.ui.confirm("Seu parceiro usa Ultimate 1.5",
+                                   "Usar seus discos em Downloads ou Importar?\nDepois, entre na sala novamente.",
+                                   yes="Preparar Ultimate", no="Voltar"):
+                    self.prepare_nightmare()
+                return True
             return False
         name = library.name(match)
         if not self.ui.confirm("Your partner is on another game disc", f"{failed}\nYou have it: {name}. Switch to it?",

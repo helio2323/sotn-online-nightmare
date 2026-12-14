@@ -170,7 +170,7 @@ def presets(m, rows, selected, default, preferred, current, latest):
             did = None if row["key"] == "plain" else row["key"]
             name = "Co-op básico" if not did else row["label"]
             label(s, "+  Criar versão" if did == "new" else name, 36, y + 5, 12, limit=193)
-            if did != "new":
+            if did not in ("new", "prepare"):
                 if did == current:
                     label(s, "CARREGADO", 236, y + 6, 10, PAPER)
                 if did == preferred:

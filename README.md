@@ -8,21 +8,35 @@
 
 ## Instalação
 
-Os instaladores da revisão 3 incluem o ícone da lua vermelha e permitem criar um atalho **Nightmare Edition** na Mesa ou na área de trabalho. No Linux, o arquivo baixado é um script. O ambiente gráfico escolhe o ícone desse tipo de arquivo.
+Os instaladores da revisão 4 incluem o ícone da lua vermelha e permitem criar um atalho **Nightmare Edition** na Mesa ou na área de trabalho. No Linux, o arquivo baixado é um script. O ambiente gráfico escolhe o ícone desse tipo de arquivo.
 
 | Sistema | Instalador interativo | Como abrir |
 | --- | --- | --- |
-| Windows 10 ou 11 x64 | [Nightmare-Windows.exe](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r3/Nightmare-Windows.exe) | Abra o executável e escolha a pasta. |
-| macOS 13 ou posterior · Apple Silicon | [Nightmare-Mac.zip](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r3/Nightmare-Mac.zip) | Descompacte e abra **Instalar Nightmare**. |
-| Linux x64 | [Nightmare-Linux.sh](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r3/Nightmare-Linux.sh) | Na pasta do arquivo, execute `sh Nightmare-Linux.sh`. Com Zenity há uma janela. Sem ele, use o terminal. |
+| Windows 10 ou 11 x64 | [Nightmare-Windows.exe](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r4/Nightmare-Windows.exe) | Abra o executável e escolha a pasta. |
+| macOS 13 ou posterior · Apple Silicon | [Nightmare-Mac.zip](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r4/Nightmare-Mac.zip) | Descompacte e abra **Instalar Nightmare**. |
+| Linux x64 | [Nightmare-Linux.sh](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r4/Nightmare-Linux.sh) | Na pasta do arquivo, execute `sh Nightmare-Linux.sh`. Com Zenity há uma janela. Sem ele, use o terminal. |
 
-O instalador baixa o pacote pela internet e confere o SHA-256 antes de executá-lo. Em uma atualização, feche o jogo e selecione a pasta anterior do **Nightmare**. Os saves ficam em `data/`. Mantenha uma cópia de segurança durante a beta. Os instaladores ainda não têm assinatura comercial. [Conferir os hashes dos instaladores](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r3/SHA256SUMS.txt).
+O instalador baixa o pacote pela internet e confere o SHA-256 antes de executá-lo. Em uma atualização, feche o jogo e selecione a pasta anterior do **Nightmare**. Os saves ficam em `data/`. Mantenha uma cópia de segurança durante a beta. Os instaladores ainda não têm assinatura comercial. [Conferir os hashes dos instaladores](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r4/SHA256SUMS.txt).
 
-Os arquivos dos jogos não acompanham o mod. Para montar o **SOTN Ultimate 1.5** pela primeira vez, use suas próprias imagens de *Symphony of the Night* de PlayStation (EUA), *Dracula X* de Saturn (Japão, T-9527G) e *The Dracula X Chronicles* de PSP (EUA, ULUS-10277). No Linux, tenha `curl`, `sha256sum` ou `shasum` e `unzip` ou `bsdtar`.
+### Preparar o Ultimate 1.5 para jogar online
+
+Antes de instalar, coloque suas três imagens em **Downloads** e reserve 5 GB livres. Os jogos ficam no seu computador. O assistente baixa o pacote do Nightmare e, na primeira montagem, a ferramenta do Ultimate. Ele valida cada imagem e confere o SHA-256 do resultado antes de ativar o preset em uma instalação nova.
+
+| Jogo | Edição para a montagem automática | Arquivo |
+| --- | --- | --- |
+| Symphony of the Night | PlayStation EUA · SLUS-00067 | Faixa 1 em `.bin` |
+| Dracula X | Saturn Japão · T-9527G (2M) | Faixa 1 em `.bin` |
+| The Dracula X Chronicles | PSP EUA · ULUS-10277 | `.iso` |
+
+Também aceitamos ZIP sem senha. Em **Downloads**, use nomes de ZIP que contenham Castlevania, Dracula, SOTN ou Akumajou. Na pasta **Importar** dentro da instalação, o nome do ZIP é livre. O assistente mantém os arquivos originais onde estavam. No Linux, tenha `curl`, `sha256sum` ou `shasum` e `unzip` ou `bsdtar`.
+
+**Se o menu mostra Co-op (no mods)**, entre em **Versões e mods → Preparar Ultimate 1.5**. Se faltar um arquivo compatível, coloque-o em **Importar** e repita a ação. Uma atualização preserva a seleção anterior. Se o preset já existe, escolha **SOTN Ultimate 1.5 → Usar em novos castelos**.
+
+**Quem cria a sala** seleciona **Story → Mod preset → SOTN Ultimate 1.5**, confere **Edition → Nightmare Edition** e confirma **Start**. **Quem entra** usa **Cooperativo online → Join** com o código do anfitrião. Se aparecer o aviso de discos diferentes, prepare o Ultimate e tente entrar outra vez. O controle de dificuldade Custom não ativa a edição.
 
 ### Música do menu
 
-A revisão 3 toca **Vampire Killer Remix 1**, tema do Underground Garden. Ao configurar o disco de Saturn, o jogo prepara a introdução e o trecho que se repete em `data/art/`. Sem essa faixa, o menu usa **Prayer**. Em Opções, use **Menu music** e **Menu volume** para desligar ou ajustar a música. As trilhas das fases continuam iguais.
+O menu toca **Vampire Killer Remix 1**, tema do Underground Garden. Ao configurar o disco de Saturn, o jogo prepara a introdução e o trecho que se repete em `data/art/`. Sem essa faixa, o menu usa **Prayer**. Em Opções, use **Menu music** e **Menu volume** para desligar ou ajustar a música. As trilhas das fases continuam iguais.
 
 ### Aviso do macOS
 
@@ -35,7 +49,7 @@ O aplicativo ainda não tem assinatura Developer ID nem notarização da Apple. 
 3. Para jogar online, usem a mesma versão, o mesmo preset e a mesma edição. A chave de 500 de ouro vale para o grupo inteiro.
 4. Na Biblioteca, compre **Chave Jardim**. Saia da loja e vá à estante à direita do livreiro. Reúna o grupo na sala e peça a quem controla a sala para segurar **↑** no arco verde.
 
-Partidas anteriores conservam as regras com que foram criadas. A Beta v0.1 corresponde à compilação interna `0.1.0-local10`. Os guias da compilação 9 continuam válidos para a campanha.
+Partidas anteriores conservam as regras com que foram criadas. A Beta v0.1 corresponde à compilação interna `0.1.0-local11`. Os guias da compilação 9 continuam válidos para a campanha.
 
 ## As novas áreas da Nightmare Edition
 

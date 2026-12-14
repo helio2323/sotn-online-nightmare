@@ -683,6 +683,22 @@ def instalar(pacote, destino, sha256_fixado=None, exigir_soma=True, aviso=None):
             raise
 
 
+def _preparar_ultimate(destino, plataforma, aviso):
+    script = destino / "app/launcher/nightmare_setup.py"
+    if not script.is_file():
+        return None
+    python = destino / ("python/python.exe" if plataforma == "windows" else "python/bin/python3")
+    aviso("Preparando Ultimate 1.5 com os discos locais. Pode levar alguns minutos.")
+    try:
+        (destino / "data/nightmare-setup.txt").unlink(missing_ok=True)
+        tarefa = subprocess.run([str(python), "-I", "-B", "-X", "utf8", str(script)],
+                                cwd=destino, capture_output=True, text=True, encoding="utf8", errors="replace",
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return tarefa.stdout.strip() if not tarefa.returncode else "error"
+    except OSError:
+        return "error"
+
+
 def _instalar_em(zf, manifesto, arquivos_zip, destino, plataforma, sha, nome_pacote, anterior, aviso):
     try:
         destino.mkdir(parents=True, exist_ok=True)
@@ -707,8 +723,9 @@ def _instalar_em(zf, manifesto, arquivos_zip, destino, plataforma, sha, nome_pac
         (destino / "data").mkdir(exist_ok=True)
     except OSError:
         pass
+    ultimate = _preparar_ultimate(destino, plataforma, aviso)
     aviso("Pronto.")
-    return {"destino": destino, "versao": manifesto["versao"],
+    return {"destino": destino, "versao": manifesto["versao"], "ultimate": ultimate,
             "anterior": (anterior or {}).get("versao"), "inicializador": inicializador}
 
 
@@ -841,8 +858,17 @@ def mensagem_final(resultado):
     if resultado["anterior"] is not None:
         linhas.append("Seus castelos, saves e discos (pasta data/) foram mantidos.")
     linhas.append(f"Para jogar, abra \u201c{resultado['inicializador']}\u201d nessa pasta.")
-    linhas.append("Na primeira vez, o launcher pede o seu próprio disco do jogo (.cue + .bin), como no "
-                  "SOTN Co-op: o instalador não traz nem baixa nenhum jogo.")
+    status = resultado.get("ultimate") or ""
+    if status == "ready":
+        linhas.append("SOTN Ultimate 1.5 ativo. Entre na sala do seu parceiro.")
+    elif status == "kept":
+        linhas.append("Sua seleção de versão foi mantida.")
+    elif status.startswith("missing "):
+        linhas.append("Discos ausentes ou incompatíveis: " + status[8:] + ". Coloque suas cópias na pasta Importar e abra o jogo.")
+    elif status == "space":
+        linhas.append("Libere 5 GB para montar o Ultimate e abra o jogo novamente.")
+    else:
+        linhas.append("Abra o jogo para configurar seus discos. Consulte data/nightmare-setup.log se a montagem falhar.")
     return "\n".join(linhas)
 
 

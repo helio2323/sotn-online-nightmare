@@ -16,7 +16,7 @@ def bundle(path, icons, game=False):
     binary.parent.mkdir()
     info = dict(CFBundleIdentifier="site.nightmare." + ("game" if game else "installer"),
                 CFBundleName=path.stem, CFBundleExecutable="Nightmare", CFBundleIconFile="Nightmare.icns",
-                CFBundlePackageType="APPL", CFBundleVersion="11", CFBundleShortVersionString="0.1.11",
+                CFBundlePackageType="APPL", CFBundleVersion="12", CFBundleShortVersionString="0.1.12",
                 LSMinimumSystemVersion="13.0", NSHighResolutionCapable=True)
     if game:
         info["LSUIElement"] = True

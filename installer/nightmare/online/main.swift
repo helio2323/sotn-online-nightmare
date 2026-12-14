@@ -19,7 +19,16 @@ final class Installer: NSObject, ObservableObject, NSWindowDelegate {
             let desk = desktop ? try FileManager.default.url(for: .desktopDirectory, in: .userDomainMask,
                                                              appropriateFor: nil, create: true) : nil
             _ = try Shortcuts.install(source: source, destination: URL(fileURLWithPath: directory), desktop: desk)
-            status = desktop ? "Instalado. Abra Nightmare Edition pelo atalho na Mesa." : "Instalação concluída."
+            let note = (try? String(contentsOfFile: directory + "/data/nightmare-setup.txt", encoding: .utf8))?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            switch note {
+            case "ready": status = "Ultimate 1.5 ativo. Use Join para entrar na partida."
+            case "kept": status = "Seleção mantida. Para trocar, use Preparar Ultimate 1.5 em Mods."
+            case "space": status = "Libere 5 GB e abra o jogo para montar o Ultimate."
+            case let value where value.hasPrefix("missing "):
+                status = "Falta conferir " + value.dropFirst(8) + ". Adicione em Importar e abra o jogo."
+            default: status = "Instalado. Abra o jogo para terminar a configuração do Ultimate."
+            }
         } catch {
             status = "Jogo instalado. Falha ao criar o atalho. Use Mostrar no Finder para abrir o jogo."
         }
@@ -38,7 +47,10 @@ final class Installer: NSObject, ObservableObject, NSWindowDelegate {
     }
     func progress(_ text: String) {
         output = String((output + text).suffix(1400))
-        if output.contains("Conferindo arquivos") {
+        if output.contains("Preparando Ultimate") {
+            status = "Preparando o Ultimate 1.5. Pode levar alguns minutos…"
+            fraction = 0.99
+        } else if output.contains("Conferindo arquivos") {
             status = "Conferindo os arquivos e instalando…"
             fraction = 0.97
         } else if output.contains("Conferindo SOTN") {
@@ -118,7 +130,7 @@ struct Panel: View {
                     Spacer()
                     Button("Alterar…") { model.pick() }.disabled(model.working || model.installed)
                 }
-                Text("O instalador preserva seus saves. Na primeira abertura, selecione os seus discos de PlayStation, Saturn e PSP para montar o Ultimate.").foregroundColor(.secondary).fixedSize(horizontal:false,vertical:true)
+                Text("Deixe seus discos de PS1, Saturn e PSP em Downloads (BIN, ISO ou ZIP). O instalador monta o Ultimate 1.5 e preserva seus saves.").foregroundColor(.secondary).fixedSize(horizontal:false,vertical:true)
                 Toggle("Criar atalho na Mesa", isOn: $model.desktop)
                     .disabled(model.working || model.installed)
                 ProgressView(value:model.fraction).tint(.mint)

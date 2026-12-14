@@ -5,6 +5,8 @@ The app players run: menus, castles, both games on screen and bug reports.
 | File | What it does |
 |---|---|
 | `app.py` | The player's app: first run, menus, lobby and starting games. |
+| `nightmare_setup.py` | Checks local images, builds and verifies Ultimate 1.5, and records the active preset. |
+| `nightmare_usb.py` | Connects the macOS wired pad reader to SDL for menus and gameplay. |
 | `archive.py` | Castles and their savestates. |
 | `assets/` | Icons and the bundled test castles. |
 | `bossrush.py` | Boss rush: loads the next boss when one falls. |
