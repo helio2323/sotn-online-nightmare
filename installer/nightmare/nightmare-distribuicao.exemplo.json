@@ -1,0 +1,5 @@
+{
+  "_comentario": "Opcional, para o futuro. Copie como nightmare-distribuicao.json ao lado do instalador e preencha os dois campos com o endereço https:// oficial do pacote e o SHA256 dele (do SHA256SUMS.txt do release). Sem os dois, o instalador só usa o pacote que estiver ao lado dele.",
+  "url": "",
+  "sha256": ""
+}
