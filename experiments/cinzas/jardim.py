@@ -1,6 +1,7 @@
 """Local, ephemeral solo Ash Garden on a disposable Ultimate Co-op game."""
 
 import emu
+from flor import Encounter
 import os
 import json
 import struct
@@ -14,7 +15,7 @@ states = next((base / "app/.env/savestates").glob("sotn_ultimate*"))
 assets = (
     here
     if (here / "tiles").exists()
-    else base.parent / "Planejamento/Jardim-das-Cinzas/Jardim-v2"
+    else base.parent / "Planejamento/Jardim-das-Cinzas/Jardim-v3"
 )
 data = json.loads((assets / "atlas.json").read_text())
 rooms = [data["test"], *data["rooms"]]
@@ -73,6 +74,21 @@ def stage(e, r):
     for x, y, k in r["platforms"]:
         for a in range(x, x + k):
             collision[y * w * 16 + a] = 0xE7
+
+    # Ramps are native 45 degree PSX floor types. Back each run with solid tiles
+    # so the foot sensors can cross the diagonal seams in both directions.
+    def fill(col, top, tile):
+        for row in range(top, h * 16):
+            collision[row * w * 16 + col] = tile if row == top else 3
+
+    for x, y, k in r.get("blocks", []):
+        for i in range(k):
+            fill(x + i, y, 3)
+    for x, y, k, sign in r.get("ramps", []):
+        for i in range(k):
+            fill(
+                x + i, y + (k - 1 - i if sign == 1 else i), 0x80 if sign == 1 else 0x83
+            )
     e.write_bytes(B + 0x2001, collision)
     # Use the room CLUT bank only. Preserve the HUD and player palettes.
     e.write_bytes(
@@ -141,19 +157,29 @@ class Garden:
         self.e = e
         self.seed = boot(e)
         self.harm = False
+        self.opened = set()
+        self.visited = set()
+        self.notice = ""
         self.load(1)
 
     def load(self, idx, x=None, y=None, keep=False):
         prev = self.e.snapshot()["hp"] if keep else 85
         self.idx = idx
+        self.visited.add(idx)
+        self.notice = ""
         self.room = rooms[idx]
         self.width, self.height = self.room["w"] * 256, self.room["h"] * 256
         if idx == 1 and x is None and y is None:
-            x, y = 104, 135
+            x, y = 66, 199
+        if x is None and idx in (6, 11, 3):
+            x = {6: 454, 11: 448, 3: 128}[idx]
+            y = {6: 455, 11: 199, 3: 199}[idx]
         spawn(self.e, self.seed, idx, x or 48, y)
         residents(self.e, self.room)
+        self.encounter = Encounter(self.e, assets, self.room)
         self.e.write(emu.SYMBOLS["g_Status"] + 0x23C + self.e.status_shift(), prev, "i")
         self.set_harm(self.harm)
+        self.wait_release = False
         self.lock = 16
         self.last_hit = ""
         self.grace = 0
@@ -177,19 +203,27 @@ class Garden:
                 if distance <= 34:
                     if abs(feet - offset) < 46 or self.height == 256:
                         doors["left" if side == "l" else "right"] = to
-                    elif feet >= offset + 46:
-                        # An optional ascent at the far wall for the high balcony.
-                        doors["up"] = to
-                    elif feet <= offset - 46:
-                        doors["down"] = to
             elif abs(x - offset) <= 40:
-                if side == "u":
+                if side == "u" and (self.height == 256 or feet <= 285):
                     doors["up"] = to
-                elif side == "d":
+                elif side == "d" and feet >= self.height - 80:
                     doors["down"] = to
+        for gate in self.room.get("links", []):
+            if abs(gate["x"] - x) <= 32 and abs(gate["y"] - feet) <= 38:
+                if gate["opens"] or gate["icon"] in self.opened:
+                    doors["up"] = gate["to"]
         return doors
 
     def hint(self):
+        if self.notice and self.lock:
+            return self.notice
+        for gate in self.room.get("links", []):
+            if (
+                abs(gate["x"] - self.e.snapshot()["world_x"]) <= 32
+                and not gate["opens"]
+                and gate["icon"] not in self.opened
+            ):
+                return "Atalho fechado • abra do outro lado, na sala %02d" % gate["to"]
         labels = {"up": "↑", "down": "↓", "left": "←", "right": "→"}
         options = self.exits()
         if options:
@@ -215,12 +249,32 @@ class Garden:
         return "       ".join(hints)
 
     def enter(self, to):
+        for gate in self.room.get("links", []):
+            if gate["to"] != to:
+                continue
+            target = next(k for k in rooms[to]["links"] if k["to"] == self.idx)
+            self.opened.add(gate["icon"])
+            self.load(to, target["x"], target["y"] - 25, True)
+            self.lock = 55
+            self.notice = "Atalho aberto • " + (
+                "espelhos" if gate["icon"] == "mirror" else "lápides"
+            )
+            self.wait_release = True
+            return
         side, off, _ = next(d for d in rooms[to]["doors"] if d[2] == self.idx)
         w, h = rooms[to]["w"] * 256, rooms[to]["h"] * 256
         if side in ("r", "l"):
             x, y = (w - 39 if side == "r" else 39), off - 25
         else:
             x, y = off, (h - 57 if side == "d" else 69)
+        if to == 11:
+            x, y = 450, 199
+        elif to == 6 and side == "u":
+            x, y = 50, 199
+        elif to == 3:
+            x, y = 128, 199
+        if to == 6 and self.idx == 12:
+            x, y = 467, 199
         self.load(to, x, y, True)
 
     def tick(self, pad=""):
@@ -234,12 +288,15 @@ class Garden:
             self.load(self.idx)
             return
         buttons = set(pad.split("+"))
-        if not self.lock and "cross" not in buttons:
+        if "up" not in buttons:
+            self.wait_release = False
+        if not self.wait_release and not self.lock and "cross" not in buttons:
             doors = self.exits()
             for direction in ("up", "down", "left", "right"):
                 if direction in doors and direction in buttons:
                     self.enter(doors[direction])
                     return
+        self.encounter.run(e, prev)
         e.step(1, pad)
         s = e.snapshot()
         if s["hp"] < prev["hp"]:
@@ -265,6 +322,7 @@ class Garden:
 def play(demo=False):
     import pygame as pg
     import gameview
+    import guia
 
     pg.display.init()
     pg.font.init()
@@ -272,22 +330,46 @@ def play(demo=False):
         (768, min(800, pg.display.get_desktop_sizes()[0][1] - 92)), pg.RESIZABLE
     )
     pg.display.set_caption(
-        "Nightmare   •   Jardim das Cinzas   |   Exploração sem dano"
+        "Nightmare   •   Jardim das Cinzas   |   Galerias e Lírio Voraz"
     )
     font = pg.font.SysFont("arial", 15, True)
     small = pg.font.SysFont("arial", 14)
     title = pg.font.SysFont("georgia", 19)
     pads = gameview.Pads()
-    from pygame._sdl2 import init_subsystem, INIT_AUDIO
 
-    init_subsystem(INIT_AUDIO)
-    audio = gameview.Audio()
+    # SDL mixer queue avoids holding the Python lock while a device callback exits.
+    class Sound:
+        def __init__(self):
+            self.data = bytearray()
+            self.chan = None
+            try:
+                pg.mixer.init(frequency=44100, size=-16, channels=2, buffer=512)
+                self.chan = pg.mixer.Channel(0)
+            except pg.error:
+                print("Saída de áudio indisponível.")
+
+        def push(self, chunk):
+            if self.chan is None:
+                return
+            self.data.extend(chunk)
+            if len(self.data) >= 5880 and not self.chan.get_queue():
+                snd = pg.mixer.Sound(buffer=bytes(self.data[:5880]))
+                del self.data[:5880]
+                self.chan.queue(snd)
+            if len(self.data) > 29400:
+                del self.data[:-5880]
+
+        def close(self):
+            pg.mixer.quit()
+
+    audio = Sound()
     frame = None
     clock = gameview.Pacer()
     last = set()
     with emu.Emu(cue, audio=True) as e:
         g = Garden(e)
         count = 0
+        opened_map = False
         while True:
             command = None
             for ev in pg.event.get():
@@ -305,6 +387,17 @@ def play(demo=False):
             buttons = set(pads.mask(0, pg.key.get_pressed()).split("+")) - {""}
             fresh = buttons - last
             last = buttons
+            if command == "tab" or "select" in fresh:
+                opened_map = not opened_map
+            if opened_map:
+                image = assets / "Jardim.png"
+                if not image.exists():
+                    image = (
+                        here.parents[1] / "launcher/assets/nightmare/cinzas/Jardim.png"
+                    )
+                guia.show(pg, screen, g, rooms, image)
+                clock.wait()
+                continue
             if command == "r" or "start" in fresh:
                 g.load(g.idx)
             elif command == "e" or "r1" in fresh:
@@ -345,6 +438,8 @@ def play(demo=False):
                 screen.blit(a, (x - a.get_width() if right else x, y))
 
             label(f"{g.idx:02}    {g.room['name']}", 14, 7, title, "#f1d195")
+            if g.encounter.text:
+                label(g.encounter.text, width // 2, 10, font, "#ffc17d")
             label(
                 f"{e.snapshot()['hp']} HP    •    Sem dano",
                 width - 14,
@@ -361,7 +456,7 @@ def play(demo=False):
                 "#f1d195" if g.exits() else "#c3b8db",
             )
             label(
-                "Direcional   Andar e entrar     •     Z / X do controle   Pular     •     Q E / L1 R1   Salas     •     R / Start   Reiniciar",
+                "Tab / Select   Mapa     •     Z   Pulo     •     X   Ataque     •     Q E / L1 R1   Salas     •     R / Start   Reiniciar",
                 12,
                 dh + 59,
                 small,
@@ -369,8 +464,19 @@ def play(demo=False):
             )
             pg.display.flip()
             count += 1
-            if demo and count == 65:
+            if demo and count == 96:
                 pg.image.save(screen, "explorar.png")
+                guia.show(
+                    pg,
+                    screen,
+                    g,
+                    rooms,
+                    assets / "Jardim.png"
+                    if (assets / "Jardim.png").exists()
+                    else here.parents[1]
+                    / "launcher/assets/nightmare/cinzas/Jardim.png",
+                )
+                pg.image.save(screen, "mapa-pausa.png")
                 audio.close()
                 return
             clock.wait()

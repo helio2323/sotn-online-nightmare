@@ -1,15 +1,21 @@
-# Jardim das Cinzas — exploração sem dano
+# Jardim das Cinzas · Galerias e Lírio Voraz
 
-Abra **Testar Jardim das Cinzas.command** na pasta Castlevania. Você começa no Vestíbulo das Raízes, na sala 01. Todos os personagens permanecem parados, sem dano nem recuo. A sala 00 é exclusiva da validação automatizada.
-
-Siga à direita até a sala 02. Logo depois de entrar, caminhe até a primeira abertura do teto e pressione para cima para ir à sala 03. Suba outra vez para chegar à fonte. O rodapé mostra o número das salas vizinhas. Ao se alinhar com uma passagem, você verá o nome do destino e a direção que deve pressionar. Nas salas altas, as setas para cima ou para baixo na parede lateral também permitem alcançar saídas de outro andar.
+Abra **Testar Jardim das Cinzas.command** no SSD. O protótipo inicia no Vestíbulo (01) com 85 HP. A campanha e os arquivos de save ficam intactos.
 
 | Ação | Teclado | Controle |
 |---|---|---|
-| Andar e passar de sala | Setas | Direcional |
+| Andar e usar passagens | Setas | Direcional |
 | Pular | Z | Botão inferior |
-| Atalho de sala | Q ou E | L1 ou R1 |
-| Recomeçar a sala | R | Start |
-| Encerrar | Esc | Fechar a janela |
+| Atacar | X | Botão esquerdo |
+| Abrir o mapa de pausa | Tab | Select |
+| Testar outra sala | Q / E | L1 / R1 |
+| Reiniciar sala | R | Start |
+| Sair | Esc | Fechar janela |
 
-O protótipo local usa cópias temporárias de um estado do Laboratório do Ultimate Co-op 1.5. As 12 salas internas estão conectadas. A troca de sala reinicia a simulação local e o áudio. As saídas para o castelo, o mapa interno, os enigmas, o combate, o salvamento e o multiplayer ainda estão fora do teste. O disco e os saves da campanha ficam intactos.
+## Três percursos para experimentar
+
+1. **Vestíbulo → Galeria**. Aguarde o disparo e dê um passo para o lado. Pule até a flor e ataque quando ela recuar para morder. A barra superior mostra se houve toque. O HP permanece intacto. Na Galeria, experimente passar sob a ponte e depois voltar por cima.
+2. **Poço → Fonte → Pátio**. Na primeira abertura da Galeria, pressione ↑ e repita no poço. Siga à esquerda na Fonte. Suba a escadaria do Pátio andando à esquerda. No alto, salte para a varanda da direita. Pressione ↑ junto às correntes para alcançar o Campanário ou cruze a varanda até a sala 12. A lápide depois da Jardineira abre a volta à sala 02 com ↑.
+3. **Campanário → Estufa → Viveiro**. Suba a escadaria à direita, atravesse a Estufa e use ↓ entre as correntes do Portão. Desça novamente no Corredor dos Reflexos. No fundo do Viveiro, ative o espelho com ↑ para abrir a volta à Fonte.
+
+O mapa acompanha a sessão. Visitas e atalhos se perdem ao fechar. O jogo usa uma cópia temporária do estado de teste do Laboratório do Ultimate Co-op. As demais criaturas estão paradas. As conexões externas, os enigmas da campanha, o salvamento e a sincronização entre jogadores continuam fora do protótipo.
