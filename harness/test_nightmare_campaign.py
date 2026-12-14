@@ -628,6 +628,13 @@ def test_lab(n, out):
             s.step(65)
             _, room, slot, *_ = TARGETS[card]
             travel(s, s.games, 12, room//8, x, y, 250)
+            if n == 3 and card == 10:
+                # Count from the first shared warning frame. A warp may
+                # finish on different frames across machines.
+                for _ in range(36):
+                    if all(g.read(g.entity(slot+1)+86, "<H") == 37 for g in s.games):
+                        break
+                    s.step(1)
             enemy = ENCOUNTERS[card][3][n-1][0][0]
             _, hp, atk = next(row for row in UNITS.values() if row[0] == enemy)
             for g in s.games:
