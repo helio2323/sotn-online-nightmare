@@ -6,6 +6,8 @@ Headless SOTN games for testing, plus the tests that drive them.
 | File | What it does |
 |---|---|
 | `nightmare.py` | Nightmare Edition campaign scaling, once per worker with the player’s Ultimate 1.5 disc. |
+| `nightmare_art.py` | Read guest frames from the local disc into the stage renderer. |
+| `nightmare_visitors.py` | Visiting enemies with host-directed movement and native collision. |
 | `nightmare_native.py` | Guarded room spawns, sprite pages and solo volley logic for Ultimate actors in their own stage. |
 | `nightmare_v5.py` | Approved normal-castle encounter parties, stats and choreography. |
 | `test_nightmare_campaign.py` | V5 checks on one, two and three cores, including native actors and the Normal Version control. |

@@ -10,6 +10,7 @@ from link.mailbox import BUILD_ULTIMATE, COOP_PARTNERS, ROLE_GUEST, IN_PLAY
 from link.portraits import track, _span
 from nightmare_v5 import ENCOUNTERS
 from nightmare_native import NativeRooms
+from nightmare_visitors import Visitors
 
 DEFS = 0x800A8544
 API_DEFS = 0x8003C808
@@ -51,6 +52,7 @@ class Campaign:
     def __init__(self, disc):
         self.disc = disc
         self.rooms = NativeRooms()
+        self.visitors = Visitors(disc)
         self.base = self.last = self.key = None
 
     def tick(self, e, mailbox):
@@ -63,6 +65,7 @@ class Campaign:
         self.rooms.tick(e, me, size)
         if not me.flags & IN_PLAY or me.stage != e.read("g_StageId", "<H"):
             return
+        self.visitors.tick(e, mailbox, me, size)
         active = me.stage in NORMAL and size <= 3
         if self.base is None:
             if not active:

@@ -128,6 +128,48 @@ def test_resident(n, out):
             print("Resident", card, n, "players, slot", slot, "enemy", enemy, "OK", flush=True)
 
 
+def test_duelist(out, bypass):
+    # Two independent character inputs. No damage/HP injection, time skips
+    # or room commands during combat or passage.
+    with Session(ultimate_disc(), ("nz0", "nz0")) as s:
+        setup(s.games)
+        s.step(65)
+        x, wait = (1334, 263) if bypass else (1384, 240)
+        travel(s, s.games, 65, 2, x, 154, wait)
+        for g in s.games:
+            assert_actor(g, 111, 246, 30)
+            assert_actor(g, 175, 64, 30)
+        if bypass:
+            s.step(32, ("right+cross",) * 2)
+            for g in s.games:
+                g.screenshot().save(out / f"passage-{g.name}.png")
+            s.step(16, ("right+cross",) * 2)
+            s.step(140, ("right",) * 2)
+            for g in s.games:
+                assert g.mailbox("self_presence").x > 1580 and g.snapshot()["hp"] == 85
+                assert_actor(g, 111, 246, 30)
+            print("NO3 02, two players jumped past the live duelist unharmed", flush=True)
+        else:
+            for tick in range(72):
+                pad = ("left+" if 41 <= tick < 70 else "") + "down"
+                if tick % 3 == 0:
+                    pad += "+square"
+                s.step(4, (pad, pad))
+                if tick in (2, 15, 39, 55):
+                    for g in s.games:
+                        g.screenshot().save(out / f"duel-{tick}-{g.name}.png")
+                        if tick == 15:
+                            assert 0 < g.read("g_Entities", "<h", 128*188+62) < 246
+                            assert 0 < g.snapshot()["hp"] < 85
+            for g in s.games:
+                assert not any(slot in (128, 129) for slot, *_ in actors(g))
+            print("NO3 02, Grave Keeper hit both clients and was defeated, both slots cleared", flush=True)
+        travel(s, s.games, 10, 9, 123, 171, 265)
+        for g in s.games:
+            assert_actor(g, 111, 246, 30)
+            assert g.read("g_api", "<I", 20) == 0x8018002c
+
+
 def test_sources():
     # No substitutions in Normal. Check the exact live source actor first,
     # including the limbs/parts that share IDs with their parents.
@@ -197,6 +239,8 @@ if __name__ == "__main__":
         test_combat(size, out)
     for size in (2, 3):
         test_resident(size, out)
+    test_duelist(out, True)
+    test_duelist(out, False)
     test_normal()
     test_rejoin()
     test_sources()
