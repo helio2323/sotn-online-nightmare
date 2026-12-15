@@ -26,6 +26,7 @@ DIMENSIONS = {1: (48, 40), 2: (56, 64)}
 for area in range(1, 5):
     for slot, size in enumerate(((48, 40), (56, 64), (48, 48), (80, 80))):
         DIMENSIONS[area*4 + slot] = size
+DIMENSIONS.update({20 + zone: (80, 80) for zone in range(4)})
 
 
 @cache

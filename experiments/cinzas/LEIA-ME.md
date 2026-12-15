@@ -62,3 +62,19 @@ A primeira derrota fecha a Jardineira em uma rosa por 126 quadros. O botão é i
 A Chuva de Rosas marca três pontos fixos. Saia das marcas e espere a terceira flor atingir o chão para se aproximar. O contato com o corpo continua causando dano, inclusive durante a coroa a 25% da segunda barra.
 
 Use a mesma revisão de desenvolvimento em todos os computadores da sala. A edição anterior desconhece os novos estados e desenhos.
+
+## Contato e segunda vida
+
+Nas cinco alas, o corpo de um inimigo vivo pode tirar HP mesmo entre golpes. O dano fica suspenso no elevador e durante a transformação. No treino do Jardim, H ou L2 alterna o dano de corpo e de ataques juntos.
+
+Cada chefe retorna uma vez, com dois terços do HP da primeira vida, arredondados para baixo. A proporção vale para um, dois ou três jogadores e para os dois castelos. A vitória e a recompensa só contam após a segunda derrota.
+
+| Ala | Segunda forma | Como desviar |
+| --- | --- | --- |
+| Jardim das Cinzas | Rainha dos Espinhos | Saia das marcas da chuva de rosas. |
+| Arquivo das Molduras | Devorador de Telas | Abaixe-se na primeira passagem e salte na volta. |
+| Aqueduto dos Afogados | Leviatã Afogado | Saia do centro e volte depois da primeira coluna de água. |
+| Aldeia sem Amanhã | Colosso de Bronze | Espere o punho descer para saltar a onda. |
+| Observatório do Eclipse | Serafim do Eclipse | Saia da coluna e abaixe-se sob a faixa horizontal. |
+
+No cooperativo, use a mesma versão do aplicativo nos dois computadores. O disco Ultimate 1.5 existente continua válido.

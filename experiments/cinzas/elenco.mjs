@@ -1,12 +1,12 @@
-// Pack ten original 4x4 concept sheets into PS1 CLUTs and eight keys per actor.
+// Pack twelve original 4x4 concept sheets into PS1 CLUTs and eight keys per actor.
 // Run from any directory with the external art directory as the argument.
 import {execFileSync} from 'node:child_process'
 import {readFileSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
-const sheets=['jardim','guardas','arquivo','rio','coral','igreja','astro','engrenagem','chefes','eclipse']
+const sheets=['jardim','guardas','arquivo','rio','coral','igreja','astro','engrenagem','chefes','eclipse','retorno1','retorno2']
 // Source pair order -> bestiary index. #3 has its own streaming sheet.
-const ids=[0,1,2,4,5,6,8,9,10,12,13,14,16,17,18,7,11,15,19,19]
+const ids=[0,1,2,4,5,6,8,9,10,12,13,14,16,17,18,7,11,15,19,19,20,21,22,23]
 const sizes=[[64,56],[48,40],[56,64],[0,0],[48,40],[56,64],[48,48],[80,80]]
 const tile=name=>new URL('tiles/'+name,import.meta.url)
 const distance=(a,b)=>a.reduce((s,c,i)=>s+(b[i]-c)**2,0)
@@ -93,7 +93,7 @@ function split(path) {
     return keys
 }
 function pack(group,id) {
-    const [width,height]=sizes[id<=3?id:4+id%4]
+    const [width,height]=sizes[id>=20?7:id<=3?id:4+id%4]
     const scale=Math.min(...group.map(k=>Math.min((id===0?43:width-2)/(k.r-k.l+1),(id===0?40:height-2)/(k.b-k.t+1))))
     const frames=group.map(({points,l,r,t,b},n)=>{
         const bins=Array.from({length:width*height},()=>[])

@@ -49,6 +49,13 @@ a single body pose with movement, facing, light or particle changes. A frame
 in the timeline is a simulation tick, not necessarily a distinct drawing.
 The roster, attacks and HP are independent of any playthrough or disc.
 
+All five bosses now have two lives. The second uses two thirds of the scaled
+maximum HP, rounded down. The four outer wings store the second form in the
+high bit of the replicated frame byte. The pose record keeps its original
+size. Both peers must use the updated client to decode it. Only the final
+defeat awards the seal. The native damage bit applies to the body as well
+as the attack, except during lifts, revivals and harmless practice.
+
 ### In-core checks
 
 In the Ultimate test environment, `harness/test_nightmare_garden.py` checks

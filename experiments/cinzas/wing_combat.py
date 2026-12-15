@@ -6,7 +6,7 @@ from struct import Struct, iter_unpack, pack_into
 
 from . import mechanisms, ritual, wings
 from .combat import box
-from .garden_moves import Rect
+from .garden_moves import Rect, second_life
 from .scene import Scene, install
 
 # Flier, keeper, boss, ranged. Each row is one wing.
@@ -18,7 +18,8 @@ STATS = (
 )
 FRAMES = {1: (40, 38, 0), 2: (52, 58, 38), 4: (46, 48, 96), 3: (80, 80, 144)}
 STATE = Struct("<BhhbHhhBB4h")
-IDLE, WARNING, STRIKE, DEAD = range(4)
+IDLE, WARNING, STRIKE, DEAD, REBIRTH = range(5)
+REBIRTH_TICKS = 108
 
 
 def stats(zone, kind, size, reverse):
@@ -69,6 +70,7 @@ class Fighter:
     pose: int = IDLE
     frame: int = 0
     rect: Rect = EMPTY
+    reborn: bool = False
 
     def encode(self):
         return STATE.pack(
@@ -80,19 +82,86 @@ class Fighter:
             self.target,
             self.height,
             self.pose,
-            self.frame,
+            self.frame | (self.reborn << 7),  # reuse the spare bit in the network pose
             *self.rect,
         )
 
     @classmethod
     def decode(cls, raw):
         k, x, y, d, t, tx, ty, pose, frame, *r = STATE.unpack(raw)
-        return cls(k, x, y, d, t, tx, ty, pose, frame, Rect(*r))
+        return cls(k, x, y, d, t, tx, ty, pose, frame & 127, Rect(*r), bool(frame & 128))
+
+    def body(self):
+        if self.pose in (DEAD, REBIRTH):
+            return None
+        w, h = ((0, 0), (26, 28), (26, 50), (46, 66), (28, 32))[self.kind]
+        if self.reborn:
+            w, h = 48, 52
+        return Rect(self.x - w // 2, self.y - h, w, h)
+
+    def fall(self):
+        self.pose = REBIRTH if self.kind == 3 and not self.reborn else DEAD
+        self.timer, self.frame, self.rect = 0, 0, EMPTY
+
+    def second_attack(self, zone, width, players, reverse):
+        """Lock the target once per combination. All timing comes from the pose."""
+        self.timer += 1
+        idle = 42 if reverse else 54
+        if self.timer < idle:
+            px, py = min(players, key=lambda p: abs(p[0] - self.x))
+            self.facing = 1 if px > self.x else -1
+            if abs(px - self.x) > 112:
+                self.x += self.facing * (2 if reverse else 1)
+            self.target, self.height = px, py
+            return
+        prep = 26 if reverse else 34
+        duration = (34, 16, 48, 20)[zone]
+        passes = (2, 3, 1, 2)[zone]
+        beat, t = divmod(self.timer - idle, prep + duration)
+        if beat >= passes:
+            self.pose, self.timer, self.frame = IDLE, 0, 0
+            return
+        t -= prep
+        self.pose = WARNING if t < 0 else STRIKE
+        self.frame = 1 if t < 0 else 2 if t < duration // 2 else 3
+        d = self.facing
+        if zone == 0:
+            # A high sweep leaves the ground clear, then returns at ankle height.
+            y = 206 if beat else 174
+            left = self.x - (204 if d < 0 else 0)
+            if t < 0:
+                self.rect = Rect(left, y, 204, 16)
+            else:
+                progress = (duration - 1 - t if beat else t) * 168 // (duration - 1)
+                self.rect = Rect(left + (progress if d > 0 else 168 - progress), y, 36, 16)
+        elif zone == 1:
+            # Three geysers, no tracking after the first warning.
+            x = min(width - 24, max(24, self.target + (0, 68, -68)[beat] * d))
+            h = 134 if t < 0 else min(134, (t + 1) * 28)
+            self.rect = Rect(x - 22, 224 - h, 44, h)
+        elif zone == 2:
+            # The slam sends a low wave down the floor.
+            if t < 0:
+                self.rect = Rect(self.x - (232 if d < 0 else 0), 201, 232, 23)
+            else:
+                self.rect = Rect(self.x + d * (22 + 4 * t) - 22, 201, 44, 23)
+        else:
+            # First the column, then a crossing ray that leaves room underneath.
+            self.rect = (Rect(self.target - 108, 170, 216, 18) if beat
+                         else Rect(self.target - 18, 36, 36, 188))
 
     def step(self, zone, width, home, time, players, phase, reverse, patrol=None):
         if self.pose == DEAD:
             return
         self.rect = EMPTY
+        if self.pose == REBIRTH:
+            self.timer += 1
+            if self.timer >= REBIRTH_TICKS:
+                self.reborn, self.pose, self.timer = True, IDLE, 0
+            return
+        if self.reborn:
+            self.second_attack(zone, width, players, reverse)
+            return
         k = self.kind
         speed = 2 if reverse or phase else 1
         if self.pose == IDLE:
@@ -194,6 +263,19 @@ class Fighter:
         if self.pose == DEAD:
             return
         index = (zone+1)*4 + (1, 2, 4, 3).index(self.kind)
+        if self.pose == REBIRTH:
+            t = self.timer
+            x, y = self.x - scene.x, self.y - scene.y
+            if t < 49:
+                scene.figure(index, 6 if t < 14 else 7, x, y, self.facing > 0, 144 - t * 3)
+            elif t >= 59:
+                key = 7 if t < 76 else 4 if t < 94 else 3
+                scene.figure(20 + zone, key, x, y, self.facing > 0, min(208, (t - 58) * 6))
+            for side in (-1, 1):
+                scene.sparks(x + side * abs(54 - t) // 2, y - 9, True)
+            return
+        if self.reborn:
+            index = 20 + zone
         # Fixed cadence from the replicated timer/pose. A moving actor
         # brakes, coils, extends and follows through before the next step.
         if self.pose == IDLE:
@@ -222,6 +304,15 @@ class Fighter:
                         height=7,
                         light=light,
                     )
+            elif self.reborn:
+                if zone == 1 or (zone == 3 and h > w):
+                    scene.quad(x, y, 112, 100, 32, 80, width=w, height=h, light=198)
+                    scene.sparks(x + w // 2, y + 25, True)
+                else:
+                    for dx in range(0, w, 24):
+                        scene.quad(x + dx, y, 212, (41, 0, 0, 82)[zone], 40, 40,
+                                   pal=-1, page=12, width=min(32, w-dx), height=h,
+                                   flip=self.facing > 0, light=194)
             elif self.kind == 3 and zone == 3:
                 scene.quad(x, y, 112, 100, 32, 80, width=w, height=h, light=188)
             elif self.kind == 3 and zone == 0:
@@ -407,10 +498,11 @@ class Ensemble:
         for j, actor in enumerate(self.actors):
             a = e.entity(88 + 2 * j)
             hp = e.read(a + 62, "h")
-            if hp <= 0 or e.read(a + 52) & 256:
-                actor.pose = DEAD
-                if actor.kind == 3:
+            if actor.pose not in (DEAD, REBIRTH) and (hp <= 0 or e.read(a + 52) & 256):
+                actor.fall()
+                if actor.kind == 3 and actor.pose == DEAD:
                     self.seals |= wings.AWARDS[self.zone]
+            rising = actor.pose == REBIRTH
             if not lift:
                 actor.step(
                     self.zone,
@@ -422,13 +514,11 @@ class Ensemble:
                     self.reverse,
                     patrol=self.patrols[j],
                 )
-            w, h = ((0, 0), (26, 28), (26, 50), (46, 66), (28, 32))[actor.kind]
-            body = (
-                Rect(actor.x - w // 2, actor.y - h, w, h)
-                if actor.pose != DEAD
-                else None
-            )
-            box(e, a, body, ox, oy, 0x22)
+            if rising:
+                # Keep the synchronized slot alive, but harmless until fully risen.
+                e.write(a + 52, e.read(a + 52) & ~256, "<I")
+                e.write(a + 62, second_life(self.maximum[j]) if actor.reborn else 0, "<h")
+            box(e, a, actor.body(), ox, oy, 0x22 | int(harm and not lift))
             box(
                 e,
                 a + 188,

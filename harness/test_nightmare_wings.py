@@ -62,6 +62,23 @@ def movement(reverse):
     print("PASS", reverse, "keeper patrol bounds, idle timer saturation and continuous dives")
 
 
+def finish_both_lives(s, g, run, zone):
+    slot = g.entity(88)
+    hp = g.read(slot + 62, "h")
+    award = wings.AWARDS[zone]
+    g.write(slot + 62, -1, "h")
+    g.write(slot + 52, g.read(slot + 52) | 256, "I")
+    s.step(4)
+    assert not run.seals & award
+    assert not g.read(slot + 60, "H") and not g.read(slot + 248, "H")
+    s.step(wing_combat.REBIRTH_TICKS)
+    assert not run.seals & award and g.read(slot + 62, "h") == hp * 2 // 3
+    assert g.read(slot + 60, "H") & 1
+    g.write(slot + 62, 0, "h")
+    s.step(5)
+    assert run.seals & award
+
+
 def verify(reverse):
     stage = 34 if reverse else 2
     with OnlineSession(
@@ -103,8 +120,7 @@ def verify(reverse):
                 at(i, 342)
                 s.step(98)
                 g.screenshot().save(out / f"boss{stage}-{i}.png")
-                g.write(g.entity(88) + 62, 0, "h")
-                s.step(3)
+                finish_both_lives(s, g, run, r["zone"])
                 assert run.seals & wings.AWARDS[r["zone"]]
         print("seals", stage, hex(run.seals), flush=True)
         count = 0
@@ -217,30 +233,71 @@ def evade(walk, zone, boss, distance, face, x, wounded):
     """Use only the pad. Save enough time after a sword swing to dodge the tell."""
     delay = (144 if zone == 1 else 105) - (15 if wounded else 0)
     prep = 25 if wounded else 34
+    if boss.reborn:
+        if boss.pose == wing_combat.IDLE:
+            if boss.timer < 26 or (abs(distance) > 48 and boss.timer < 49) or zone == 3:
+                return False
+            walk(3)
+        elif zone == 1:
+            # Retreat from the first mark, then reuse the middle lane.
+            away = "left" if boss.facing < 0 else "right"
+            if boss.timer < 104:
+                walk(3, away if abs(x - boss.target) < 40 else "")
+            elif boss.timer < 154:
+                walk(3, face if abs(distance) > 50 else "")
+            else:
+                return False
+        elif zone in (0, 2):
+            if zone == 0 and boss.timer < 122:
+                walk(3, "down")
+            elif boss.timer < (146 if zone == 0 else 78):
+                walk(2)
+            elif boss.pose == wing_combat.WARNING:
+                walk(39, "cross")
+                walk(14)
+            else:
+                walk(3)
+        elif boss.rect.x - 12 <= x <= boss.rect.x + boss.rect.w + 12:
+            if boss.rect.h <= 20:
+                walk(4, "down")
+            else:
+                walk(5, "left" if face == "right" else "right")
+        else:
+            walk(3)
+        return True
     if boss.pose == wing_combat.IDLE:
-        if boss.timer < delay - 32 or abs(distance) >= 130:
+        if boss.timer < delay - (21, 24, 25, 21)[zone] or (zone != 1 and abs(distance) > 44):
             return False
         walk(2)
     elif zone == 1:
         if boss.pose == wing_combat.STRIKE:
-            walk(7, face)
-        elif boss.timer > prep - 14:
-            walk(32, "cross+" + face)
-            walk(10, face)
-        else:
+            walk(5, face)
+        elif boss.timer >= prep - (18 if abs(distance) < 96 else 10):
+            walk(26, "cross")
             walk(4)
+            walk(19, "cross+" + face)
+            walk(12, face)
+        else:
+            walk(1)
     else:
-        direction = "left" if boss.target > 384 else "right"
+        if zone == 0 and abs(distance) > 45 and abs(boss.x - boss.target) > 136:
+            walk(5, face)
+            return True
+        direction = "left" if face == "right" else "right"
         delta = abs(boss.target - x)
-        if delta > (90 if zone == 0 else 72):
+        if zone in (0, 2) and boss.pose == wing_combat.STRIKE and boss.timer - prep >= (36 if zone == 0 else 34):
+            walk(20, face + "+cross")
+            walk(17, "cross")
+            walk(19)
+        elif delta >= (84, 0, 61, 38)[zone]:
             walk(7)
-        elif boss.pose == wing_combat.WARNING and delta < 15 and zone != 3:
+        elif boss.pose == wing_combat.WARNING and delta < 15 and zone in (0, 2):
             if boss.timer < prep - 14:
                 walk(2)
             else:
-                walk(40, direction + "+cross")
+                walk(25, direction + "+cross")
         else:
-            walk(6, direction)
+            walk(2, direction)
     return True
 
 
@@ -295,19 +352,48 @@ def go(n, reverse, zone, combat=False, route=False, levelled=False):
                     game.snapshot(),
                 )
             frame(i)
-            print("room", n, reverse, i, pos(), hex(seals()), flush=True)
+            print("room", n, reverse, i, pos(), g.snapshot()["hp"], hex(seals()), flush=True)
 
         def move(x, i, tol=14):
-            for _ in range(160):
+            for step in range(160):
                 if idx() != i:
                     return
                 d = x - pos()
                 if abs(d) < tol:
                     return
                 pad = "left" if d < 0 else "right"
-                jump = _ % 11 in (5, 6) and _ > 11 and abs(d) > 86
+                # Fight ground enemies blocking the route instead of pushing through.
+                if levelled and zone == 1 and i == 22 and 108 <= pos() <= 137:
+                    walk(33, "right+cross")
+                    walk(7, "right")
+                    walk(20, "right+cross+square")
+                    walk(23, "right")
+                    continue
+                engaged = False
+                for j, (kind, _, _) in enumerate((REVERSE if reverse else NORMAL)[i]["enemies"]):
+                    slot = g.entity(88 + 2*j)
+                    dx = g.read(slot + 121, "h") - pos()
+                    dy = g.read(slot + 123, "h") - g.snapshot()["world_y"] - 25
+                    if (levelled and zone == 1 and i in (21,23,25,26,27) and kind in (2,4)
+                            and 52 < abs(dx) < 85 and d * dx > 0 and abs(d)>100):
+                        engaged = True
+                        walk(29, pad + "+cross")
+                        walk(8, pad)
+                        walk(27, pad + "+cross")
+                        walk(24, pad)
+                        break
+                    if (kind in (2, 4) and g.read(slot + 62, "h") > 0
+                            and 0 < dx * (1 if d > 0 else -1) <= 50 and abs(dy) < 32):
+                        engaged = True
+                        walk(2, pad)
+                        walk(4, "square")
+                        walk(15)
+                        break
+                if engaged:
+                    continue
+                jump = step % 11 in (5, 6) and step > 11 and abs(d) > 86
                 if levelled and zone != 1:
-                    jump = _ % 7 in (1, 2, 3) and abs(d) > 80
+                    jump = step % 7 in (1, 2, 3) and abs(d) > 80
                 if jump:
                     pad += "+cross"
                 walk(max(1, min(abs(d) // 2, 14)), pad)
@@ -359,29 +445,52 @@ def go(n, reverse, zone, combat=False, route=False, levelled=False):
 
             start = hp()
             print("boss", start, flush=True)
-            for q in range(1450):
-                if hp() <= 0 or seals() & (8 << ((i - 13) // 8 * 4)):
+            for q in range(3800):
+                if seals() & (8 << ((i - 13) // 8 * 4)):
                     break
+                if hp() <= 0:
+                    walk(5)
+                    continue
                 x = g.read(g.entity(88) + 121, "h")
                 d = x - pos()
                 face = "right" if d > 0 else "left"
-                if levelled and evade(walk, zone, g.w.campaign.portal.run.combat.actors[0],
-                                     d, face, pos(), hp() * 2 <= start):
+                if not levelled:
+                    # The entry fixture uses a shorter blade and has no mobility relics.
+                    if abs(d) > 48:
+                        walk(min(10, (abs(d) - 36) // 2), face)
+                    else:
+                        walk(1, face)
+                        walk(4, "square")
+                        walk(15)
                     continue
-                if abs(d) > 54:
-                    walk(min(13, (abs(d) - 20) // 2), face)
-                else:
-                    walk(3, face)
+                actor = g.w.campaign.portal.run.combat.actors[0]
+                if evade(walk, zone, actor, d, face, pos(), hp() * 2 <= start):
+                    continue
+                radius = 42 if actor.reborn else 36
+                if zone == 1 and g.snapshot()["world_y"] == 135:
+                    gaps = [v for v in (105, 273, 299, 470, 492, 668) if abs(x-v) >= 52]
+                    aim = min(gaps, key=lambda v: abs(v - pos()) + abs(v - x))
+                    walk(8, "left" if pos() > aim else "right")
+                    continue
+                if zone == 0 and g.snapshot()["world_y"] < 199 and abs(d) <= radius + 8:
                     walk(3, "square")
-                    walk(13)
+                    walk(8)
+                elif abs(d) <= radius:
+                    walk(3, "left" if d > 0 else "right")
+                elif abs(d) > radius+6:
+                    walk(min(8, (abs(d) - radius-4) // 2), face)
+                else:
+                    walk(2, face + "+down")
+                    walk(4, "down+square")
+                    walk(17)
                 if q % 40 == 0:
                     print("hit", q, x, pos(), hp(), g.snapshot()["hp"], flush=True)
                     frame(f"hit{q}")
             walk(12)
+            assert seals() & (8 << ((i - 13) // 8 * 4))
             if levelled:
                 print("PASS", profile, "HP", initial_hp, "->", g.snapshot()["hp"], flush=True)
             print("done", hp(), hex(seals()), flush=True)
-            assert seals() & (8 << ((i - 13) // 8 * 4))
 
         def enter(a, r):
             a += 32 * reverse
@@ -539,8 +648,7 @@ def story(rev):
                     assert wings.allowed(j, run.seals)
                     at(j, 384)
                     s.step(116)
-                    g.write(g.entity(88) + 62, 0, "h")
-                    s.step(5)
+                    finish_both_lives(s, g, run, room["zone"])
                     assert run.seals & wings.AWARDS[room["zone"]]
                     g.screenshot().save(out / f"won{rev}-{j}.png")
                     saved = g.save_state()
@@ -559,6 +667,28 @@ def story(rev):
             print("back", p.stage, p.room_id, flush=True)
             assert g.read("g_Tilemap") != B and EXTRA[(p.stage, p.room_id)][2] == to
         assert seals == 65535
+
+
+def body_damage(s, g, run):
+    """Touch each species before it can swing, with time for native i-frames to expire."""
+    seen = set()
+    for i in (4, 12, *range(13, 45)):
+        for j, (kind, x, y) in enumerate(run.layout[i]["enemies"]):
+            key = ((i - 13) // 8 + 1 if i >= 13 else 0, kind)
+            if key in seen:
+                continue
+            run.load(5, 36, 199)
+            s.step(100)
+            hp = g.snapshot()["hp"]
+            run.load(i, x, y - 25)
+            s.step(7)
+            slot = g.entity(88 + 2 * j)
+            assert g.read(slot + 60, "H") & 1
+            assert not g.read(slot + 248, "H")
+            assert 0 < g.snapshot()["hp"] < hp, (i, key, hp, g.snapshot())
+            seen.add(key)
+    assert len(seen) == 20
+    print("PASS 20 bodies before any attack", flush=True)
 
 
 def effects(rev):
@@ -583,6 +713,7 @@ def effects(rev):
             g.screenshot().save(out / f"fx{a}-{i}.png")
 
         run.seals = 0x7777
+        body_damage(s, g, run)
         for i, x in ((16, 192), (14, 304)):
             at(i, x, 160)
             assert abs(g.snapshot()["world_y"] - 135) < 2

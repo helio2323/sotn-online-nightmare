@@ -285,6 +285,14 @@ BOSSES = (
 )
 
 
+SECOND_FORMS = (
+    ("Devorador de Telas", "Foices de tinta", "Abaixe-se na ida e pule a lâmina que volta rente ao piso."),
+    ("Leviatã Afogado", "Três ressacas", "Saia da marca. As duas colunas seguintes brotam nas laterais, a 68 px do centro."),
+    ("Colosso de Bronze", "Tremor de bronze", "Quando o punho cair, salte a onda rasteira e ataque durante a recuperação."),
+    ("Serafim do Eclipse", "Cruz do eclipse", "Saia da coluna e abaixe-se quando a luz cruzar a sala na horizontal."),
+)
+
+
 def wing_clips(rec, atlas, index, phase):
     zone = atlas["zone"]
     reverse = bool(atlas.get("inverted"))
@@ -296,7 +304,7 @@ def wing_clips(rec, atlas, index, phase):
     patrol_distance = 16 if reverse else (20 if zone == 2 else 84)
     distance = {1: 96, 2: patrol_distance, 3: 163, 4: 122}[k]
     target = (x + distance*direction, 224)
-    actor = wing.Fighter(*home, timer=7*index)
+    actor = wing.Fighter(*home, timer=7*index, reborn=bool(k == 3 and phase))
     move, motion, title, note = {
         1: ("Voo", "Oscila em dois eixos até fixar um ponto de pouso.",
             "Mergulho", "Marca a posição do alvo, mergulha e sobe de volta. O contato acompanha o corpo durante o retorno."),
@@ -306,6 +314,9 @@ def wing_clips(rec, atlas, index, phase):
         4: ("Flutuação", "Flutua na vertical sem mudar de posição horizontal.",
             "Disparo em arco", "O projétil viaja até a posição registrada no início do aviso. A trajetória não acompanha desvios."),
     }[k]
+    if actor.reborn:
+        _, title, note = SECOND_FORMS[zone]
+        motion = "Avança até fixar o alvo. Durante o golpe, a marca não segue o jogador."
     # Mesmos passos de Ensemble.update, com uma única referência e sem dano.
     frames = []
     for t in range(1, 300):
@@ -313,8 +324,7 @@ def wing_clips(rec, atlas, index, phase):
                    patrol=wing.patrol_limits(atlas, home))
         rec.t = t
         actor.paint(rec, zone)
-        w, h = {1: (26, 28), 2: (26, 50), 3: (46, 66), 4: (28, 32)}[k]
-        body = (actor.x-w//2, actor.y-h, w, h)
+        body = actor.body()
         rect = actor.rect if actor.rect.w else None
         warning = rect if actor.pose == wing.WARNING else None
         strike = rect if actor.pose == wing.STRIKE else None
@@ -331,7 +341,19 @@ def wing_clips(rec, atlas, index, phase):
     else:
         raise ValueError((atlas["name"], k))
     end = next(i for i, f in enumerate(frames) if f[0] == WARN)
-    return [sequence(title, note, frames), sequence(move, motion, frames[:end], "move")]
+    clips = [sequence(title, note, frames), sequence(move, motion, frames[:end], "move")]
+    if k == 3 and not phase:
+        actor.fall()
+        transition = []
+        for tick in range(wing.REBIRTH_TICKS):
+            rec.t = tick
+            actor.paint(rec, zone)
+            transition.append(rec.frame(REACT, "Ressurreição", target, actor.body(), False))
+            actor.step(zone, width, home, tick, [target], False, reverse)
+        clips.append(sequence("Ressurreição",
+            f"Quando a primeira barra acaba, surge {SECOND_FORMS[zone][0]} com dois terços do HP inicial.",
+            transition, "react"))
+    return clips
 
 
 def build():
@@ -375,7 +397,7 @@ def build():
             for image, used in zip(images, roles):
                 image["roles"] = sorted(used)
             assert all(roles)
-            people.append(dict(name=name, area=area, boss=k==3, sides=sides, images=images))
+            people.append(dict(name=name, form=SECOND_FORMS[area-1][0] if area and k == 3 else None, area=area, boss=k==3, sides=sides, images=images))
     assert len(people) == 20 and sum(p["boss"] for p in people) == 5
     return dict(areas=[a[0] for a in catalogue.AREAS], people=people, rooms=rooms)
 

@@ -31,7 +31,7 @@ class BestiaryTest(TestCase):
 
     def test_queen_and_all_eight_actor_keys(self):
         from .scene import ensemble, DIMENSIONS
-        self.assertEqual(len(DIMENSIONS), 18)
+        self.assertEqual(len(DIMENSIONS), 22)
         for i, (w, h) in DIMENSIONS.items():
             poses = {ensemble()[i, f][1] for f in range(8)}
             self.assertEqual(len(poses), 8, i)
@@ -41,6 +41,42 @@ class BestiaryTest(TestCase):
             self.assertEqual(queen[0]["name"], "Chuva de rosas")
             self.assertTrue(all(any(c["name"] == "Ressurreição" for c in bar)
                                 for bar in (opening, fury)))
+
+    def test_second_form_survives_network_pose_round_trip(self):
+        from .wing_combat import Fighter, REBIRTH_TICKS, STRIKE, DEAD
+        for zone in range(4):
+            for reverse in (False, True):
+                home = (3, 540, 224)
+                boss = Fighter(*home)
+                boss.fall()
+                hits = 0
+                for tick in range(REBIRTH_TICKS + 250):
+                    mirror = Fighter.decode(boss.encode())
+                    self.assertEqual(mirror, boss)
+                    if tick < REBIRTH_TICKS:
+                        self.assertIsNone(mirror.body())
+                    else:
+                        self.assertTrue(mirror.reborn)
+                        self.assertIsNotNone(mirror.body())
+                    if mirror.pose == STRIKE:
+                        hits += 1
+                        self.assertGreater(mirror.rect.w, 0)
+                    boss.step(zone, 768, home, tick, [(440, 224)], False, reverse)
+                self.assertGreater(hits, 0)
+                mirror.fall()
+                self.assertEqual(mirror.pose, DEAD)
+                self.assertIsNone(mirror.body())
+                self.assertFalse(mirror.rect.w)
+
+    def test_other_boss_returns(self):
+        for zone, (name, attack, _) in enumerate(bestiario.SECOND_FORMS):
+            boss = self.book["people"][7 + zone * 4]
+            self.assertEqual(boss["form"], name)
+            for side in boss["sides"]:
+                opening, second = side["phases"]
+                self.assertEqual(second[0]["name"], attack)
+                self.assertEqual(opening[-1]["name"], "Ressurreição")
+                self.assertTrue(all(not f[3] and not f[6] for f in opening[-1]["frames"]))
 
     def test_live_frames_and_attacks(self):
         for person in self.book["people"]:

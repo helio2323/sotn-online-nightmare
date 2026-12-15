@@ -366,11 +366,12 @@ function setup(){
  history.replaceState(null,'','#'+(phase||move?[current,side,phase,move].join('-'):side?current+'-1':current));
  $('#phase').hidden=$('#threshold').hidden=variant.phases.length===1;
  const queen=current===3 && phase===2;
- $('h2').textContent=queen?'Rainha dos Espinhos':person.name;
- $('tbody').innerHTML=variant.stats.map(([hp,atk],i)=>'<tr><td>'+['1 jogador','2 jogadores','3 jogadores'][i]+'</td><td>'+(queen?Math.floor(2*hp/3):hp).toLocaleString('pt-BR')+'</td><td>'+atk+'</td></tr>').join('');
+ const second=queen || (person.form && phase===1);
+ $('h2').textContent=queen?'Rainha dos Espinhos':second?person.form:person.name;
+ $('tbody').innerHTML=variant.stats.map(([hp,atk],i)=>'<tr><td>'+['1 jogador','2 jogadores','3 jogadores'][i]+'</td><td>'+(second?Math.floor(2*hp/3):hp).toLocaleString('pt-BR')+'</td><td>'+atk+'</td></tr>').join('');
  group('#phase',current===3?['Jardineira','Fúria','Rainha']:person.boss?['Fase I','Fase II']:['HP > 50%','HP ≤ 50%'],phase,i=>{phase=i;move=0;setup()});
  const prep=person.area?clips[0].frames.findIndex(f=>f[0]===2)-clips[0].frames.findIndex(f=>f[0]===1):null;
- $('#threshold').textContent=(current===3?['Primeira vida · Acima de 50%','Primeira vida · Até 50%','Segunda vida · Após a ressurreição'][phase]:person.boss?(phase?'Até 50% de HP':'Acima de 50% de HP'):'')+
+ $('#threshold').textContent=(current===3?['Primeira vida · Acima de 50%','Primeira vida · Até 50%','Segunda vida · Após a ressurreição'][phase]:person.boss?(phase?'Segunda vida · Após a ressurreição':'Primeira vida · Acelera com 50% de HP'):'')+
   (prep?(person.boss?' · ':'')+'Preparo em '+prep+' quadros'+(side?' no invertido':''):'')+'.';
  $('#note').textContent=clip.note;
  const menu=$('#movements');menu.replaceChildren();
@@ -456,7 +457,7 @@ function draw(){
   box(warning,'#ffca58');box(strike,'#ff6475');
   $('#legend').innerHTML='<span style="color:'+(vulnerable?'#7be9b0':'#c5c3d1')+'">'+
    (body?(vulnerable?'Corpo vulnerável':'Corpo protegido') :'Sem corpo')+'</span>'+
-   (current===3 && body?' · Contato causa dano':'')+
+   (body?' · Contato causa dano':'')+
    (warning?' · <span style="color:#ffca58">Aviso</span>':'')+
    (strike?' · <span style="color:#ff788a">Ataque '+strike[2]+' × '+strike[3]+' px</span>':'');
  }

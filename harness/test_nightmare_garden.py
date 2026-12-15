@@ -100,6 +100,11 @@ def cooperation():
         for pad, frames in [('up', 32), ('', 26), ('right', 120), ('', 22),
                             ('up', 31), ('', 80), ('up', 32), ('', 85)]:
             walk(frames, pad)
+        # This fixture isolates crystal recovery after the party cleared room 4.
+        for game in games:
+            for slot in (88, 90, 92):
+                game.write(game.entity(slot) + 62, 0, 'h')
+        walk(4)
         # Descend to the oratory. Two guests step out from under the
         # crystal, then rejoin. HP and maximum HP are private per core.
         for _ in range(44):
@@ -329,12 +334,25 @@ def pilgrimage(out):
 
         def balcony():
             door('left', 6)
+            clear_lily(438)
             move(54)
             press('right+cross', 35)
             press('', 42)
             assert g.snapshot()['world_y'] + 25 == 176
 
+        def clear_lily(plant):
+            # Strike from outside the flower's contact range.
+            face = 'left' if x() > plant else 'right'
+            if abs(x() - plant) > 50:
+                move(plant + (43 if face == 'left' else -43))
+            for _ in range(3):
+                press(face + '+down', 3)
+                press('down+square', 5)
+                press('', 18)
+
         def rest():
+            if x() > 260:
+                clear_lily(198)
             move(128)
             door('down', 5)
             before = g.snapshot()['hp']
@@ -355,12 +373,23 @@ def pilgrimage(out):
         move(128)
         door('up', 7)
         door('right', 8)
+        clear_lily(261)
         door('right', 9)
+        move(157)
+        for _ in range(7):
+            press("right", 2)
+            press("square", 5)
+            press("", 18)
         move(384)
         door('down', 10)
+        clear_lily(336)
         move(384)
         door('down', 11)
         light(280, 4)
+        move(171)
+        press('left+cross', 40)
+        press('left', 15)
+        press('', 26)
         move(64)
         door('up', 4)
         wounded = rest()
@@ -425,6 +454,7 @@ def pilgrimage(out):
         assert run.combat.states[0].mode == moves.DEAD
         press('', 44)
         door('up', 2)
+        clear_lily(388)
         door('left', 1)
         move(128)
         press('down', 32)

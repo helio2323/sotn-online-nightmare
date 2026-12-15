@@ -83,6 +83,12 @@ Nas correntes, toque **↑** ou **↓** para chamar o elevador. É possível rec
 
 Há patrulhas diferentes e reforços nas arenas conforme o grupo. A esfera que controla Richter conserva os valores originais. O bestiário permite comparar os atributos, assistir aos ataques em câmera lenta e examinar os sprites de 15 inimigos e 5 chefes nos dois castelos.
 
+### Teste da revisão 7
+
+Esta revisão tem [instalador de teste para Windows x64](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r7-teste/Nightmare-Windows.exe) e [instalador de teste para Mac Apple Silicon](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r7-teste/Nightmare-Mac.zip). Os links da abertura continuam na revisão 6. Todos na sala devem usar a mesma revisão. Quem já preparou o Ultimate 1.5 pode atualizar na mesma pasta.
+
+Encostar no corpo de um inimigo das cinco alas agora tira HP. Cada chefe volta uma vez com dois terços da vida inicial do grupo. A primeira queda dá tempo para se reposicionar. A recompensa chega após a segunda derrota. Veja [as cinco transformações e como desviar](experiments/cinzas/LEIA-ME.md#contato-e-segunda-vida).
+
 ## Estado da beta
 
 A campanha foi testada por trechos, com sessões locais para até três jogadores. Parte dos testes cooperativos usa vida elevada para conferir as recompensas. Ainda faltam uma campanha completa pela internet e validação em um PC Windows nativo. Ao relatar uma falha, inclua a versão, o sistema, a sala e o número de jogadores.
