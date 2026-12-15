@@ -244,7 +244,8 @@ class _Worker:
 
     def link_hosts(self):
         if self.campaign is not None:
-            self.campaign.tick(self.emu, self.mailbox)
+            hosts = self.room.all_hosts() if self.room is not None else self.hosts
+            self.campaign.tick(self.emu, self.mailbox, hosts)
         if self.room is not None:
             self.room.tick(game_running=True)
         else:

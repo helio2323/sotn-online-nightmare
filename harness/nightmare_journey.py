@@ -3,9 +3,10 @@ from struct import pack, unpack
 
 # Existing bits 0..39 cover both objective journals. The book purchase lives
 # alongside them, outside the native inventory, so an older castle stays vanilla.
-KEY = 1 << 40
+KEY, ARCHIVE_KEY, WATER_KEY, VILLAGE_KEY, SKY_KEY = (1 << i for i in range(40, 45))
+KEYS = KEY | ARCHIVE_KEY | WATER_KEY | VILLAGE_KEY | SKY_KEY
 GARDEN, ARCHIVE, WATER, VILLAGE, SKY = (1 << i for i in (3, 7, 11, 15, 19))
-RELICS = ((16, GARDEN), (13, ARCHIVE), (7, WATER), (0, VILLAGE))
+RELICS = ((16, GARDEN), (13, ARCHIVE), (7, WATER), (0, VILLAGE), (8, SKY))
 SHOP = (2, 32)
 KEEP = (11, 16)
 # Keep the observatory on the pillar above the armoured patrol.
@@ -16,27 +17,42 @@ PEDESTALS = {
     (10, 48): (232, 135, 21),
     (2, 0): (1056, 919, 19),
 }
-# Entity slots verified on the local Ultimate 1.5 native layouts.
-ORBS = {KEEP: (72, 13), (10, 48): (71, 7), (2, 0): (68, 0)}
-NEEDED = {
-    1: KEY, 13: GARDEN, 21: ARCHIVE, 19: WATER,
-    37: GARDEN | ARCHIVE | WATER | VILLAGE,
+# Slot, native relic id, prior victory, replacement key. Positions come from
+# the live relic entities, so walking into the room alone never grants a key.
+ORBS = {
+    KEEP: ((72, 13, GARDEN, ARCHIVE_KEY), (74, 8, VILLAGE, SKY_KEY)),
+    (10, 48): ((71, 7, ARCHIVE, WATER_KEY),),
+    (2, 0): ((68, 0, WATER, VILLAGE_KEY),),
 }
-# The mapped front entrances open one chapter earlier than the return shortcuts.
-# The gate in the wolf corridor shares its key with the library balcony.
-SHORTCUTS = {1: KEY, 9: GARDEN, 13: GARDEN, 18: ARCHIVE, 21: ARCHIVE, 27: WATER}
-STEPS = (
-    (KEY, "Compre a Chave Jardim na Biblioteca por 500 de ouro."),
-    (GARDEN, "Suba até a porta dos lobos ou use a varanda da Biblioteca."),
-    (ARCHIVE, "Entre no Arquivo pela Biblioteca ou pela Torre de Menagem."),
-    (WATER, "Entre no Aqueduto pelas Cavernas ou pela comporta do Coliseu."),
-    (VILLAGE, "Passe pela grade da Biblioteca em névoa e suba ao peitoril do retrato."),
-    (SKY, "Voe ao pilar acima da patrulha na Torre de Menagem. Vença o Astrônomo."),
+CHAPTERS = (
+    (KEY, GARDEN, "Compre a Chave Jardim na Biblioteca por 500 de ouro.",
+     "Suba até a porta dos lobos ou use a varanda da Biblioteca."),
+    (ARCHIVE_KEY, ARCHIVE, "Procure a Chave do Arquivo no lugar do salto duplo na Torre de Menagem.",
+     "Entre no Arquivo pela Biblioteca ou pela Torre de Menagem."),
+    (WATER_KEY, WATER, "Pegue a Chave do Aqueduto no Coliseu após o Minotauro e o Lobisomem.",
+     "Entre no Aqueduto pelas Cavernas ou pela comporta do Coliseu."),
+    (VILLAGE_KEY, VILLAGE, "Atravesse a grade da Biblioteca em névoa e pegue a Chave da Aldeia.",
+     "Entre pelo retrato da sala 19 do Arquivo."),
+    (SKY_KEY, SKY, "Voe ao alto da Torre de Menagem. Busque a Chave do Eclipse à esquerda.",
+     "Voe ao pilar acima da patrulha na Torre de Menagem. Vença o Astrônomo."),
 )
+NEEDED = {
+    1: KEY, 13: GARDEN | ARCHIVE_KEY, 21: ARCHIVE | WATER_KEY, 19: WATER | VILLAGE_KEY,
+    37: GARDEN | ARCHIVE | WATER | VILLAGE | SKY_KEY,
+}
+SHORTCUTS = {9: GARDEN, 18: ARCHIVE, 27: WATER}
 
 
 def next_step(bits):
-    return next((line for mask, line in STEPS if not bits & mask), "")
+    for token, award, find, use in CHAPTERS:
+        if not bits & award:
+            return use if bits & token else find
+    return ""
+
+
+def past_keys(bits):
+    # Castle saves made before the pedestal keys already earned their powers.
+    return sum(token for token, award, _, _ in CHAPTERS if bits & award)
 
 
 def entrance(key, x, original):
@@ -49,7 +65,8 @@ def available(key, entry, bits):
     if 32 <= key[0] < 64:
         return True
     idx = entry[2]
-    required = NEEDED[idx] if entry == PEDESTALS.get(key) or idx == 37 else SHORTCUTS[idx]
+    required = SHORTCUTS[idx] if idx in SHORTCUTS else NEEDED[idx]
+    bits |= past_keys(bits)
     return bits & required == required
 
 
@@ -64,7 +81,7 @@ def shop_labels(e):
     def font(text):
         return bytes(ord(c) - 32 for c in text) + b'\xff'
     label(e, 0x801ad660, font("Jewel of Open"), font("Chave Jardim "))
-    label(e, 0x800e01fc, b"Can open locked blue doors\0", b"Abre o livro do Jardim\0")
+    label(e, 0x800e01fc, b"Can open locked blue doors\0", b"Abre a porta do Jardim\0")
 
 
 def synchronize(e, key, bits):
@@ -82,7 +99,7 @@ def synchronize(e, key, bits):
         if key == SHOP:
             shop_labels(e)
     else:
-        label(e, 0x800e01fc, b"Abre o livro do Jardim\0", b"Can open locked blue doors\0")
+        label(e, 0x800e01fc, b"Abre a porta do Jardim\0", b"Can open locked blue doors\0")
     for slot, award in RELICS:
         if bits & award:
             if not status[slot] & 1 or (slot == 16 and status[slot] == 1):
@@ -91,14 +108,57 @@ def synchronize(e, key, bits):
             value = int(slot == 16 and key == SHOP and bool(bits & KEY))
             if status[slot] != value:
                 e.write("g_Status", value, "B", slot)
-    if key in ORBS:
-        slot, relic = ORBS[key]
-        actor = e.entity(slot)
-        # Keep the relic's original sparkle as a landmark. No free pickup.
-        if (e.read(actor+38, "H") == 11 and e.read(actor+48, "H") == relic
-                and e.read(actor+44, "H") == 1 and e.read(actor+60, "H") == 1):
-            e.write(actor+60, 0, "H")
     return bits
+
+
+def shared_keys(hosts, bits):
+    """Repeated peer announcements cover split parties and lost packets.
+
+    Never import boss awards from peers. Only a key for an already unlocked
+    pedestal is eligible, including when the guest picked it up first.
+    """
+    local = (bits & KEYS) >> 41  # the shop already uses native purchase sync
+    remote = 0
+    for h in hosts:
+        h.hello["nm_keys"] = local
+        if not h.partner_hello or h.partner_left or h.mismatch:
+            continue
+        value = h.partner_hello.get("nm_keys")
+        if type(value) is int and 0 <= value < 16:
+            remote |= value
+    if remote & ~local:
+        for group in ORBS.values():
+            for _, _, previous, token in group:
+                if bits & previous and remote << 41 & token:
+                    bits |= token
+    return bits
+
+
+def pedestal(e, key, me, bits, playing):
+    """Disable the original grant before collision, even if the key is owned."""
+    icon = None
+    for slot, relic, previous, token in ORBS.get(key, ()):
+        actor = e.entity(slot)
+        if (e.read(actor+38, "H") != 11 or e.read(actor+48, "H") != relic
+                or e.read(actor+44, "H") != 1):
+            continue
+        e.write(actor+60, 0, "H")
+        # Hide the native icon (the first primitive in this relic's chain).
+        index = e.read(actor+100, "h")
+        if e.read(actor+52) & 0x800000 and 0 <= index < 832:
+            e.write("g_PrimBuf", 8, "H", index*52+50)
+        if bits & token or past_keys(bits) & token:
+            continue
+        x, y = e.read(actor+2, "h"), e.read(actor+6, "h")
+        if not (-12 < x < 268 and -12 < y < 252):
+            continue
+        ready = bool(bits & previous)
+        if (ready and playing and abs(me.x-me.scroll_x-x) <= 14
+                and -20 <= y+me.scroll_y-me.y <= 29):
+            bits |= token
+        else:
+            icon = (x, y, ready)
+    return bits, icon
 
 
 def clear_overlay(e):

@@ -210,7 +210,7 @@ def crossed_doors():
             # Only the relics available at this point in the story.
             bits = {1: 0, 9: 15, 13: 15, 18: 255, 21: 255, 27: 4095, 19: 4095, 37: 65535}[idx]
             if bits or not inverted:
-                g.eclipse(J.KEY | bits)
+                g.eclipse(J.KEY | bits | J.NEEDED.get(idx, 0))
             approach(s, [g], stage, room // 8, x, y - 6)
             s.step(22, "up")
             assert g.read("g_Tilemap") != B, key
@@ -420,7 +420,7 @@ def go(n, reverse, zone, combat=False, route=False, levelled=False):
             initial_hp = g.snapshot()["hp"]
             import nightmare_journey as J
             setup(games, journey=True)
-            g.eclipse(J.KEY | ((1 << (4 * (zone + 1))) - 1))
+            g.eclipse(J.KEY | J.CHAPTERS[zone+1][0] | ((1 << (4 * (zone + 1))) - 1))
 
         def walk(t, pad=""):
             s.step(t, (pad,) * n if n > 1 else pad)
@@ -647,7 +647,7 @@ def go(n, reverse, zone, combat=False, route=False, levelled=False):
                 steps = [37, 38, 40, 0, 41, 42, 0, 39, 0, 38, 40, 41, 43]
             if levelled and zone == 2:
                 steps = steps[2:]
-            if levelled and zone < 3:
+            if levelled:
                 slot, award = J.RELICS[zone + 1]
                 assert not g.read("g_Status", "B", slot)
             i = steps[0]
@@ -676,9 +676,8 @@ def go(n, reverse, zone, combat=False, route=False, levelled=False):
 
             if levelled:
                 walk(8)
-                if zone < 3:
-                    assert g.eclipse()[0] & award and g.read("g_Status", "B", slot) == 3
-                else:
+                assert g.eclipse()[0] & award and g.read("g_Status", "B", slot) == 3
+                if zone == 3:
                     assert not J.next_step(g.eclipse()[0])
             if route:
                 walk(65)
@@ -839,6 +838,70 @@ def effects(rev):
         print("PASS", a, "shelves, ferry, rings, midnight and return", flush=True)
 
 
+def pedestal_keys(n):
+    """Keep the host at the entrance while a partner collects each key."""
+    import nightmare_journey as J
+
+    tests = ((11, 2, 434, 1800, "left"), (10, 6, 195, 122, "right"),
+             (2, 0, 1012, 908, "right"), (11, 2, 442, 1195, "left"))
+    for chapter, (stage, room, x, y, direction) in enumerate(tests, 1):
+        with (OnlineSession(ultimate_disc(), "entrance", bind_host="127.0.0.1", in_process=True)
+              if n == 1 else Session(ultimate_disc(), ("entrance",) * n)) as s:
+            games = [s.local] if n == 1 else s.games
+            setup(games, journey=True)
+            s.step(75)
+            g = games[-1]
+            token, award, find, use = J.CHAPTERS[chapter]
+            before = sum(k | victory for k, victory, _, _ in J.CHAPTERS[:chapter])
+            slot, _ = J.RELICS[chapter]
+            assert J.next_step(before) == find
+            for game in games:
+                game.eclipse(before)
+            travel(s, [g], stage, room, x, y, 465 if n > 1 else 256)
+            assert all(game.eclipse()[0] == before for game in games)
+            g.screenshot().save(out / f"key-{chapter}-{n}.png")
+            s.step(30, direction if n == 1 else ("",)*(n-1)+(direction,))
+            s.step(130)
+            g.screenshot().save(out / f"picked-{chapter}-{n}.png")
+            for game in games:
+                bits = game.eclipse()[0]
+                assert bits == before | token, (chapter, n, hex(bits))
+                assert J.next_step(bits) == use
+                assert not game.read("g_Status", "B", slot)
+                game.eclipse(award)
+            s.step(8)
+            assert all(game.read("g_Status", "B", slot) == 3 for game in games)
+            assert J.next_step(before | award) == J.next_step(before | token | award)
+    print("PASS", n, "four pedestal keys, split party, relics withheld until victory")
+
+
+def locked_routes():
+    """A previous victory alone never opens a front door or a return shortcut."""
+    import nightmare_journey as J
+    from nightmare_garden import ENTRY
+
+    for key, (x, y, idx) in ENTRY.items():
+        if key[0] >= 32 or idx in J.SHORTCUTS:
+            continue
+        before = {1: 0, 13: J.GARDEN, 21: J.GARDEN | J.ARCHIVE,
+                  37: J.GARDEN | J.ARCHIVE | J.WATER | J.VILLAGE}[idx]
+        with OnlineSession(ultimate_disc(), "entrance", bind_host="127.0.0.1", in_process=True) as s:
+            g = s.local
+            setup([g], journey=True)
+            s.step(75)
+            g.eclipse(before | J.past_keys(before))
+            approach(s, [g], key[0], key[1] // 8, x, y-6)
+            climb(s, [g], idx, locked=True)
+    for key, entry in J.PEDESTALS.items():
+        required = J.NEEDED[entry[2]]
+        assert not J.available(key, entry, required & ~J.KEYS)
+        assert J.available(key, entry, required)
+    for key, entry in ENTRY.items():
+        if key[0] < 32 and entry[2] in J.SHORTCUTS:
+            assert not J.available(key, entry, J.KEYS)
+    print("PASS locked front doors and return shortcuts")
+
+
 def journey_party(n):
     """A partner buys from another room. No victory, no relic, even on return."""
     import nightmare_journey as J
@@ -927,7 +990,8 @@ def saved_castle():
         source.info["journey"] = 1
         copy = Castle.receive(source.meta())
         assert copy.info["journey"] == 1
-        awards = 0xf0ff0 | (0xf000f << 20) | (1 << 40)
+        import nightmare_journey as J
+        awards = 0xf0ff0 | (0xf000f << 20) | J.KEYS
         with Session(ultimate_disc(), ("entrance",) * 2) as s:
             setup(s.games)
             s.step(145)
@@ -962,6 +1026,9 @@ if __name__ == "__main__":
     out.mkdir(exist_ok=True, parents=True)
     wolf_corridor()
     crossed_doors()
+    locked_routes()
+    for n in (1, 2, 3):
+        pedestal_keys(n)
     for reverse in (False, True):
         movement(reverse)
         lethal_hit(reverse)

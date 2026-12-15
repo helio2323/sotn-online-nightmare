@@ -63,14 +63,14 @@ class Campaign:
         self.portal = Portal()
         self.base = self.last = self.key = None
 
-    def tick(self, e, mailbox):
+    def tick(self, e, mailbox, hosts=()):
         if not mailbox.ready() or not mailbox.build() & BUILD_ULTIMATE:
             return
         if e.read(API_DEFS) != DEFS or e.read("g_GameState") != 2:
             return
         me = mailbox.self_presence()
         size = 1 + sum(mailbox.partner_age(k) < 600 for k in range(COOP_PARTNERS))
-        if self.portal.tick(e, mailbox, me, size):
+        if self.portal.tick(e, mailbox, me, size, hosts):
             return
         self.rooms.tick(e, me, size)
         # TOP_ALT is the link's logical stage. On Ultimate, guests can

@@ -580,6 +580,7 @@ class GameView:
         self.watch = crashwatch.CrashWatch()
         self.frame_times = collections.deque(maxlen=60 * REPORT_SECONDS)
         self.notice, self.notice_until = "", 0
+        self.reward_until = 0
         self.mismatch = None
         self.moments = None
         self.netsim = None
@@ -616,7 +617,7 @@ class GameView:
 
     @staticmethod
     def valid_earnings(value):
-        return value if type(value) is int and 0 <= value < 1 << 41 else 0
+        return value if type(value) is int and 0 <= value < 1 << 45 else 0
 
     def sync_eclipse(self):
         """Objective unlocks last for this castle, including deaths and new partners."""
@@ -650,17 +651,22 @@ class GameView:
                 for shift in (0, 20):
                     line = next((msg for bit, msg in awards if gained & (1 << (bit + shift))), "")
                     if story and not shift:
-                        prizes = ((19, "Eclipse vencido. A escada de Richter está livre."),
-                                  (15, "Alma de Morcego e Carta de Lisa. Voe até a Torre de Menagem."),
-                                  (11, "Forma de Névoa e Contrapeso. Volte à grade da Biblioteca."),
-                                  (7, "Salto duplo e Lente de Prata. Vá às Cavernas ou ao Coliseu."),
-                                  (3, "Joia da Abertura. As portas azuis estão liberadas."),
+                        prizes = ((19, "Poder da Névoa conquistado. A escada de Richter está livre."),
+                                  (15, "Alma de Morcego e Carta de Lisa. Busque a Chave do Eclipse na torre."),
+                                  (11, "Forma de Névoa e Contrapeso. Chave da Aldeia atrás da grade da Biblioteca."),
+                                  (7, "Salto duplo e Lente de Prata. Procure a Chave do Aqueduto no Coliseu."),
+                                  (3, "Joia da Abertura. Busque a Chave do Arquivo na Torre de Menagem."),
+                                  (44, "Chave do Eclipse. Voe até o pilar acima da patrulha."),
+                                  (43, "Chave da Aldeia. Suba à porta da grade e atravesse o retrato."),
+                                  (42, "Chave do Aqueduto. Suba pela corrente ou volte às Cavernas."),
+                                  (41, "Chave do Arquivo. Suba à direita ou volte às estantes da Biblioteca."),
                                   (40, "Chave Jardim. Suba à varanda dos lobos ou à estante do livreiro."))
                         line = next((msg for bit, msg in prizes if gained & (1 << bit)), "")
                     if line:
                         if shift and gained & (1 << 39):
                             line = "Eclipse invertido concluído. O céu voltou a girar."
                         self.say(line, 300)
+                        self.reward_until = self.notice_until
                         break
             self.playthrough.info["eclipse"] = bits
             self.playthrough.save_info()
@@ -1289,7 +1295,7 @@ class GameView:
                 text = f"{self.rush.text()}  ·  {status}"
             if self.goal and self.frame < 600:
                 text = self.goal[:150]
-            if self.eclipse_hint and not self.mismatch:
+            if self.eclipse_hint and not self.mismatch and self.frame >= self.reward_until:
                 text = self.eclipse_hint
             if not self.started:  # the game's boot: say so instead of the black (Tucker, 2026-10-26)
                 self.started = self.frame > 3600 or any(f is not None and _not_black(f) for f in frames)

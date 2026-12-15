@@ -223,7 +223,11 @@ def floorplan(m, area, reverse, room):
                   "Menagem • pilar da patrulha")[area]
         origin = {9: "Laboratório • após a Jardineira", 18: "Relógio • após o Restaurador",
                   27: "Muralha • após o Barqueiro"}.get(room["id"], origin)
-        objective = ("Joia da Abertura", "Salto duplo", "Névoa", "Morcego", "Eclipse")[area] + " • " + objective
+        objective = ("Chave no livreiro (500 G) • Joia da Abertura",
+                     "Chave na Torre de Menagem • Salto duplo",
+                     "Chave no Coliseu • Forma de Névoa",
+                     "Chave após a grade da Biblioteca • Morcego",
+                     "Chave no alto da torre • Poder da Névoa")[area]
     grid = GRIDS[area]
     high = max(y for x, y in grid)
     centers = {first + j: (34 + (4 - x if reverse else x) * 51,
@@ -256,8 +260,6 @@ def floorplan(m, area, reverse, room):
         label(s, f"{action} {link['to']:02}", 282, 141, 11, GOLD)
     label(s, "ACESSO  /  SUBA ATÉ A PORTA", 282, 170, 10, GOLD)
     label(s, origin, 282, 186, 11, PAPER, limit=178)
-    if area == 4 and not reverse:
-        objective = "Vença o Eclipse para abrir a escada de Richter."
     label(s, objective, 14, 222, 11, MINT, limit=308)
     label(s, "Verde  Objetivo    Rubi  Chefe", 465, 222, 10, DIM, right=True)
 

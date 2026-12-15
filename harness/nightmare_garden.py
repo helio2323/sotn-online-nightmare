@@ -45,7 +45,7 @@ SIGN, COUNT = 840, 60
 SIGN_TAG = b"ASHG"
 
 
-def sign(e, x=0, y=0, clock=None, down=False, path=None, locked=False):
+def sign(e, x=0, y=0, clock=None, down=False, path=None, locked=False, pickup=None):
     buf = bytearray(e.read_bytes("g_PrimBuf", 52*COUNT, 52*SIGN))
     for j in range(COUNT):
         start = 52*j
@@ -62,6 +62,18 @@ def sign(e, x=0, y=0, clock=None, down=False, path=None, locked=False):
         buf[a+40:a+44] = SIGN_TAG
         pack_into("<H", buf, a+50, 4)
 
+    if pickup:
+        # A gold key with a hollow bow and two teeth over the old pedestal.
+        u, v, ready = pickup
+        u, v = u-x, v-y
+        dark = (32, 19, 37)
+        gold = (247, 188, 73) if ready else (137, 102, 104)
+        for dx, dy, w, h, color in (
+                (-6, -11, 12, 11, dark), (-3, -2, 8, 13, dark),
+                (-5, -10, 10, 9, gold), (-3, -8, 6, 5, dark),
+                (-1, -1, 3, 11, gold), (2, 4, 3, 2, gold), (2, 8, 3, 2, gold),
+                (-4, -10, 7, 1, (255, 246, 185)), (-1, 0, 1, 10, (255, 236, 168))):
+            pixel(u+dx, v+dy, w, h, color, 160)
     if clock is not None:
         stone, brass = (69, 85, 92), (211, 163, 94)
         glint = (147, 235 + int(17*sin(clock/14)), 204)
@@ -134,7 +146,14 @@ def progress(e, earned=0):
         e.write(PROGRESS+32, KEY_TAG)
     if e.read(PROGRESS+32) == KEY_TAG:
         result |= journey.KEY
-    return result
+    # Keep the original shop tag intact for saves before the four new keys.
+    extra = journey.KEYS ^ journey.KEY
+    record = e.read(PROGRESS+36)
+    tokens = record & 15 if record & ~15 == 0x4B455900 else 0
+    if earned & extra:
+        tokens |= (earned & extra) >> 41
+        e.write(PROGRESS+36, 0x4B455900 | tokens)
+    return result | (tokens << 41)
 
 
 def at_stairs(me):
@@ -226,7 +245,7 @@ class Expedition(Garden):
             if self.start == 19:
                 # Jump through the portrait. The left edge leads back to the library.
                 self.room["doors"] = [("d", 64, "Biblioteca")]
-            elif not progress(self.e) & journey.WATER:
+            elif not self.inverted and not journey.available(self.key, (0, 0, 19), progress(self.e)):
                 self.room["links"] = []
 
     def load(self, idx, x=None, y=None, keep=False):
@@ -507,7 +526,7 @@ class Portal:
         self.visible = False
         self.stairs = False
 
-    def tick(self, e, mailbox, me, size):
+    def tick(self, e, mailbox, me, size, hosts=()):
         key = me.stage, me.room_id
         if key != self.room_key:
             journey.restore_tiles(e)
@@ -517,11 +536,18 @@ class Portal:
         self.hint = ""
         entry = ENTRY.get(key)
         bits = 0
+        pickup = None
         if self.story:
             entry = journey.entrance(key, me.x, entry)
             bits = progress(e)
             if not me.flip_x & FLIP_LOADING and e.read("g_StageId", "H") == me.stage:
                 updated = journey.synchronize(e, key, bits)
+                if key in journey.ORBS and e.read("g_Tilemap") != B:
+                    playing = (me.flags & IN_PLAY and not me.flags & (CUTSCENE | BUSY | DEAD)
+                               and me.room_frames and e.read("g_GameEngineStep") == 1)
+                    updated, pickup = journey.pedestal(e, key, me, updated, playing)
+                if hosts:
+                    updated = journey.shared_keys(hosts, updated)
                 if updated != bits:
                     bits = progress(e, updated)
         if self.visible and (not entry or e.read("g_Tilemap") == B or me.flip_x & FLIP_LOADING):
@@ -585,12 +611,16 @@ class Portal:
             self.crossing = journey.Crossing()
             return False
         allowed = not self.story or journey.available(key, entry, bits)
-        if -120 < door-me.scroll_x < 376 and -100 < floor-me.scroll_y < 330:
-            sign(e, door-me.scroll_x, floor-me.scroll_y, me.frame, path=path, locked=not allowed)
+        on_screen = -120 < door-me.scroll_x < 376 and -100 < floor-me.scroll_y < 330
+        if on_screen or pickup:
+            sign(e, door-me.scroll_x, floor-me.scroll_y, me.frame if on_screen else None,
+                 path=path, locked=not allowed, pickup=pickup)
             self.visible = True
         elif self.visible:
             sign(e)
             self.visible = False
+        if pickup and not pickup[2]:
+            self.hint = journey.next_step(bits)
         if abs(me.x-door) < 135 and abs(me.y-floor) < 160 and not self.cooldown:
             if not allowed:
                 self.hint = journey.next_step(bits)
