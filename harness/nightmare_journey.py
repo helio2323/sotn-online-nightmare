@@ -18,23 +18,25 @@ PEDESTALS = {
 # Entity slots verified on the local Ultimate 1.5 native layouts.
 ORBS = {KEEP: (72, 13), (10, 48): (71, 7), (2, 0): (68, 0)}
 HINTS = {
-    1: "Chave Jardim · Segure ↑ na estante à direita do livreiro.",
-    13: "Tela rasgada · Segure ↑ no pedestal para entrar no Arquivo.",
-    21: "Comporta · Segure ↑ para descer ao Aqueduto.",
-    19: "Fragmento do retrato · Segure ↑ para entrar na pintura.",
-    37: "Eclipse · Segure ↑ para entrar no Observatório.",
+    1: "Jardim das Cinzas · Atravesse a estante à direita do livreiro.",
+    13: "Arquivo das Molduras · Pouse no pedestal da tela rasgada.",
+    21: "Aqueduto dos Afogados · Salte até a comporta.",
+    19: "Aldeia sem Amanhã · Atravesse a grade e caminhe até o retrato.",
+    37: "Observatório do Eclipse · Pouse no pilar e atravesse o arco.",
 }
 NEEDED = {
     1: KEY, 13: GARDEN, 21: ARCHIVE, 19: WATER,
     37: GARDEN | ARCHIVE | WATER | VILLAGE,
 }
-SHORTCUTS = {1: GARDEN, 9: GARDEN, 13: ARCHIVE, 18: ARCHIVE, 21: WATER, 27: WATER}
+# The mapped front entrances open one chapter earlier than the return shortcuts.
+# The wolf corridor is open immediately. The garden boss still needs the shop key.
+SHORTCUTS = {1: 0, 9: GARDEN, 13: GARDEN, 18: ARCHIVE, 21: ARCHIVE, 27: WATER}
 STEPS = (
     (KEY, "Compre a Chave Jardim na Biblioteca por 500 de ouro."),
-    (GARDEN, "Use a estante do livreiro e vença a Jardineira no Jardim."),
-    (ARCHIVE, "Busque a tela rasgada na Torre de Menagem e vença o Restaurador."),
-    (WATER, "No Coliseu, abra a comporta depois do Minotauro e do Lobisomem."),
-    (VILLAGE, "Passe pela grade da Biblioteca com névoa e entre no retrato."),
+    (GARDEN, "Entre no Jardim pelo corredor dos lobos ou pela estante do livreiro."),
+    (ARCHIVE, "Entre no Arquivo pela Biblioteca ou pela Torre de Menagem."),
+    (WATER, "Entre no Aqueduto pelas Cavernas ou pela comporta do Coliseu."),
+    (VILLAGE, "Passe pela grade da Biblioteca em névoa e salte no retrato."),
     (SKY, "Voe ao pilar acima da patrulha na Torre de Menagem. Vença o Astrônomo."),
 )
 

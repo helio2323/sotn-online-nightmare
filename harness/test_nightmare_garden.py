@@ -38,7 +38,7 @@ def route(n, out):
 
         hp = [g.snapshot()['hp'] for g in games]
         equipment = [g.read_bytes('g_Status', 28, 0x29c+g.status_shift()) for g in games]
-        walk(32, 'up')
+        walk(32, 'cross')
         walk(26)
         check(1, 32)
         walk(120, 'right')
@@ -77,7 +77,7 @@ def route(n, out):
             check(3, 44)
             return_home()
         travel(s, games, 12, 10, 660, 141, 258)
-        walk(32, 'up')
+        walk(32, 'cross')
         walk(40)
         check(9, 78)
         walk(38, 'up')
@@ -97,7 +97,7 @@ def cooperation():
             s.step(frames, (pad,)*3)
 
         hp = [g.snapshot()['hp'] for g in games]
-        for pad, frames in [('up', 32), ('', 26), ('right', 120), ('', 22),
+        for pad, frames in [('cross', 32), ('', 26), ('right', 120), ('', 22),
                             ('up', 31), ('', 80), ('up', 32), ('', 85)]:
             walk(frames, pad)
         # This fixture isolates crystal recovery after the party cleared room 4.
@@ -146,7 +146,7 @@ def reverse(n, out):
             travel(s, games, stage, room, x, y, 255)
             for g in games:
                 g.write('g_Status', 1500, 'i', 0x23c+g.status_shift())
-            walk(24, 'up')
+            walk(24, 'cross')
             walk(31)
             check(first)
             if first==1:
@@ -181,7 +181,7 @@ def quest(inverted, out):
         stage, x = (39, 1630) if inverted else (65, 596)
         travel(s, [g], stage, 2, x, 167, 254)
         g.write('g_Status', 1500, 'i', 0x23c+g.status_shift())
-        s.step(22, 'up')
+        s.step(22, 'cross')
         s.step(31)
         run = g.w.campaign.portal.run
         assert run and run.inverted == inverted and not run.flags
@@ -291,7 +291,7 @@ def pilgrimage(out):
                             (34, 'right'), (20, '')]:
             s.step(frames, pad)
         full = g.snapshot()['hp']
-        s.step(22, 'up')
+        s.step(22, 'cross')
         s.step(37)
         run = g.w.campaign.portal.run
         assert run.idx == 1 and not run.flags

@@ -48,6 +48,11 @@ def decorate(scene, idx, flags, inverted=False):
         scene.sparks(128-scene.x, 150-scene.y, True)
 
 
+def exit_right(idx, inverted):
+    """Room 09 connects to the lab on the far side of the gallery."""
+    return (idx == 9) != inverted
+
+
 def navigation(scene, room, flags):
     """A pair of glints points into a passage. Amber marks the castle."""
     w, h = room['w']*256, room['h']*256
@@ -65,9 +70,13 @@ def navigation(scene, room, flags):
     for side, offset, target in room['doors']:
         if target == 'Laboratório' and room.get('intro'):
             continue
+        if isinstance(target, str) and "origin" in room:
+            right = exit_right(room["id"], bool(room.get("inverted")))
+            mark(w-12 if right else 12, 177, "r" if right else "l", True)
+            continue
         if side in 'lr':
             x = 12 if side == 'l' else w-12
-            if target == 12 and flags & ALL != ALL:
+            if target == 12 and (flags & ALL != ALL or room.get("needs_key")):
                 for i in range(3):
                     scene.quad(x-5-scene.x,offset-70+15*i-scene.y,99,101,11,11,
                                light=210 if flags & (1<<i) else 58)

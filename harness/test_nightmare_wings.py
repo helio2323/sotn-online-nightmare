@@ -89,7 +89,7 @@ def verify(reverse):
         s.step(70)
         g.write("g_Status", 4500, "i", 0x23C + g.status_shift())
         travel(s, [g], stage, 6, 358 if reverse else 389, 159, 245)
-        s.step(22, "up")
+        s.step(22, "cross")
         s.step(35)
         portal = g.w.campaign.portal
         run = portal.run
@@ -136,6 +136,8 @@ def verify(reverse):
                 pad = {"l": "left", "r": "right", "u": "up", "d": "down", "gate": "up"}[
                     side
                 ]
+                if side == "gate" and to in (19, 29):
+                    pad = "cross"
                 for t in range(24):
                     s.step(6, pad if run.idx == i else "")
                     if run.idx != i and not run.lift:
@@ -167,7 +169,7 @@ def lethal_hit(reverse):
         setup([g])
         s.step(70)
         travel(s, [g], 34 if reverse else 2, 6, 358 if reverse else 389, 159, 245)
-        s.step(22, "up")
+        s.step(22, "cross")
         s.step(35)
         run = g.w.campaign.portal.run
         run.load(20, 384, 199)
@@ -182,6 +184,70 @@ def lethal_hit(reverse):
         assert dead and g.snapshot()["hp"] == 0 and g.read("g_GameState") == 3
         assert not run.seals & wings.AWARDS[0]
         print("PASS", reverse, "native death in a room with no castle exit")
+
+
+
+def crossed_doors():
+    """Use real pad input on both sides of each mapped campaign threshold."""
+    import nightmare_journey as J
+    from nightmare_garden import ENTRY
+
+    # The Keep has two entrances in Story, in place of the legacy lower door.
+    doors = [(k, v) for k, v in ENTRY.items() if k != J.KEEP]
+    doors.extend(J.PEDESTALS.items())
+    doors.append((J.KEEP, J.OBSERVATORY))
+    for key, (x, y, idx) in doors:
+        stage, room = key
+        inverted = 32 <= stage < 64
+        with OnlineSession(ultimate_disc(), "entrance", bind_host="127.0.0.1", in_process=True) as s:
+            g = s.local
+            setup([g], journey=True)
+            s.step(76)
+            g.write("g_CastleFlags", 1, "B", 0x72)
+            # Only the relics available at this point in the story.
+            bits = {1: 0, 9: 15, 13: 15, 18: 255, 21: 255, 27: 4095, 19: 4095, 37: 65535}[idx]
+            if bits or key == J.SHOP:
+                g.eclipse(J.KEY | bits)
+            travel(s, [g], stage, room // 8, x, y - 6, 246)
+            s.step(22, "up")
+            assert g.read("g_Tilemap") != B, key
+            if idx in (1, 13):
+                assert not any(g.read("g_Status", "B", slot) for slot in (13, 7, 0))
+            s.step(22, "cross")
+            s.step(60)
+            assert g.read("g_Tilemap") == B and g.read(g.entity(CONTROL) + 124, "B") == idx, key
+            direction = "right" if (idx == 9) != inverted else "left"
+            for _ in range(28):
+                s.step(10, direction)
+                if g.read("g_Tilemap") != B:
+                    break
+            s.step(270)
+            p = g.mailbox("self_presence")
+            assert g.read("g_Tilemap") != B and (p.stage, p.room_id) == key, key
+    print("PASS", len(doors), "campaign entrances, no Up, correct return", flush=True)
+
+
+def wolf_corridor():
+    """The floor remains a through route. Only the boss requires the shop key."""
+    from experiments.cinzas import ritual
+    with OnlineSession(ultimate_disc(), "entrance", bind_host="127.0.0.1", in_process=True) as s:
+        g = s.local
+        setup([g], journey=True)
+        s.step(76)
+        travel(s, [g], 65, 2, 500, 169, 246)
+        s.step(110, "right")
+        s.step(24)
+        assert g.read("g_Tilemap") != B and g.snapshot()["world_x"] > 635
+        s.step(35, "left")
+        s.step(24, "left+cross")
+        s.step(45)
+        run = g.w.campaign.portal.run
+        assert run and run.idx == 1 and run.room["intro"]
+        run.flags = ritual.ALL
+        run.load(6, 489, 455)
+        s.step(4)
+        assert 12 not in run.exits().values()
+        print("PASS wolf corridor, ordinary jump and locked nave", flush=True)
 
 
 def back(n):
@@ -207,7 +273,7 @@ def back(n):
                 g0.write("g_Status", 1800, "i", 0x23C + g0.status_shift())
             travel(s, games, a, r // 8, x, y - 5, 244)
             g.screenshot().save(out / f"orig{a}-{n}.png")
-            walk(22, "up")
+            walk(22, "cross")
             walk(35)
             for g0 in games:
                 p = g0.mailbox("self_presence")
@@ -405,7 +471,7 @@ def go(n, reverse, zone, combat=False, route=False, levelled=False):
             for link in r["links"]:
                 if link["to"] == j:
                     x = link["x"]
-                    pad = "up"
+                    pad = "cross" if (i, j) in ((19, 29), (29, 19)) else "up"
                     break
             else:
                 side, x, _ = next(d for d in r["doors"] if d[2] == j)
@@ -418,7 +484,7 @@ def go(n, reverse, zone, combat=False, route=False, levelled=False):
                     break
                 walk(6)
                 walk(12, pad)
-                if pad in ("up", "down"):
+                if pad in ("up", "down", "cross"):
                     walk(96)
                 if idx() != i:
                     break
@@ -504,8 +570,8 @@ def go(n, reverse, zone, combat=False, route=False, levelled=False):
                 for game in games:
                     for off in (0x23C, 0x240):
                         game.write("g_Status", 9600, "i", off + game.status_shift())
-            travel(s, games, a, r // 8, x, y - 5, 242)
-            walk(23, "up")
+            travel(s, games, a, r // 8, x, y - 5, 264)
+            walk(23, "cross")
             walk(39)
             check(i)
 
@@ -624,7 +690,7 @@ def story(rev):
             a, r = key
             x, y, _ = EXTRA[key]
             travel(s, [g], a, r // 8, x, y - 4, 258)
-            s.step(24, "up")
+            s.step(24, "cross")
             s.step(42)
             run = g.w.campaign.portal.run
             print("arrive", a, run.idx, hex(run.seals), flush=True)
@@ -702,7 +768,7 @@ def effects(rev):
             g.write("g_Status", 9600, "i", off + g.status_shift())
         a = 34 if rev else 2
         travel(s, [g], a, 6, 358 if rev else 389, 158, 250)
-        s.step(23, "up")
+        s.step(23, "cross")
         s.step(39)
         run = g.w.campaign.portal.run
 
@@ -770,16 +836,25 @@ def journey_party(n):
                 g.eclipse(expected)
             stage, room = stage_room
             travel(s, games, stage, room // 8, x, y - 5, 243)
-            s.step(25, ("up",) * n)
+            # The player already in the shop may lead this room even as a joiner.
+            from link.mailbox import ROLE_AUTHORITY
+            def lead(frames, button):
+                pads = tuple(button if g.mailbox("self_presence").role == ROLE_AUTHORITY else ""
+                             for g in games)
+                assert pads.count(button) == 1
+                s.step(frames, pads)
+
+            lead(25, "cross")
             s.step(60)
             inside(start)
             if start == 19:
                 for target in (29, 19):
-                    s.step(8, ("up",) * n)
+                    lead(20, "cross")
                     s.step(70)
                     inside(target)
-            s.step(25, ("down",) * n)
-            s.step(286)
+            lead(80, "left")
+            # Inspect the landing before the Keep patrol can knock players away.
+            s.step(236)
             for g in games:
                 me = g.mailbox("self_presence")
                 assert g.read("g_Tilemap") != B and (me.stage, me.room_id) == stage_room
@@ -845,6 +920,8 @@ def saved_castle():
 if __name__ == "__main__":
     out = Path(sys.argv[1])
     out.mkdir(exist_ok=True, parents=True)
+    wolf_corridor()
+    crossed_doors()
     for reverse in (False, True):
         movement(reverse)
         lethal_hit(reverse)

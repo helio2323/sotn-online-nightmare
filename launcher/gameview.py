@@ -653,9 +653,9 @@ class GameView:
                         prizes = ((19, "Eclipse vencido. A escada de Richter está livre."),
                                   (15, "Alma de Morcego e Carta de Lisa. Voe até a Torre de Menagem."),
                                   (11, "Forma de Névoa e Contrapeso. Volte à grade da Biblioteca."),
-                                  (7, "Salto duplo e Lente de Prata. Siga para o Coliseu."),
+                                  (7, "Salto duplo e Lente de Prata. Vá às Cavernas ou ao Coliseu."),
                                   (3, "Joia da Abertura. As portas azuis estão liberadas."),
-                                  (40, "Chave Jardim. Segure ↑ na estante à direita do livreiro."))
+                                  (40, "Chave Jardim. Atravesse a estante à direita do livreiro."))
                         line = next((msg for bit, msg in prizes if gained & (1 << bit)), "")
                     if line:
                         if shift and gained & (1 << 39):
@@ -676,7 +676,7 @@ class GameView:
             elif not bits & (128 << 4):
                 self.eclipse_hint = "Escada selada. Busque o Contrapeso no Aqueduto, pelas Cavernas."
             else:
-                self.eclipse_hint = "Conclua o Eclipse. Desça ao arco na Torre de Menagem e segure ↑."
+                self.eclipse_hint = "Conclua o Eclipse. Salte pelo arco na Torre de Menagem."
 
     def follow_host(self):
         """A joiner: the host changed the castle's rules. They go on the joiner's copy too."""

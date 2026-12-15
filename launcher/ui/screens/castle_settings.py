@@ -271,7 +271,7 @@ def castle_settings(m, name, rules, apply, read_only=False, start=False, mode=No
                 caption(s, "Os saves existentes continuam com suas próprias versões.", 17, 206, 11)
             tip = "Troque em Mod preset. Para jogar online, usem a mesma versão."
             if ult():
-                tip = ("Vença as cinco alas. Comece com a Chave Jardim do livreiro (500 G)."
+                tip = ("Salte pelo arco no corredor dos lobos para entrar no Jardim das Cinzas."
                        if rules["edition"] == "nightmare" else "Use Edition para ligar os mapas e os desafios de Nightmare.")
             if ult() and rules.get("edition") == "nightmare" and rules.get("skip_prologue"):
                 tip = "Prólogo desativado. O grupo começa na entrada do castelo."

@@ -85,7 +85,7 @@ def hint(r, x, y, seals, clock):
     for link in r["links"]:
         if abs(x - link["x"]) < 42:
             target = {15: "PRESENTE", 16: "PASSADO", 29: "ALDEIA", 19: "ARQUIVO"}
-            return "^ " + target[link["to"]]
+            return ("SALTE " if link["to"] in (19, 29) else "^ ") + target[link["to"]]
     for s, u, dest in r["doors"]:
         delta = x if s == "l" else r["w"] * 256 - x if s == "r" else abs(u - x)
         if delta > 50:
@@ -93,7 +93,7 @@ def hint(r, x, y, seals, clock):
         if isinstance(dest, str):
             if r.get("origin") != r["id"] and not seals & AWARDS[zone]:
                 return "VENCA O CHEFE"
-            return ("^" if s == "u" else "v") + " CASTELO"
+            return "SAIDA DIREITA" if r.get("inverted") else "SAIDA ESQUERDA"
         if dest in BOSSES:
             if not allowed(dest, seals):
                 if zone == 3 and not seals & AWARDS[0]:

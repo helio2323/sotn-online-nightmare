@@ -55,7 +55,10 @@ O aplicativo ainda não tem assinatura Developer ID nem notarização da Apple. 
 1. Abra **Jogar SOTN Nightmare** e crie um castelo novo.
 2. O jogo seleciona **Nightmare Edition** com as novas áreas e a dificuldade ajustada. **Normal Version** mantém a progressão original.
 3. Para jogar online, usem a mesma versão, o mesmo preset e a mesma edição. A chave de 500 de ouro vale para o grupo inteiro.
-4. Na Biblioteca, compre **Chave Jardim**. Saia da loja e vá à estante à direita do livreiro. Reúna o grupo na sala e peça a quem controla a sala para segurar **↑** no arco verde.
+4. Na versão de desenvolvimento, **salte pelo arco no corredor dos lobos**, logo na Entrada. Pelo chão, o corredor segue normalmente. Para lutar contra a Jardineira, compre a **Chave Jardim** na Biblioteca por 500 G. A estante à direita do livreiro também leva ao Jardim.
+5. No cooperativo, reúnam o grupo na mesma sala. Quem vir **Você guia o grupo** atravessa o arco andando ou pulando. O guia pode mudar a cada sala. Para voltar, caminhe para fora pela borda indicada no mapa. No castelo invertido os lados se invertem.
+
+Na versão publicada `local14`, o acesso ainda usa **↑** na estante após a compra.
 
 Partidas anteriores conservam as regras com que foram criadas. A Beta v0.1 corresponde à compilação interna `0.1.0-local14`. Os guias da compilação 9 continuam válidos para a campanha.
 
@@ -74,11 +77,11 @@ São **44 salas e 104 telas adicionais em cada castelo**, com rotas próprias na
 
 | Área | O que fazer | Chefe e recompensa |
 | --- | --- | --- |
-| [Jardim das Cinzas](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1/Atlas-Jogavel.html#0-1-0) | Acenda as três árvores e encontre a varanda que leva à nave. Durante a luta, use os sinos e a luz do vitral. | **Jardineira Cega** · Joia da Abertura |
-| [Arquivo das Molduras](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1/Atlas-Jogavel.html#0-13-0) | Entre pelo antigo pedestal da Leap Stone na Torre de Menagem. Ative as estantes e atravesse a pintura entre presente e passado. | **Restaurador** · Salto duplo e Lente de Prata |
-| [Aqueduto dos Afogados](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1/Atlas-Jogavel.html#0-21-0) | Depois do Minotauro e do Lobisomem, procure a comporta no Coliseu. Abra as válvulas para levantar as pontes até o porto. | **Barqueiro de Chumbo** · Forma de Névoa e Contrapeso |
-| [Aldeia sem Amanhã](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1/Atlas-Jogavel.html#0-29-0) | Atravesse a grade da Biblioteca em névoa e entre no retrato. A cada 90 segundos o relógio chama você de volta à praça. As memórias resgatadas permanecem. | **Carrilhoneiro** · Alma de Morcego e Carta de Lisa |
-| [Observatório do Eclipse](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1/Atlas-Jogavel.html#0-37-0) | Voe até o pilar acima da patrulha na Torre de Menagem. Alinhe os três anéis e suba à cúpula. | **Astrônomo Cego** · Acesso à escada de Richter |
+| [Jardim das Cinzas](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1/Atlas-Jogavel.html#0-1-0) | Salte no arco dos lobos. Acenda as árvores 04, 06 e 11. A chave abre a nave. A vitória libera o atalho do Laboratório após a Morte. Durante a luta, use os sinos e a luz do vitral. | **Jardineira Cega** · Joia da Abertura |
+| [Arquivo das Molduras](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1/Atlas-Jogavel.html#0-13-0) | Salte no arco da Biblioteca ou pouse no antigo pedestal da Leap Stone na Torre de Menagem. A vitória libera o atalho da Torre do Relógio. Ative as estantes e atravesse a pintura entre presente e passado. | **Restaurador** · Salto duplo e Lente de Prata |
+| [Aqueduto dos Afogados](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1/Atlas-Jogavel.html#0-21-0) | Salte no arco das Cavernas ou na comporta do Coliseu após o Minotauro e o Lobisomem. A vitória libera o atalho da Muralha. Abra as válvulas para levantar as pontes até o porto. | **Barqueiro de Chumbo** · Forma de Névoa e Contrapeso |
+| [Aldeia sem Amanhã](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1/Atlas-Jogavel.html#0-29-0) | Atravesse a grade da Biblioteca em névoa e caminhe até o arco. Na sala 19 do Arquivo, pule na vertical no retrato. A cada 90 segundos o relógio chama você de volta à praça. As memórias resgatadas permanecem. | **Carrilhoneiro** · Alma de Morcego e Carta de Lisa |
+| [Observatório do Eclipse](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1/Atlas-Jogavel.html#0-37-0) | Voe até o pilar acima da patrulha na Torre de Menagem. Volte à forma humana e atravesse o arco. Alinhe os três anéis e suba à cúpula. | **Astrônomo Cego** · Acesso à escada de Richter |
 
 Nas correntes, toque **↑** ou **↓** para chamar o elevador. É possível recuar antes de cada chefe. A vitória no Observatório libera o caminho até Richter. Os Óculos Sagrados continuam necessários para salvá-lo.
 

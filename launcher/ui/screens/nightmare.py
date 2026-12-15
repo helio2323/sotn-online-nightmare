@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pygame as pg
 
-from experiments.cinzas import catalogue as book
+from experiments.cinzas import catalogue as book, ritual
 from ..theme import _hide
 
 ART = Path(__file__).resolve().parents[2] / "assets" / "nightmare"
@@ -218,9 +218,11 @@ def floorplan(m, area, reverse, room):
     s = m.s
     _, first, origin, objective = book.AREAS[area]
     if not reverse:
-        origin = ("Livreiro • Chave Jardim, 500 G", "Torre • pedestal do salto",
-                  "Coliseu • pedestal da névoa", "Biblioteca • atrás da grade",
-                  "Torre • pilar sobre a patrulha")[area]
+        origin = ("Entrada • arco dos lobos", "Biblioteca • arco nas estantes",
+                  "Cavernas • arco da comporta", "Arquivo • retrato da sala 19",
+                  "Menagem • pilar da patrulha")[area]
+        origin = {9: "Laboratório • após a Jardineira", 18: "Relógio • após o Restaurador",
+                  27: "Muralha • após o Barqueiro"}.get(room["id"], origin)
         objective = ("Joia da Abertura", "Salto duplo", "Névoa", "Morcego", "Eclipse")[area] + " • " + objective
     grid = GRIDS[area]
     high = max(y for x, y in grid)
@@ -245,11 +247,14 @@ def floorplan(m, area, reverse, room):
     label(s, room["name"], 282, 69, 15, PAPER, "title", 177)
     for j, (direction, _, dest) in enumerate(room["doors"]):
         arrow = dict(l="←", r="→", u="↑", d="↓")[direction]
+        if isinstance(dest, str):
+            arrow = "→" if ritual.exit_right(room["id"], reverse) else "←"
         target = f"{dest:02}  {book.layout(dest)['name']}" if isinstance(dest, int) else dest
         label(s, f"{arrow}  {target}", 282, 91 + 16 * j, 11, MINT, limit=178)
     for link in room.get("links", []):
-        label(s, f"↑  Atalho para {link['to']:02}", 282, 141, 11, GOLD)
-    label(s, "ACESSO  /  SEGURE ↑ NO ARCO", 282, 170, 10, GOLD)
+        action = "Salte para" if link["to"] in (19, 29) else "↑  Atalho para"
+        label(s, f"{action} {link['to']:02}", 282, 141, 11, GOLD)
+    label(s, "ACESSO  /  ANDE OU SALTE", 282, 170, 10, GOLD)
     label(s, origin, 282, 186, 11, PAPER, limit=178)
     if area == 4 and not reverse:
         objective = "Vença o Eclipse para abrir a escada de Richter."
