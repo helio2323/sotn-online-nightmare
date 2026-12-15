@@ -6,6 +6,8 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+import urllib.error
+import urllib.parse
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -144,4 +146,108 @@ class DownloadTests(unittest.TestCase):
         self.build.side_effect = self.inspect
         self.get.reset_mock()
         self.assertEqual(setup.run(), "ready")
+        self.get.assert_not_called()
+
+    def automatic(self, drive):
+        self.enterContext(patch.dict(os.environ, NIGHTMARE_SOURCE="automatic"))
+        return self.enterContext(patch.object(download, "_drive_open", side_effect=drive))
+
+    def from_drive(self, request):
+        for slot, (_, link) in download.DRIVE.items():
+            if link.split("/d/")[1].split("/")[0] in request.full_url:
+                return Response(request, self.files[setup.DISCS[slot][0]])
+        self.fail("Unexpected Drive URL")
+
+    def html(self, request, content):
+        page = Response(request, content.encode())
+        page.headers["Content-Type"] = "text/html; charset=UTF-8"
+        return page
+
+    def test_public_drive_large_file_confirmation(self):
+        def serve(request):
+            self.assertTrue(request.full_url.startswith(download.DRIVE_ENDPOINT + "?"))
+            params = urllib.parse.parse_qs(urllib.parse.urlsplit(request.full_url).query)
+            if "confirm" in params:
+                self.assertEqual(params["uuid"], ["private-confirmation"])
+                self.assertNotIn("other", params)
+                return self.from_drive(request)
+            return self.html(request, f"""
+                <form id="download-form" method="get" action="{download.DRIVE_ENDPOINT}">
+                PS1.bin Saturn.bin PSP.iso
+                <input type="hidden" name="id" value="{params['id'][0]}">
+                <input type="hidden" name="export" value="download">
+                <input type="hidden" name="confirm" value="t">
+                <input type="hidden" name="uuid" value="private-confirmation">
+                <input type="hidden" name="other" value="ignore"></form>""")
+
+        drive = self.automatic(serve)
+        self.assertEqual(setup.run(), "ready")
+        self.assertEqual(drive.call_count, 6)
+        self.get.assert_not_called()
+        log = (paths.data_dir() / "nightmare-setup.log").read_text()
+        self.assertNotIn("private-confirmation", log)
+        self.assertEqual(log.count("SHA-256 OK · Google Drive"), 3)
+
+    def test_automatic_resumes_just_interrupted_file_on_vps(self):
+        def serve(request):
+            expected = self.from_drive(request)
+            if expected.getvalue() == b"4567":
+                return Response(request, b"45", total=4)
+            return expected
+
+        drive = self.automatic(serve)
+        self.get.side_effect = lambda req, **kw: Response(req, b"67", total=4, start=2)
+        steps = []
+        self.assertEqual(setup.run(lambda n, *_: steps.append(n)), "ready")
+        self.assertEqual(steps, sorted(steps))
+        self.assertEqual(drive.call_count, 3)
+        self.get.assert_called_once()
+        request = self.get.call_args.args[0]
+        self.assertEqual(request.full_url, download.BASE + "Saturn.bin")
+        self.assertEqual(request.get_header("Range"), "bytes=2-")
+        log = (paths.data_dir() / "nightmare-setup.log").read_text()
+        self.assertIn("Saturn Drive → VPS", log)
+        self.assertIn("PSP SHA-256 OK · Google Drive", log)
+
+    def test_refuse_untrusted_forms_quota_and_corrupt_media(self):
+        def serve(request):
+            expected = self.from_drive(request)
+            if expected.getvalue() == b"123":
+                return self.html(request, '<form action="https://other.invalid" id="download-form">PS1.bin</form>')
+            if expected.getvalue() == b"4567":
+                raise urllib.error.HTTPError(request.full_url, 429, "quota", {}, None)
+            return Response(request, b"WRONG")
+
+        drive = self.automatic(serve)
+        self.get.side_effect = self.good
+        self.assertEqual(setup.run(), "ready")
+        self.assertEqual(drive.call_count, 3)
+        self.assertEqual(self.get.call_count, 3)
+        log = (paths.data_dir() / "nightmare-setup.log").read_text()
+        for reason in ("Drive indisponível", "HTTP 429", "SHA-256 incompatível"):
+            self.assertIn(reason, log)
+
+    def test_manual_does_not_fetch_missing_discs(self):
+        with patch.dict(os.environ, NIGHTMARE_SOURCE="manual"), patch.object(download, "_drive_open") as drive:
+            self.assertEqual(setup.run(), "missing PS1 Saturn PSP")
+        drive.assert_not_called()
+        self.get.assert_not_called()
+        self.build.assert_not_called()
+
+    def test_drive_resume_and_skip_local(self):
+        imports = self.root / "Importar"
+        imports.mkdir()
+        (imports / "game.iso").write_bytes(self.files["PSP.iso"])
+        self.cache.mkdir()
+        (self.cache / "PS1.bin.part").write_bytes(b"12")
+
+        def serve(request):
+            if self.from_drive(request).getvalue() == b"123":
+                self.assertEqual(request.get_header("Range"), "bytes=2-")
+                return Response(request, b"3", total=3, start=2)
+            return self.from_drive(request)
+
+        drive = self.automatic(serve)
+        self.assertEqual(setup.run(), "ready")
+        self.assertEqual(drive.call_count, 2)
         self.get.assert_not_called()

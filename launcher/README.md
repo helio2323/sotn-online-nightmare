@@ -5,7 +5,7 @@ The app players run: menus, castles, both games on screen and bug reports.
 | File | What it does |
 |---|---|
 | `app.py` | The player's app: first run, menus, lobby and starting games. |
-| `nightmare_download.py` | Streams missing Nightmare inputs from MinIO with byte-range resume and pinned SHA-256 verification. |
+| `nightmare_download.py` | Windows automatic setup fetches missing discs from Google Drive, resumes on MinIO after a failure and checks pinned SHA-256 hashes. |
 | `nightmare_progress.py` | Estimated progress, stage counters, heartbeat and local setup diagnostics. |
 | `nightmare_setup.py` | Checks local images, builds and verifies Ultimate 1.5, and records the active preset. |
 | `nightmare_restore.mjs` | Streams personal backups, authenticates each disc with AES-GCM and checks its SHA-256 before import. |

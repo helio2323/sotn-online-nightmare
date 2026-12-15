@@ -103,6 +103,7 @@ class Progress:
         if step.startswith("Disco "):
             start, end = 2, 9
         if step.startswith("Baixando "):
+            title = step[:48]  # Keep the verified source visible even for Saturn.
             self.downloading = True
             start, end = 10, 45
         elif self.downloading and start >= 10:

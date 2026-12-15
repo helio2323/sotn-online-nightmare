@@ -13,7 +13,7 @@
 #define DONE (WM_APP+1)
 #define UPDATE (WM_APP+2)
 #define TOTAL @SIZE@
-static const wchar_t title[]=L"Nightmare Edition  /  Beta v0.1 r14";
+static const wchar_t title[]=L"Nightmare Edition  /  Beta v0.1 r14.1";
 static HWND importBtn, logBtn, desk, win, folder, pick, action, bar, label;
 static wchar_t dest[MAX_PATH];
 static BOOL busy, ready;
@@ -53,7 +53,7 @@ static BOOL shortcut(void) {
     if (FAILED(CoCreateInstance(&CLSID_ShellLink,NULL,CLSCTX_INPROC_SERVER,&IID_IShellLinkW,(void**)&link)))
         return FALSE;
     if (FAILED(IShellLinkW_QueryInterface(link,&IID_IPersistFile,(void**)&file))) goto cleanup;
-    const wchar_t *names[]={L"\\Nightmare Edition.lnk",L"\\Nightmare Edition r14.lnk"};
+    const wchar_t *names[]={L"\\Nightmare Edition.lnk",L"\\Nightmare Edition r14.1.lnk"};
     for (int i=0;i<2;i++) {
         path[desktop]=0;
         wcscat_s(path,MAX_PATH,names[i]);
@@ -73,7 +73,7 @@ static BOOL shortcut(void) {
     }
     ok=SUCCEEDED(IShellLinkW_SetPath(link,script)) &&
        SUCCEEDED(IShellLinkW_SetWorkingDirectory(link,dest)) &&
-       SUCCEEDED(IShellLinkW_SetDescription(link,L"SOTN Online Nightmare • Beta v0.1 r14")) &&
+       SUCCEEDED(IShellLinkW_SetDescription(link,L"SOTN Online Nightmare • Beta v0.1 r14.1")) &&
        SUCCEEDED(IShellLinkW_SetIconLocation(link,icon,0)) &&
        SUCCEEDED(IPersistFile_Save(file,path,TRUE));
     if (ok) SHChangeNotify(SHCNE_UPDATEITEM,SHCNF_PATHW,path,NULL);
@@ -252,7 +252,7 @@ static void review(void) {
     BOOL automatic=use_auto();
     SetWindowTextW(hint,automatic?
         L"O instalador baixa o que falta pelo Google Drive. Se o Drive falhar, ele tenta pela VPS.":
-        L"Baixe os discos pelos links abaixo. Deixe os arquivos em Downloads ou arraste-os para cá.");
+        L"Use os links abaixo. Salve em Downloads ou arraste os arquivos para esta janela.");
     int count=0;
     BOOL wrong=FALSE;
     for (int i=0;i<SLOTS;i++) {
@@ -266,7 +266,7 @@ static void review(void) {
     }
     approved=(count==SLOTS);
     SetWindowTextW(summary,approved?L"3 de 3 validados. Clique em Instalar para preparar o Ultimate 1.5.":
-        automatic?L"Arquivos válidos serão reutilizados. Se preferir baixar pelo navegador, use os links do Drive.":
+        automatic?L"Arquivos válidos serão reutilizados. Os links abrem o Drive no navegador.":
         wrong?L"Arquivo incorreto ou incompleto. Baixe outra cópia do disco indicado.":
         current.rejected?L"Arquivo não reconhecido. Arraste os arquivos .bin e .iso originais.":
         L"Quando os três arquivos estiverem validados, clique em Instalar.");
@@ -542,7 +542,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,LPWSTR args,int show) {
         CoTaskMemFree(known);
     }
     control(L"STATIC",L"   Nightmare Edition",SS_CENTERIMAGE,0,0,404,66,10);
-    control(L"STATIC",L"Windows x64     /     Beta v0.1 r14",SS_CENTERIMAGE|SS_CENTER,404,0,260,66,11);
+    control(L"STATIC",L"Windows x64     /     Beta v0.1 r14.1",SS_CENTERIMAGE|SS_CENTER,404,0,260,66,11);
     section=control(L"STATIC",L"",0,26,85,610,25,12);
     SendMessageW(section,WM_SETFONT,(WPARAM)smallBold,TRUE);
     hint=control(L"STATIC",L"",0,26,113,614,44,13);
@@ -553,7 +553,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,LPWSTR args,int show) {
     SendMessageW(desk,BM_SETCHECK,BST_CHECKED,0);
     startGroup[4]=control(L"STATIC",L"Antes de começar",0,26,314,610,26,0);
     SendMessageW(startGroup[4],WM_SETFONT,(WPARAM)smallBold,TRUE);
-    startGroup[5]=control(L"STATIC",L"Reserve 6 GB livres para instalar o jogo e até 2,14 GB extras se baixar os discos pelo navegador. Seus saves serão mantidos.\r\n\r\nNa próxima tela, escolha a instalação automática ou manual. A montagem do Ultimate 1.5 pode levar vários minutos.",0,26,345,602,128,0);
+    startGroup[5]=control(L"STATIC",L"Reserve 6 GB livres para instalar o jogo e até 2,14 GB extras se baixar os discos pelo navegador. Seus saves serão mantidos.\r\n\r\nEscolha a instalação automática ou manual na próxima tela. A montagem do Ultimate 1.5 pode levar alguns minutos.",0,26,345,602,128,0);
     discGroup[14]=autoButton=control(L"BUTTON",L"Instalação automática",WS_GROUP|WS_TABSTOP|BS_AUTORADIOBUTTON,26,112,270,29,8);
     discGroup[16]=manualButton=control(L"BUTTON",L"Instalação manual",BS_AUTORADIOBUTTON,320,112,264,29,17);
     SendMessageW(autoButton,BM_SETCHECK,BST_CHECKED,0);
