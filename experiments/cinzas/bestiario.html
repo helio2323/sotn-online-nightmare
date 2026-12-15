@@ -452,7 +452,8 @@ function draw(){
   box(body,vulnerable?'#7be9b0':'#c5c3d1');
   box(warning,'#ffca58');box(strike,'#ff6475');
   $('#legend').innerHTML='<span style="color:'+(vulnerable?'#7be9b0':'#c5c3d1')+'">'+
-   (body?(vulnerable?'Corpo vulnerável':'Corpo protegido'):'Sem corpo')+'</span>'+
+   (body?(vulnerable?'Corpo vulnerável':'Corpo protegido') :'Sem corpo')+'</span>'+
+   (current===3 && body?' · Contato causa dano':'')+
    (warning?' · <span style="color:#ffca58">Aviso</span>':'')+
    (strike?' · <span style="color:#ff788a">Ataque '+strike[2]+' × '+strike[3]+' px</span>':'');
  }
@@ -522,7 +523,7 @@ function gallery(){
  const unique=new Set(bodies.map(im=>im.original)).size;
  const note=unique===1?'Um só desenho corporal. Movimento, orientação, brilho e efeitos distinguem as ações.':
   current===0?'O Lírio usa 14 quadros corporais e dois para a semente. A raiz não se desloca.':
-  current===3?unique+' poses da Jardineira. Observe a mão e a ponta do cajado para antecipar cada ataque.':
+  current===3?unique+' poses da Jardineira. O círculo dourado bloqueia golpes. O contato com o corpo ainda tira vida.':
   unique+' desenhos corporais distintos em '+bodies.length+' quadros. O aviso e o golpe reutilizam poses do ciclo de movimento.'+
    (current%4===1?' A patrulha não tem quadros exclusivos de pernas.':'');
  $('#limits').textContent=note;

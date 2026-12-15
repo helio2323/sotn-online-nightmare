@@ -7,6 +7,37 @@ def check():
     assert [stats(3, n) for n in (1, 2, 3)] == [(480, 22), (1440, 33), (2880, 44)]
     with emu.Emu(cue) as e:
         g = Garden(e)
+        # No attack is active on the first tick. Only contact can cause damage.
+        for harm, hp, hurts in ((False, 480, False), (True, 480, True),
+                                (True, 360, True), (True, 0, False)):
+            g.flags = 0
+            g.set_harm(False)
+            g.load(12, 509, 199)
+            g.tick()
+            e.write(e.entity(88)+62, hp, "h")
+            g.set_harm(harm)
+            g.tick()
+            assert g.combat.events[0].hitbox is None
+            assert (e.snapshot()["hp"] < 85) == hurts
+            print("contato", harm, hp, e.snapshot()["hp"])
+        # The same native sword swing must connect only after the seal drops.
+        for hp in (360, 240, 480):
+            g.flags = 0
+            g.set_harm(False)
+            g.load(12, 466, 199)
+            g.tick()
+            a = e.entity(88)
+            e.write(a+62, hp, "h")
+            g.set_harm(True)
+            for t in range(93):
+                g.tick("square" if t%20 == 13 else "right" if t < 5 else "")
+                if t == 39:
+                    assert (e.read(a+62, "h") < hp) == (hp == 480)
+                if t < 60 and hp < 480:
+                    assert e.read(a+60, "H") == 1 and e.read(a+62, "h") == hp
+            assert e.read(a+62, "h") < hp
+        g.set_harm(False)
+        g.flags = 0
         for i, x, y in ((4, 384, 199), (6, 256, 151), (11, 280, 327)):
             g.load(i, x, y)
             for _ in range(22):
@@ -21,7 +52,7 @@ def check():
                 assert e.read(e.entity(0)+44, "H") == 0
                 e.screenshot("elevador.png")
         assert g.idx == 3
-        for i, x, y, slot in ((1, 146, 135, 88), (3, 120, 199, 88), (2, 429, 87, 92), (12, 438, 199, 88)):
+        for i, x, y, slot in ((1, 146, 135, 88), (3, 120, 199, 88), (2, 429, 87, 92), (12, 452, 199, 88)):
             g.load(i, x, y)
             hp = e.read(e.entity(slot)+62, "h")
             for t in range(250):

@@ -78,9 +78,9 @@ BAND_H = 12
 
 # Jardineira Cega (index 0 = first phase, 1 = second phase)
 (G_LISTEN, G_STALK, G_SWEEP_WARN, G_SWEEP, G_ERUPT_WARN, G_ERUPT,
- G_RECOVER, G_DISTRACTED, G_STUNNED, G_ROAR, G_GLIDE_WARN, G_GLIDE, G_ROSE_WARN, G_ROSE) = range(14)
+ G_RECOVER, G_DISTRACTED, G_STUNNED, G_ROAR, G_GLIDE_WARN, G_GLIDE, G_ROSE_WARN, G_ROSE, G_WARD) = range(15)
 GARDENER_POSES = ("listen", "stalk", "sweep_warn", "sweep", "erupt_warn", "erupt",
-                  "recover", "distracted", "stunned", "roar", "glide_warn", "glide", "rose_warn", "rose")
+                  "recover", "distracted", "stunned", "roar", "glide_warn", "glide", "rose_warn", "rose", "ward")
 GARDENER_INSET = 40
 WALK_HEARING = 160
 RUN_HEARING = 320  # |vx| >= 3 counts as running
@@ -98,6 +98,7 @@ GARDENER_STUN_TICKS = (80, 56)
 REST_TICKS = (40, 24)
 STALK_SPEED = (1, 2)
 ROAR_TICKS = 60
+WARD_TICKS = (64, 86)
 GARDENER_BELL_GUARD = 360
 GARDENER_LIGHT_GUARD = 300
 ROSE_TRAVEL = (58, 44)
@@ -527,7 +528,13 @@ def _listen(s: ActorState, inp: TickInput) -> PlayerInput | None:
 
 
 def _gardener_body(s: ActorState) -> Rect:
-    return Rect(s.x - 20, s.y - 64, 40, 64)
+    # The hem and drifting ribbons are decoration. When airborne the contact
+    # zone lifts with the torso so the player can duck through the glide.
+    if s.mode == G_GLIDE:
+        return Rect(s.x - 12, s.y - 77, 24, 42)
+    if s.mode in (G_STUNNED, G_RECOVER):
+        return Rect(s.x - 12, s.y - 50, 24, 50)
+    return Rect(s.x - 12, s.y - 72, 24, 72)
 
 
 def _cast(s, lo, hi):
@@ -572,27 +579,50 @@ def _gardener(s: ActorState, room: Room, inp: TickInput, hit: bool) -> Output:
         s.cooldown = 6  # Brief recoil inside the opening. Never prolong the opening.
     hearing = s.mode in (G_LISTEN, G_STALK, G_RECOVER, G_STUNNED)
     heard = _listen(s, inp) if hearing else None
+    if hit and hearing and not heard:
+        heard = _nearest(inp, s.x, s.y)
     if heard is not None:
         s.target_x, s.memory = _clamp(heard.x, lo, hi), 0
     else:
         s.memory = min(s.memory + 1, MEMORY_MAX)
 
+    threshold = (3 if not ph else 1) * inp.hp_max
     if not ph and inp.hp * 2 <= inp.hp_max:
         s.phase, s.turn, s.memory = 1, 0, MEMORY_MAX
         _set(s, G_ROAR)
         effect = "phase_two"
+    elif hit and inp.hp*4 <= threshold < s.last_hp*4:
+        # One threshold crossing per guard, with phase change taking priority.
+        s.memory, s.cooldown = MEMORY_MAX, 0
+        _set(s, G_WARD)
+        effect = "crown"
     elif (inp.light is not None and not s.light_guard and s.mode not in (G_STUNNED, G_ROAR)
-          and inp.light.overlaps(_gardener_body(s))):
+          and inp.light.overlaps(_gardener_body(s))
+          # A window can interrupt the dash, but must not drop her on
+          # someone who correctly ducked underneath it.
+          and not (s.mode == G_GLIDE and any(abs(p.x-s.x) < 30 for p in _alive(inp)))):
         _set(s, G_STUNNED)
         s.light_guard, s.memory = GARDENER_LIGHT_GUARD, MEMORY_MAX
         effect = "stunned"
     elif (inp.bell is not None and not s.bell_guard
-          and s.mode in (G_LISTEN, G_STALK, G_RECOVER, *CASTS)):
+          and s.mode in (G_LISTEN, G_STALK, G_RECOVER, G_WARD, *CASTS)):
         s.target_x = _clamp(inp.bell, lo, hi)
         s.facing = _sign(s.target_x - s.x, s.facing)
         _set(s, G_DISTRACTED)
         s.bell_guard = GARDENER_BELL_GUARD
         effect = "bell_heard"
+    elif s.mode == G_WARD:
+        if s.timer >= WARD_TICKS[ph]:
+            # Last footfall during the delay wins. A silent party gets an opening.
+            if s.memory <= WARD_TICKS[ph]:
+                s.facing = _sign(s.target_x - s.x, s.facing)
+                _set(s, G_ERUPT_WARN)
+            else:
+                _set(s, G_RECOVER)
+        else:
+            footstep = _listen(s, inp)
+            if footstep:
+                s.target_x, s.memory = _clamp(footstep.x, lo, hi), 0
     elif s.mode == G_LISTEN:
         if heard:
             _set(s, G_STALK)
@@ -603,7 +633,7 @@ def _gardener(s: ActorState, room: Room, inp: TickInput, hit: bool) -> Output:
             _set(s, G_LISTEN)
         elif not s.cooldown and abs(dx) <= ERUPT_REACH and s.memory <= 20:
             _cast(s, lo, hi)
-        elif abs(dx) > 16:
+        elif abs(dx) > 32:
             s.x = _toward(s.x, s.target_x, STALK_SPEED[ph])
     elif s.mode in CASTS:
         active, delay, sound = CASTS[s.mode]
@@ -656,7 +686,7 @@ def _gardener(s: ActorState, room: Room, inp: TickInput, hit: bool) -> Output:
         warning = Rect(min(s.x, s.target_x), s.y-26, abs(s.target_x-s.x), 24)
     elif s.mode == G_ROSE:
         hitbox = _rose(s)
-    vulnerable = s.mode in (G_RECOVER, G_DISTRACTED, G_STUNNED)
+    vulnerable = s.mode not in (G_WARD, G_ROAR)
     cue = "warn" if warning else "attack" if hitbox else ""
     return Output(s.x, s.y, GARDENER_POSES[s.mode], s.facing, vulnerable, cue, warning,
                   hitbox, _gardener_body(s), effect)
@@ -675,10 +705,11 @@ def step(state: ActorState, room: Room, inp: TickInput) -> tuple[ActorState, Out
     s.bell_guard = max(0, s.bell_guard - 1)
     s.light_guard = max(0, s.light_guard - 1)
     hit = 0 < inp.hp < s.last_hp
-    s.last_hp = _clamp(inp.hp, 0, 0xFFFF)
     if inp.hp <= 0 or s.mode == DEAD:
         effect = "" if s.mode == DEAD else "defeated"
         if s.mode != DEAD:
             _set(s, DEAD)
         return s, Output(s.x, s.y, "dead", s.facing, False, "", None, None, None, effect)
-    return s, _BRAINS[s.kind](s, room, inp, hit)
+    out = _BRAINS[s.kind](s, room, inp, hit)
+    s.last_hp = _clamp(inp.hp, 0, 0xFFFF)
+    return s, out

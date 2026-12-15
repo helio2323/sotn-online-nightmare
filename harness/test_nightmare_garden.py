@@ -374,25 +374,34 @@ def pilgrimage(out):
             phases.add(state.phase)
             diff = state.x - x()
             face = 'right' if diff > 0 else 'left'
+            away = 'left' if diff > 0 else 'right'
+            gap = abs(diff)
             if state.mode in (moves.G_GLIDE_WARN, moves.G_GLIDE):
-                press('down', 4)
-            elif state.mode == moves.G_ROSE_WARN and state.timer > moves.CASTS[moves.G_ROSE_WARN][1][state.phase] - 17:
-                press('cross', 32)
+                press('down', 3)
+            elif state.mode == moves.G_WARD:
+                press('', 5)  # Stay silent so the delayed pillar never locks.
+            elif state.mode == moves.G_ROSE_WARN:
+                if state.timer > moves.CASTS[moves.G_ROSE_WARN][1][state.phase] - 14:
+                    press('cross', 32)
+                else:
+                    press(away if gap < 40 else face if gap > 52 else '', 3)
             elif state.mode == moves.G_ROSE:
                 press('down' if state.timer >= moves.ROSE_TRAVEL[state.phase] else '', 3)
             elif state.mode == moves.G_ERUPT_WARN:
-                press('left' if state.target_x > 384 else 'right', 7)
-            elif state.mode == moves.G_SWEEP_WARN and state.timer > 12:
+                press(away if abs(state.target_x-x()) < 34 else '', 4)
+            elif state.mode == moves.G_SWEEP_WARN and state.timer >= moves.SWEEP_WARN_TICKS[state.phase]-18:
                 press('cross', 31)
                 press('', 4)
-            elif state.mode in (moves.G_RECOVER, moves.G_STUNNED, moves.G_DISTRACTED) and abs(diff) < 44:
-                press(face, 3)
+            elif gap < 32:
+                press(away, 4)
+            elif state.mode in (moves.G_RECOVER, moves.G_STUNNED, moves.G_DISTRACTED) and gap <= 44:
+                press(face, 2)
                 press('square', 3)
                 press('', 12)
-            elif abs(diff) > 25:
-                press(face, 6)
+            elif gap > 41:
+                press(face, 3)
             else:
-                press('left' if diff > 0 else 'right', 6)
+                press(away if state.mode in (moves.G_LISTEN, moves.G_STALK) else '', 3)
         assert run.flags == 15 and phases == {0, 1}
         move(722)
         door('up', 2)

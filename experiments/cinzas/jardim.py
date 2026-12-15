@@ -502,6 +502,7 @@ def play(demo=False, boss=False):
             g.load(12, 433, 199)
 
         if boss:
+            g.set_harm(True)
             practice()
         count = 0
         opened_map = False
@@ -535,10 +536,14 @@ def play(demo=False, boss=False):
                 guia.show(pg, screen, g, rooms, image)
                 clock.wait()
                 continue
-            if boss and g.idx == 12 and (command == "f" or "r2" in fresh):
+            if boss and g.idx == 12 and (command in ("f", "g") or "r2" in fresh):
                 hp = e.read(e.entity(88)+62, "h")
-                if hp > g.combat.maximum[0]//2:
-                    e.write(e.entity(88)+62, g.combat.maximum[0]//2, "h")
+                maximum = g.combat.maximum[0]
+                target = maximum//2
+                if command == "g":
+                    target = maximum*(3 if hp > maximum//2 else 1)//4
+                if hp > target:
+                    e.write(e.entity(88)+62, target, "h")
             if command == "r" or "start" in fresh:
                 if boss:
                     practice()
@@ -586,7 +591,10 @@ def play(demo=False, boss=False):
             label(f"{g.idx:02}    {g.room['name']}", 14, 7, title, "#f1d195")
             if boss and g.idx == 12:
                 hp = max(0, e.read(e.entity(88)+62, "h"))
-                label(f"Jardineira   {hp} / 480", width // 2 - 72, 9, font, "#ffa7b5")
+                pose = g.combat.events[0].pose if g.combat.events else ""
+                shield = pose in ("ward", "roar")
+                tag = "IMUNE" if shield else "Jardineira"
+                label(f"{tag}   {hp} / 480", width // 2 - 72, 9, font, "#ffcf70" if shield else "#ffa7b5")
             elif g.encounter.text:
                 label(g.encounter.text, width // 2, 10, font, "#ffc17d")
             label(
@@ -598,7 +606,11 @@ def play(demo=False, boss=False):
                 True,
             )
             label(
-                "Dê um passo para atraí-la. Salte os espinhos e agache-se no corte. Ataque quando ela se curvar."
+                "Coroa de espinhos   •   Pare de andar ou toque o sino com ↑. O corpo ainda causa dano."
+                if boss and g.idx == 12 and pose == "ward" else
+                "Transformação   •   Afaste-se e espere o círculo dourado desaparecer."
+                if boss and g.idx == 12 and pose == "roar" else
+                "Mantenha distância do corpo. Salte os espinhos e agache-se no corte. Ataque quando ela se curvar."
                 if boss and g.idx == 12 and hp else "Passagens     " + g.hint(),
                 12,
                 dh + 39,
@@ -606,7 +618,7 @@ def play(demo=False, boss=False):
                 "#f1d195" if g.exits() else "#c3b8db",
             )
             label(
-                "Z  Pulo    •    X  Ataque    •    F / R2  Fase 2    •    H / L2  Dano    •    R / Start  Reiniciar    •    Esc  Sair"
+                "Z  Pulo    •    X  Ataque    •    G  Coroa    •    F / R2  Fase 2    •    H / L2  Dano    •    R / Start  Reiniciar    •    Esc  Sair"
                 if boss else "Tab  Mapa     •     Z  Pulo     •     X  Ataque     •     H  Dano     •     Q E  Salas     •     R  Reiniciar",
                 12,
                 dh + 59,

@@ -21,7 +21,7 @@ POSES = dict(
     listen="Escuta", stalk="Perseguição", sweep_warn="Aviso da varredura",
     sweep="Varredura", erupt_warn="Aviso do pilar", erupt="Pilar",
     glide_warn="Recuo do cajado", glide="Corte de seda", rose_warn="Botão de rosa", rose="Rosa de luto",
-    recover="Recuperação", distracted="Distração", roar="Rugido", dead="Derrota",
+    recover="Recuperação", distracted="Distração", ward="Coroa de espinhos", roar="Rugido", dead="Derrota",
 )
 # Categorias da linha do tempo
 REST, WARN, HIT, AFTER, REACT = range(5)
@@ -48,7 +48,7 @@ def sheet(index):
         return jardineira.bank()[:jardineira.FX_END]
     if index >= 100:
         offset = jardineira.FX_END + (index-100)*jardineira.STRIDE
-        return sheet(1)[64:96] + jardineira.bank()[offset:offset+jardineira.STRIDE]
+        return jardineira.bank()[-32:] + jardineira.bank()[offset:offset+jardineira.STRIDE]
     return catalogue.sheet(index)
 
 
@@ -199,6 +199,9 @@ def garden_clips(rec, atlas, home, hp, phase):
             if silent:
                 tx = x - 200
             health = hp//2 if phase else hp
+            if action == "ward" and t >= (72 if phase else 12):
+                health = hp//4 if phase else 3*hp//4
+                vx = int(t in (108, 109)) if phase else 0
             if action == "interrupt" and t >= 20:
                 health -= 1
             if action == "death" and t >= 10:
@@ -215,7 +218,7 @@ def garden_clips(rec, atlas, home, hp, phase):
             cat = WARN if out.warning else HIT if out.hitbox else REST
             if out.pose in ("recover", "settled", "rise", "cool"):
                 cat = AFTER
-            elif out.pose in ("roar", "lured", "stunned", "distracted", "alert", "stagger", "dead"):
+            elif out.pose in ("ward", "roar", "lured", "stunned", "distracted", "alert", "stagger", "dead"):
                 cat = REACT
             frames.append(rec.frame(cat, POSES[out.pose], None if silent or action == "walk" else (tx, feet-18),
                                     out.body, out.vulnerable, out.warning, out.hitbox))
@@ -239,11 +242,15 @@ def garden_clips(rec, atlas, home, hp, phase):
         demo("glide", "Corte de seda", "Ela recolhe o cajado e dispara na direção dos espinhos. Agache-se e ataque na freada.", 209 if phase else 142)
         demo("rose", "Rosa de luto", "A flor sai rente ao chão. Salte sobre ela." if not phase else
              "Salte na ida. Quando a rosa subir e voltar, agache-se para deixá-la passar.", 270 if phase else 171)
+        demo("ward", "Coroa de espinhos",
+             "A 25% de vida o último passo chama raízes. Afaste-se da marca." if phase else
+             "A 75% de vida a coroa bloqueia golpes. Fique imóvel para ganhar uma abertura ou toque o sino.",
+             216 if phase else 132, "react")
         demo("walk", "Perseguição", "O som de uma corrida distante faz a chefe seguir a última posição ouvida.", 144 if phase else 138, "move")
         demo("idle", "Escuta", "Sem passos audíveis, a chefe permanece no lugar.", 115 if phase else 60, "move")
-        demo("bell", "Distração pelo sino", "O sino desvia a Jardineira. Ela caminha em direção ao som e fica vulnerável.", 145 if phase else 125, "react")
+        demo("bell", "Distração pelo sino", "O sino desvia a Jardineira. Ela se vira para o som e deixa a guarda aberta.", 145 if phase else 125, "react")
         demo("light", "Luz do vitral", "A entrada de luz simula o contato com o vitral e deixa a chefe atordoada.", 137 if phase else 106, "react")
-    demo("death", "Derrota", "A Jardineira se curva e se desfaz em pétalas." if k == 3 else
+    demo("death", "Derrota", "A Jardineira cai de joelhos e se desfaz em pétalas." if k == 3 else
          "Ao zerar o HP, o corpo desaparece e restam partículas.", 60, "react")
     return clips
 

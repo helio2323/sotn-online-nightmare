@@ -1,8 +1,8 @@
 // Bake the original 16-colour Gardener rig into PS1 texture rows.
-// node experiments/cinzas/weave.mjs. Only one pose lives in VRAM at a time.
+// node experiments/cinzas/weave.mjs poses.png poses2.png. Only one pose lives in VRAM at a time.
 import {readFileSync, writeFileSync} from 'node:fs'
+import {execFileSync} from 'node:child_process'
 const file = name => new URL('tiles/'+name, import.meta.url)
-const source = readFileSync(file('actors.4bpp'))
 const {round:R, sin:S, cos:C, PI} = Math
 let width, pixels
 function page(w) {
@@ -26,77 +26,55 @@ function path(points,k,r) {
     for(let i=2;i<points.length;i+=2)
         stroke(...points.slice(i-2,i+2),k,r)
 }
-// Shoulder lean, crouch, hand relative to feet, crook angle, wind, veil beat.
-const poses=[
-    [0,0,-23,58, 0,0,0], [1,-1,-23,59, 2,1,1], [2,-2,-22,60, 4,0,2], [1,-1,-22,59, 2,0,3],
-    [-4,1,-28,54, 14,5,0], [-6,-2,-30,57, 17,8,1], [-4,-4,-26,59, 10,6,2], [-2,-2,-23,60, 3,4,3],
-    // Cast: draw the rod up behind the head, then cut down to the floor.
-    [3,1,-15,56,-20,3,2], [7,3,-9,60,-44,7,3], [9,5,-6,65,-74,10,0],
-    [4,3,-15,69,-22,12,1], [-6,2,-29,60,45,14,2], [-12,5,-35,47,86,17,3],
-    [-16,10,-37,29,132,19,1], [-13,9,-34,31,126,16,2], [-10,7,-29,39,100,11,3],
-    // Pillar: raise the hand, hold overhead, drive the staff into the ground.
-    [2,1,-21,63,17,1,0], [5,2,-17,69,28,4,1], [7,3,-15,76,39,8,2],
-    [2,2,-23,64,22,11,3], [-8,7,-29,46,4,12,1], [-12,13,-32,32,0,12,2],
-    // Stagger, kneel, stand.
-    [-8,9,-22,45,7,4,1], [-14,16,-22,37,13,0,2], [-17,19,-26,32,17,0,3],
-    // Glide: gather, extend, brake.
-    [7,8,-11,46,49,3,2], [10,11,-8,42,72,6,3], [-8,6,-28,45,88,14,0],
-    [-15,7,-33,43,90,22,1], [-16,6,-34,43,92,24,2], [-14,5,-33,44,88,21,3],
-    [-10,9,-30,44,74,14,0], [-5,7,-26,48,56,7,1],
-    // Bloom: wind up against the chest, open the sleeve, recoil.
-    [2,4,-15,51,6,3,2], [6,7,-9,47,19,5,0], [8,8,-9,49,20,9,1],
-    [-4,3,-29,48,76,14,2], [-9,3,-32,45,109,16,3], [4,2,-20,55,36,10,0],
-    // Phase transition.
-    [-7,12,-24,43,5,0,0], [0,1,-24,60,25,8,1], [7,-7,-20,76,41,13,2], [9,-8,-18,80,45,17,3]
-]
-function pose([lean,bow,hx,hy,angle,wind,beat]) {
-    const data=page(160), foot=109, root=78
-    const shoulder=root-9+lean, top=foot-66+bow
-    // Assemble the gown from the train upwards. The hem lags the torso.
-    for(let v=93;v>=0;v--) for(let u=0;u<105;u++) {
-        const b=source[128+v*128+48+(u>>1)]
-        const k=(b>>((u&1)*4))&15
-        if (!k || (v<23 && u<26) || (v<75 && u<20) || (v<79 && u<17)) continue
-        const t=Math.min(1,(93-v)/61), wave=beat*PI/2+v/9
-        const hair=u>43 && v<49, ribbon=u>47 && v<26
-        const trail=Math.max(0,(u-44)/60)
-        const dx=R(lean*t*t + wind*trail + (hair?S(wave)*2:0) + (v>48?S(wave)*1.6:0))
-        const lift=ribbon?S(u/9+beat)*4:hair?S(u/8+beat)*2:trail*wind*(-.45+S(wave)*.18)
-        const x=root-40+u+dx, y=foot-93+v+R(bow*t+lift)
-        if(!ribbon && !hair && v<92) dot(x,y+1,k)
-        if(u>42 && v>26) dot(x+1,y,k)
-        dot(x,y,k)
+// Body keys are two original, four-by-four concept sheets (1254px each).
+// Anchor each painting at the pelvis. Keep the staff and the whole train
+// in the same 160x112 cell, including the airborne and fallen poses.
+const inks=['000000','180b20','37112d','59213f','83435a','af6c7d','d39191','f3b891',
+            'ffdbc0','fff4df','710e2e','ae1232','e32040','ff5863','b67637','ffcf70']
+    .map(hex=>hex.match(/../g).map(n=>parseInt(n,16)))
+const cloth=Buffer.alloc(32)
+inks.forEach(([r,g,b],i)=>cloth.writeUInt16LE((r>>3)|((g>>3)<<5)|((b>>3)<<10),i*2))
+function colour(r,g,b) {
+    let best=1,error=Infinity
+    for(let i=1;i<16;i++){
+        const [a,c,d]=inks[i], loss=(a-r)**2+1.3*(c-g)**2+(d-b)**2
+        if(loss<error){best=i;error=loss}
     }
-    const x=root+hx,y=foot-hy, rad=angle*PI/180
-    // Carved crook, thorn collar and ruby. Rotation is around the gripping hand.
-    const at=(a,b)=>[x-a*S(rad)+b*C(rad),y-a*C(rad)-b*S(rad)]
-    const cane=[]
-    for(let i=-Math.min(58,hy);i<=24;i+=2) cane.push(...at(i,1.45*S(i/6)))
-    for(let i=0;i<28;i++){
-        const a=PI+i/5, r=8-i*.21
-        cane.push(...at(24-r*S(a),8+r*C(a)))
-    }
-    path(cane,13,2);path(cane,1,1);path(cane,9)
-    for(let i=-27;i<24;i+=9) {
-        const dir=i%2?1:-1
-        path([...at(i,0),...at(i+4,4*dir),...at(i+3,dir)],5)
-        stroke(...at(i+1,0),...at(i+2,dir),11)
-    }
-    for(const [k,r] of [[13,4],[10,3],[4,2],[12,1],[8,0]]) stroke(...at(24,8),...at(24,8),k,r)
-    // Jointed bell sleeve. The falling folds stay vertical while the arm turns.
-    const ex=R((x+shoulder)/2+4),ey=R((y+top)/2+7)
-    const arm=[shoulder,top,ex,ey,x,y]
-    path(arm,1,5);path(arm,5,4);path(arm,7,3)
-    for(let j=0;j<=10;j++) {
-        const a=j/10,xx=ex+(x-ex)*a,yy=ey+(y-ey)*a
-        const len=(1-a)*17+S(PI*a)*10
-        stroke(xx,yy,xx+len*.28+wind*.22,yy+len,[5,3,7,8,2,7,5,7,2,8,3][j],1)
-    }
-    path(arm.map((v,i)=>i%2?v-2:v),8,2)
-    path(arm.map((v,i)=>i%2?v-3:v),2,1)
-    for(let i=0;i<3;i++) stroke(x-2,y-2+2*i,x+2,y-1+2*i,i?7:2)
-    return data
+    return best
 }
+function keys(path,anchors,feet) {
+    const raw=execFileSync('ffmpeg',['-v','error','-i',path,'-pix_fmt','rgb24','-f','rawvideo','-'],
+                           {maxBuffer:8<<20})
+    if(raw.length!==1254*1254*3) throw Error('Expected the full 1254px pose sheet')
+    return anchors.map((cx,n)=>{
+        const row=n>>2, col=n%4, bounds=row===1 ? [0,286,588,942,1254] : [0,312,627,939,1254]
+        const edges=[0,300,615,926,1254]
+        const data=page(160)
+        for(let j=0;j<112;j++) for(let i=0;i<160;i++) {
+            const u=R(cx+(i-78)/.36), v=R(feet[row]+(j-109)/.36)
+            let r=0,g=0,b=0,count=0
+            for(let y=v-1;y<=v+1;y++) for(let x=u-1;x<=u+1;x++) {
+                if(x<bounds[col]||x>=bounds[col+1]||y<edges[row]||y>=edges[row+1])continue
+                const p=3*(x+1254*y), red=raw[p], green=raw[p+1], blue=raw[p+2]
+                if(green>red*1.22+6 && green>blue*1.2)continue
+                r+=red;g+=Math.min(green,(red+blue)*.53);b+=blue;count++
+            }
+            if(count>=4)dot(i,j,count<6?1:colour(r/count,g/count,b/count))
+        }
+        return data
+    })
+}
+function existingDrawings() {
+    const data=readFileSync(file('jardineira.4bpp'))
+    const body=data.subarray(32+128*112,-32)
+    if(body.length!==32*160*112/2) throw Error('Incompatible body keys')
+    return [body]
+}
+if(![2,4].includes(process.argv.length))throw Error('Pass both concept sheets or neither')
+const drawings=process.argv.length===2 ? existingDrawings() : [
+    ...keys(process.argv[2],[130,435,760,1065,135,441,789,1100,135,447,778,1078,141,455,765,1070],[277,591,902,1213]),
+    ...keys(process.argv[3],[126,442,756,1060,133,435,753,1101,136,447,778,1093,151,438,756,1083],[278,590,903,1228])
+]
 const palette=Buffer.alloc(32)
 ;['000000','170d25','421137','77123b','b31243','e72755','ff6380','ffaca4',
   'ffe7cc','fffbea','301932','794452','bd8355','ffcb7c','904b74','e1acbf'].forEach((hex,i)=>{
@@ -173,4 +151,30 @@ for(let j=0;j<24;j++) {
     dot(226+j,48-h,7);dot(226+j,48+h,5);dot(226+j,48,9)
 }
 stroke(192,72,223,72,7);stroke(192,73,223,73,3)
-writeFileSync(file('jardineira.4bpp'),Buffer.concat([palette,fx,...poses.map(pose)]))
+// One quadrant of the thorn seal in three 32px cells. The arc is reflected
+// four ways in the room. Golden shoots braid around a darker root.
+for(let i=0;i<3;i++) {
+    const ox=[0,20,24][i], oy=[24,20,0][i]
+    for(let x=0;x<32;x++) for(let y=0;y<32;y++){
+        const u=ox+x, v=oy+y, angle=Math.atan2(v,u)
+        if(Math.min(2,Math.floor(angle*6/PI))!=2-i)continue
+        const d=Math.hypot(u,v)-44
+        const wind=S(12*angle), tooth=Math.max(0,1-5*Math.abs(S(12*angle)))
+        const gold=Math.abs(d-2.5*wind), vine=Math.abs(d+2.5*wind)
+        let ink=0
+        if(Math.abs(d)<4.5)ink=1
+        if(vine<1.8)ink=vine<.7?6:3
+        if(gold<1.7)ink=gold<.7?13:11
+        if(tooth && d>-3 && d<tooth*10)ink=d<tooth*7?12:8
+        if(ink)dot(128+32*i+x,80+31-y,ink)
+    }
+}
+// The crescent connects the end of the lifted crook to the cutting edge.
+for(let y=0;y<39;y++){
+    const q=y/38, x=R(227+27*(1-Math.sqrt(1-q*q))), w=R(1+5*S(PI*q))
+    stroke(x,y,x+w,y,3)
+    stroke(x,y,x+R(w*.7),y,5)
+    dot(x+1,y,8)
+    if(y%6<4)dot(x-3,y,6)
+}
+writeFileSync(file('jardineira.4bpp'),Buffer.concat([palette,fx,...drawings,cloth]))

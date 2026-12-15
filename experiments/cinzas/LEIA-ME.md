@@ -33,7 +33,7 @@ Este laboratório é solo. A nave fica aberta para testar o chefe diretamente. O
 
 ## Treino da Jardineira Cega
 
-No ambiente local de teste, defina `JARDIM_GAME_DIR` com a pasta de dados e estados do Ultimate Co-op e execute `python jardim.py --jardineira`. O treino abre a sala 12 com as três árvores acesas e o dano ao jogador desligado. Use **H / L2** para alternar o dano, **F / R2** para entrar na segunda fase, **R / Start** para reiniciar o duelo e **Esc** para sair. O treino não grava uma partida.
+No ambiente local de teste, defina `JARDIM_GAME_DIR` com a pasta de dados e estados do Ultimate Co-op e execute `python jardim.py --jardineira`. O treino abre a sala 12 com as três árvores acesas e o dano ao jogador ligado. Use **G** para testar a coroa da fase atual, **H / L2** para alternar o dano, **F / R2** para entrar na segunda fase, **R / Start** para reiniciar o duelo e **Esc** para sair. O treino não grava uma partida.
 
 | Sinal | Ataque | Esquiva |
 |---|---|---|
@@ -42,4 +42,9 @@ No ambiente local de teste, defina `JARDIM_GAME_DIR` com a pasta de dados e esta
 | O cajado fica na horizontal e surge uma fileira de espinhos no ar | Corte de seda | Agache-se até ela passar. Vire-se e ataque na freada. |
 | Uma rosa desabrocha diante da mão | Rosa de luto | Pule sobre a flor. Na segunda fase, agache-se quando ela subir e voltar. |
 
-A estrela no peito indica a abertura para contra-atacar. Na partida cooperativa, a Jardineira alterna entre os jogadores que fazem barulho. Quando ela se prepara para atacar, o alvo já está definido.
+O contato com o corpo tira vida mesmo quando ela está parada ou protegida. A cauda do vestido e o círculo dourado são decorativos. No avanço aéreo, agache-se até ela passar.
+
+- **75% e 25% de vida**. A coroa de espinhos bloqueia os golpes por 64 e 86 quadros, respectivamente. Se a equipe ficar em silêncio desde o início da guarda, ela se ajoelha ao final. Um passo audível marca onde o próximo pilar vai subir. O sino ou a luz do vitral podem quebrar a guarda se estiverem disponíveis.
+- **50% de vida**. A transformação dura 60 quadros e não pode ser interrompida. Um golpe que cruza os dois primeiros limites de uma vez inicia a transformação diretamente.
+
+A estrela no peito indica uma abertura para contra-atacar. Fora do círculo dourado é possível acertá-la mesmo durante um ataque. Na partida cooperativa, a Jardineira alterna entre os jogadores que fazem barulho. Quando ela se prepara para atacar, o alvo já está definido.

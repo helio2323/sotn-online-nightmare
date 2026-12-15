@@ -40,6 +40,59 @@ class GardenerTests(unittest.TestCase):
                 self.assertFalse(r.overlaps(gm.Rect(382, 194, 14, 30)))
             self.assertLess(frames[-1][0].x, 389)
 
+    def test_contact_tracks_the_glide_and_ends_on_death(self):
+        for s, out in self.fight(1):
+            if s.mode == gm.G_GLIDE:
+                self.assertFalse(out.body.overlaps(gm.Rect(s.x-7, 194, 14, 30)))
+                self.assertTrue(out.body.overlaps(gm.Rect(s.x-7, 177, 14, 47)))
+        _, out = gm.step(s, self.room, gm.TickInput((gm.PlayerInput(389, 224, 0, 0, 80, 80),), 0, 480))
+        self.assertIsNone(out.body)
+
+    def test_window_does_not_drop_her_on_a_ducking_player(self):
+        s = replace(self.boss, mode=gm.G_GLIDE, x=434, target_x=361, facing=-1)
+        inp = gm.TickInput((gm.PlayerInput(429, 224, 0, 0, 80, 80),), 480, 480,
+                           light=gm.Rect(344, 130, 80, 94))
+        for _ in range(10):
+            s, out = gm.step(s, self.room, inp)
+            if s.mode == gm.G_STUNNED:
+                break
+            self.assertFalse(out.body.overlaps(gm.Rect(422, 194, 14, 30)))
+        self.assertEqual(s.mode, gm.G_STUNNED)
+        self.assertGreaterEqual(abs(429-s.x), 30)
+
+    def test_crown_counters_noise_but_rewards_silence(self):
+        for phase, hp in enumerate((360, 120)):
+            for moving in (False, True):
+                boss = replace(self.boss, phase=phase, last_hp=hp+1)
+                for tick in range(gm.WARD_TICKS[phase]+1):
+                    step = moving and tick in (5, 17)
+                    p = gm.PlayerInput(420+tick, 224, int(step), 0, 40, 40)
+                    boss, out = gm.step(boss, self.room, gm.TickInput((p,), hp, 480))
+                    if tick < gm.WARD_TICKS[phase]:
+                        self.assertFalse(out.vulnerable)
+                        self.assertEqual(boss.mode, gm.G_WARD)
+                        self.assertIsNone(out.hitbox)
+                        self.assertIsNotNone(out.body)
+                        self.assertEqual(gm.ActorState.unpack(boss.pack()).mode, gm.G_WARD)
+                self.assertTrue(out.vulnerable)
+                self.assertEqual(boss.mode, gm.G_ERUPT_WARN if moving else gm.G_RECOVER)
+                if moving:
+                    self.assertEqual(boss.target_x, 437)
+                boss, _ = gm.step(boss, self.room, gm.TickInput((p,), hp-1, 480))
+                self.assertNotEqual(boss.mode, gm.G_WARD)
+
+    def test_guard_breaks_but_transformation_takes_priority(self):
+        p = gm.PlayerInput(380, 224, 0, 0, 40, 40)
+        base = replace(self.boss, last_hp=480)
+        for hp, mode in ((360, gm.G_WARD), (240, gm.G_ROAR)):
+            boss, _ = gm.step(base, self.room, gm.TickInput((p,), hp, 480))
+            self.assertEqual(boss.mode, mode)
+            for light, bell, broken in ((gm.Rect(480, 160, 60, 64), None, gm.G_STUNNED),
+                                        (None, 576, gm.G_DISTRACTED)):
+                nxt, out = gm.step(boss, self.room, gm.TickInput((p,), hp, 480, light, bell))
+                self.assertEqual(nxt.mode, broken if mode == gm.G_WARD else gm.G_ROAR)
+                self.assertEqual(out.vulnerable, mode == gm.G_WARD)
+
     def test_second_phase_rose_returns_high(self):
         for phase in (0, 1):
             frames = self.fight(3, phase)
@@ -87,6 +140,6 @@ class GardenerTests(unittest.TestCase):
                         ritual.decorate(scene, 12, ritual.ALL)
                         scene.actor(state, picture)
                     self.assertEqual((a.costume, a.raw), (b.costume, b.raw))
-                    self.assertIn(a.costume, range(44))
+                    self.assertIn(a.costume, range(jardineira.COUNT))
                     self.assertLessEqual(jardineira.FX_END+(a.costume+1)*jardineira.STRIDE,
                                          len(jardineira.bank()))

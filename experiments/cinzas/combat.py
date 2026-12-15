@@ -136,7 +136,10 @@ class Combat:
                 self.events.append(out)
                 cue = ("", "warn", "attack").index(out.cue)
                 e.write_bytes(a+120, state.pack()+CUE.pack(cue, *(out.warning or strike or (0,)*4)))
-            box(e, a, body, ox, oy, 0x22 if vulnerable else 0)
+            # Native bit 0 hurts on contact. Receive (0x22) stays independent,
+            # even when the shell is closed or the practice room is harmless.
+            contact = self.room.id == 12 and harm and not lift and body is not None
+            box(e, a, body, ox, oy, (0x22 if vulnerable else 0) | int(contact))
             box(e, a+188, strike, ox, oy, int(harm and not lift))
         if lift:
             scene.lift(*lift)
