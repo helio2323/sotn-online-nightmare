@@ -154,7 +154,69 @@ def test_pending_ultimate():
             assert not nightmare_setup.pending()
 
 
+def test_opening():
+    from gameview import Opening, KEYS
+    assert KEYS[0][pygame.K_RETURN] == "start"
+    g = Mock()
+    opening = Opening(1)
+    # Enter held from the lobby is not a new request. A fresh tap during boot is.
+    opening.buttons([g], ["start"], True)
+    assert not opening.fast
+    opening.buttons([g], [""], True)
+    opening.buttons([g], ["start"], True)
+    assert opening.fast
+    g.read.side_effect = lambda symbol: 8 if symbol == "g_GameState" else 17
+    assert opening.buttons([g], ["right+start"], False) == ["right"]
+    assert not opening.fast and "nome" in opening.hint
+    assert opening.buttons([g], ["cross"], False) == ["cross"]
+    assert opening.buttons([g], ["start"], False) == ["start"]
+    g.read.side_effect = None
+    g.read.return_value = 5
+    assert opening.buttons([g], [""], False) == ["start"]
+    assert opening.fast
+    assert opening.buttons([g], [""], False) == ["start"]
+    assert opening.buttons([g], ["start"], False) == [""]
+    g.read.return_value = 4
+    assert opening.buttons([g], ["start"], False) == [""]
+    g.read.return_value = 2
+    assert opening.buttons([g], ["right+start"], False) == ["right"]
+    assert not opening.fast and not opening.done
+    assert opening.buttons([g], ["right"], False) == ["right"]
+    assert opening.done
+
+    # A manual name confirmation alone should still let the player watch the movie.
+    opening = Opening(1)
+    opening.buttons([g], [""], True)
+    g.read.return_value = 8
+    opening.buttons([g], ["start"], False)
+    g.read.return_value = 5
+    assert opening.buttons([g], ["start"], False) == [""]
+    assert not opening.fast
+    for _ in range(60):
+        assert opening.buttons([g], [""], False) == [""]
+    opening.buttons([g], ["start"], False)
+    assert opening.fast
+
+    # On a split screen, never inject a movie tap into the other game's menus or play.
+    other = Mock()
+    other.read.return_value = 8
+    opening = Opening(2)
+    opening.buttons([g, other], ["", ""], True)
+    assert opening.buttons([g, other], ["start", "cross"], False) == ["start", "cross"]
+    assert not opening.fast
+    other.read.return_value = 5
+    assert opening.buttons([g, other], ["", ""], False) == ["start", "start"]
+    assert opening.fast
+    g.read.return_value = 2
+    assert opening.buttons([g, other], ["left", ""], False) == ["left", "start"]
+    assert not opening.fast
+    other.read.return_value = 2
+    assert opening.buttons([g, other], ["start", "right"], False) == ["start", "right"]
+    assert opening.done
+
+
 if __name__ == "__main__":
+    test_opening()
     test_pending_ultimate()
     test_menu()
     print("Nightmare menu and atlas OK")

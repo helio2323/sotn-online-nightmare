@@ -22,7 +22,7 @@ The app players run: menus, castles, both games on screen and bug reports.
 | `test_ui.py` | Checks the menus' font, lists and screens with a controller, the keyboard and the mouse, on made-up art. |
 | `gameart.py` | Reads the game's own art for the menus from the player's disc: font, logo, portraits, save icons. |
 | `gamesound.py` | Decodes the title music and menu sounds from the player's disc. |
-| `gameview.py` | The frame loop: both games, pads, sound, joint saves and F9 reports. |
+| `gameview.py` | Runs both games, handles controller input and the Nightmare opening skip, mixes sound and manages joint saves and F9 reports. |
 | `library.py` | The player's game discs: the co-op disc with mods, kept small, switched between. |
 | `move.py` | Moves a player's things from Documents into the install's folder, once, whole or not at all. |
 | `paths.py` | Where the player's files live. |
@@ -58,4 +58,4 @@ The app players run: menus, castles, both games on screen and bug reports.
 | `update.py` | Updates from GitHub: finds a newer release, downloads and checks its installer, runs it. |
 | `uxdriver.py` | Plays the real app like a person and photographs every screen. |
 | `winmenu.py` | The native Windows menu bar. |
-| `test_nightmare.py` | Checks keyboard and mouse preset confirmation, save isolation, atlas controls and sprite transparency. |
+| `test_nightmare.py` | Checks keyboard and mouse preset confirmation, save isolation, opening skip and input handoff, atlas controls and sprite transparency. |

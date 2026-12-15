@@ -59,6 +59,12 @@ O aplicativo ainda não tem assinatura Developer ID nem notarização da Apple. 
 
 Partidas anteriores conservam as regras com que foram criadas. A Beta v0.1 corresponde à compilação interna `0.1.0-local14`. Os guias da compilação 9 continuam válidos para a campanha.
 
+### Pular a abertura na versão de desenvolvimento
+
+Ao criar um castelo na **Nightmare Edition**, o jogo passa pelos menus antigos automaticamente. Quando aparecer **Preparando o castelo**, aperte **Start** no controle ou **Enter** no teclado uma vez. Também dá para fazer isso durante o vídeo. Se quiser assistir, é só aguardar.
+
+Se deixou o nome do castelo em branco, escolha o nome no jogo e confirme com **Start**. O pedido para pular continua valendo. O prólogo permanece jogável e o controle volta à velocidade normal antes da luta.
+
 ## As novas áreas da Nightmare Edition
 
 São **44 salas e 104 telas adicionais em cada castelo**, com rotas próprias na versão invertida. No castelo normal, os cinco encontros abaixo fazem parte da campanha. Os chefes surpresa nos corredores podem ser evitados.

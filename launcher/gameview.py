@@ -436,6 +436,65 @@ def partner_crashed(session):
     return bool(session.joint and session.joint.partner_crashed)
 
 
+class Opening:
+    """A new Nightmare castle only. Let the disc handle the movie skip and all loading."""
+    PLAY, LOADING, VIDEO, PROLOGUE_END, FILE_MENU = 2, 4, 5, 7, 8
+    NAME_ENTRY = 17
+    PROMPT = "Start ou Enter para pular a abertura"
+
+    def __init__(self, players):
+        self.skip = False
+        self.fast = False
+        self.hint = ""
+        self.done = False
+        # Enter may still be down from confirming the lobby.
+        self.held = [True] * players
+        self.release = [False] * players
+        self.movie_frames = [0] * players
+        self.finished = [False] * players
+
+    def buttons(self, games, pads, preparing):
+        down = ["start" in pad.split("+") for pad in pads]
+        tapped = [now and not old for now, old in zip(down, self.held)]
+        self.held = down
+        if preparing:
+            self.release = down.copy()
+            self.skip |= any(tapped)
+            self.fast = self.skip
+            self.hint = "Preparando o castelo automaticamente. " + self.PROMPT
+            return pads  # The launcher's menu script still runs exactly once per emulated frame.
+
+        states = [g.read("g_GameState") if not self.finished[i] else None for i, g in enumerate(games)]
+        out = list(pads)
+        self.hint = ""
+        for i, state in enumerate(states):
+            # Don't carry a held skip button into manual name entry or the pause menu.
+            self.release[i] = down[i] and (self.release[i] or state == self.VIDEO)
+            if self.release[i]:
+                out[i] = "+".join(b for b in pads[i].split("+") if b != "start")
+            if self.finished[i]:
+                continue
+            if state == self.VIDEO:
+                self.skip |= tapped[i]
+                self.movie_frames[i] += 1
+            elif state in (self.PLAY, self.PROLOGUE_END) or (self.movie_frames[i] and state != self.LOADING):
+                self.finished[i] = True
+            elif state == self.FILE_MENU and games[i].read("g_GameEngineStep") == self.NAME_ENTRY:
+                self.hint = "Escolha seu nome e confirme com Start ou Enter."
+
+        # The disc ignores Start during the first few seconds. Repeat short taps only in
+        # the opening movie, never on the name screen, in the prologue or in later scenes.
+        if self.skip:
+            for i, state in enumerate(states):
+                if state == self.VIDEO and not self.finished[i]:
+                    out[i] = "start" if (self.movie_frames[i] - 1) % 24 < 2 else ""
+        elif self.VIDEO in states:
+            self.hint = self.PROMPT
+        self.fast = self.skip and all(self.movie_frames) and not any(self.finished)
+        self.done = all(self.finished) and not any(self.release)
+        return out
+
+
 class GameView:
     """Runs the games in the window until the player leaves (Esc: the pause menu)."""
 
@@ -456,6 +515,7 @@ class GameView:
         self.partner_vol = partner_vol
         self.joiner = joiner  # online, in the host's castle: its rules are the host's
         self.set_rules(rules)
+        self.opening = Opening(len(self.games)) if script and self.rules["edition"] == "nightmare" else None
         self.eclipse_hint = ""
         self.earned = 0
         if self.rules["edition"] == "nightmare" and playthrough and not rush:
@@ -648,7 +708,7 @@ class GameView:
         """Online, while waiting for the next frame: the player's buttons, if they changed since
         the frame read them, go to the partner at once, as a guess for its rollback (Slippi's input
         suggestions: link/rollback.py). Its picture of this player is that much nearer now."""
-        if self.script or not getattr(self, "pads_sent", None):
+        if self.script or self.opening or not getattr(self, "pads_sent", None):
             return
         try:
             pygame.event.pump()
@@ -1099,9 +1159,15 @@ class GameView:
             keys = pygame.key.get_pressed()
             t0 = time.perf_counter()
             pads = [castle_rules.remapped(self.pads.mask(i, keys), self.rules) for i in range(len(self.games))]
-            self.pads_sent = pads
+            opening = self.opening
+            if opening:
+                pads = opening.buttons(self.games, pads, bool(self.script))
+                if opening.done:
+                    self.opening = None
+            fast = bool(opening and opening.fast)
             if self.script:
                 pads = self.scripted(pads)
+            self.pads_sent = pads
             self.inputs.append((self.frame, *pads))
             if self.frame % ROLLING_EVERY == 0:
                 for g in self.games:
@@ -1131,7 +1197,7 @@ class GameView:
                     frames.append(raw[i].subsurface((0, 0, w, h)))
                 else:
                     frames.append(None)
-            if self.audio:
+            if self.audio and not fast:
                 self.audio.push(mix([sound for _, sound in replies], self.solo))
             self.frame += 1
             if self.frame % crashwatch.EVERY == 0:
@@ -1181,8 +1247,15 @@ class GameView:
                 self.started = self.frame > 3600 or any(f is not None and _not_black(f) for f in frames)
             if self.frame % 30 == 0:  # Settings > Show ping: the round trip to the partner, online
                 self.display.corner = self.ping_text()
-            if self.started:
+            if opening and opening.hint and not self.mismatch:
+                text = opening.hint
+            if fast:
+                if self.frame % 8 == 0:
+                    self.overlay("Pulando a abertura", ["Preparando o castelo…" if self.script else "Carregando o prólogo…"])
+            elif self.started:
                 self.display.present_games(frames, [text], (255, 160, 160) if self.mismatch else (230, 230, 230))
+            elif opening:
+                self.overlay("Preparando o castelo", ["Os menus iniciais avançam automaticamente.", Opening.PROMPT])
             else:
                 self.overlay("Starting the game", ["Reading your disc: about 10 seconds."])
             t2 = time.perf_counter()
@@ -1197,7 +1270,8 @@ class GameView:
                 last_cards = time.time()
             if self.frames and self.frame >= self.frames:
                 break
-            pacer.wait(self.suggest_buttons if self.online and len(self.games) == 1 else None)
+            if not fast:
+                pacer.wait(self.suggest_buttons if self.online and len(self.games) == 1 else None)
             clock.tick()  # for the status bar's fps
         self.write_cards()
         self.sync_eclipse()
