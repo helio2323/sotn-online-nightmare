@@ -22,7 +22,7 @@ A opção `--shell-only` gera apenas os scripts Unix. O arquivo intermediário `
 
 ## Publicar uma versão
 
-Mantenha os pacotes completos em um caminho imutável. Publique somente os três assistentes, o arquivo de hashes e os guias na pasta indicada em `index.html`. Windows r9 usa `beta-v0.1-r9/` e `0.1.0-local16/`. A revisão 8 de Mac e Linux usa `beta-v0.1-r8/` para os clientes e `0.1.0-local15/` para os pacotes. O bestiário permanece em `beta-v0.1-r7/` e o atlas em `beta-v0.1/`. Cada versão nova precisa de novos links, hashes e identificação na interface.
+Mantenha os pacotes completos em um caminho imutável. Publique somente os três assistentes, o arquivo de hashes e os guias na pasta indicada em `index.html`. Windows r11 usa o bucket `sotn-nightmare` do MinIO com `beta-v0.1-r11/` e `0.1.0-local16/`. A revisão 8 de Mac e Linux usa `beta-v0.1-r8/` para os clientes e `0.1.0-local15/` para os pacotes. O bestiário permanece em `beta-v0.1-r7/` e o atlas em `beta-v0.1/`. Cada versão nova precisa de novos links, hashes e identificação na interface.
 
 Gere o bestiário, o atlas e a jornada como descrito em [cinzas](../../../experiments/cinzas/README.md). A capa fica em `launcher/assets/nightmare/eclipse.png`. O servidor só precisa servir arquivos estáticos por HTTPS. Não inclua imagens de discos, credenciais ou dados de jogadores.
 
@@ -47,8 +47,8 @@ Por padrão a compilação local usa assinatura ad hoc. Para [notarizar pela App
 - O processo assina com Hardened Runtime e carimbo de tempo, envia o aplicativo de jogo e depois o instalador, anexa os comprovantes e verifica cada aplicativo com `stapler`, `codesign` e `spctl`. O ZIP de distribuição só é gerado depois dessas verificações.
 - O pacote de execução baixado da VPS é separado. Valide também a assinatura dos executáveis e bibliotecas desse pacote e teste a instalação pela internet em um segundo Mac antes de anunciar a distribuição como verificada.
 
-## Windows r9
+## Windows r11
 
-O assistente aceita uma chave opcional de restauração de 32 dígitos hexadecimais. O processo de instalação recebe a chave pelo ambiente e a preparação a remove antes de iniciar o Node, que a lê pela entrada padrão. O servidor recebe o identificador derivado e fornece os arquivos cifrados. A instalação verifica cada arquivo antes de montar o Ultimate. Nunca inclua chaves, backups ou discos em commits ou no CI.
+A janela baixa o aplicativo por HTTPS sem credenciais e procura as imagens do próprio jogador em Downloads, Importar e na instalação. O pacote fica em uma pasta temporária exclusiva enquanto a janela estiver aberta. Ao verificar novamente, o assistente confere o SHA-256 do pacote em cache antes de executá-lo. Um pacote adulterado é rejeitado e removido.
 
-Apenas o estado recente `ready` habilita **Jogar agora**. Os demais estados permitem tentar novamente. O teste no Windows usa uma chave fictícia e uma pasta sem discos.
+Apenas o estado recente `ready` habilita **Jogar agora**. Quando faltam discos, **Abrir Importar** e **Ver registro** apontam para a última pasta instalada. O teste no Windows usa somente dados sintéticos. A política pública do MinIO permite apenas leitura dos objetos identificados da versão, sem listagem de bucket ou escrita.

@@ -8,11 +8,11 @@
 
 ## Instalação
 
-A revisão 9 atualiza o instalador do Windows. Mac e Linux continuam com a revisão 8. Os instaladores incluem o ícone da lua vermelha e permitem criar um atalho **Nightmare Edition** na Mesa ou na área de trabalho. No Linux, o arquivo baixado é um script. O ambiente gráfico escolhe o ícone desse tipo de arquivo.
+A revisão 11 atualiza o instalador do Windows. Mac e Linux continuam com a revisão 8. Os instaladores incluem o ícone da lua vermelha e permitem criar um atalho **Nightmare Edition** na Mesa ou na área de trabalho. No Linux, o arquivo baixado é um script. O ambiente gráfico escolhe o ícone desse tipo de arquivo.
 
 | Sistema | Instalador interativo | Como abrir |
 | --- | --- | --- |
-| Windows 10 ou 11 x64 | [Nightmare-Windows.exe](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r9/Nightmare-Windows.exe) | Abra o executável e escolha a pasta. |
+| Windows 10 ou 11 x64 | [Nightmare-Windows.exe](https://s3.viralshortsai.com.br/sotn-nightmare/beta-v0.1-r11/Nightmare-Windows.exe) | Abra o executável e escolha a pasta. |
 | macOS 13 ou posterior · Apple Silicon | [Nightmare-Mac.zip](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r8/Nightmare-Mac.zip) | Descompacte e abra **Instalar Nightmare**. |
 | Linux x64 | [Nightmare-Linux.sh](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r8/Nightmare-Linux.sh) | Na pasta do arquivo, execute `sh Nightmare-Linux.sh`. Com Zenity há uma janela. Sem ele, use o terminal. |
 
@@ -22,9 +22,9 @@ O instalador baixa o pacote pela internet e confere o SHA-256 antes de executá-
 
 **Nightmare Edition é o padrão de novos castelos.** Reserve pelo menos 5 GB livres. Para instalar com seus discos, deixe as três imagens em **Downloads**. Abra o instalador e aguarde a confirmação de que o Ultimate 1.5 está ativo. Quem atualiza pode usar a pasta anterior do Nightmare, mesmo se antes jogava com **Co-op (no mods)**. Cada save mantém a versão e as regras com que foi criado.
 
-**No Windows com backup pessoal**, abra o instalador r9 e cole a chave de 32 caracteres em **Chave do backup pessoal**. Clique em **Baixar e instalar**. O assistente restaura apenas os arquivos que faltam na máquina (até 2,13 GB), verifica os discos e monta o Ultimate. A chave é privada e não acompanha o instalador. Sem ela, use as imagens da tabela abaixo.
+**No Windows**, clique em **Baixar e instalar**. A r11 baixa o aplicativo do MinIO sem pedir chave. As imagens dos jogos são necessárias para a montagem e não fazem parte do download de 103 MB.
 
-Se você já instalou a r8 e faltaram discos, feche o jogo, abra a r9 e escolha a mesma pasta. Aguarde **Jogar agora**. Se aparecer **Tentar novamente**, confira a mensagem e insira a chave novamente ou adicione as imagens locais.
+Se aparecer **Aplicativo instalado. Faltam…**, clique em **Abrir Importar**, coloque os arquivos indicados e clique em **Verificar discos**. Com a janela aberta, o assistente confere e reutiliza o pacote baixado. O botão **Jogar agora** aparece quando o Ultimate 1.5 estiver verificado. Para investigar uma falha, use **Ver registro**.
 
 O instalador baixa o aplicativo e a ferramenta do Ultimate. A montagem acontece no seu computador. O assistente valida os arquivos, monta o disco e confere seu SHA-256. Quando já existe um Ultimate compatível, ele é reutilizado.
 
@@ -101,7 +101,7 @@ Há patrulhas diferentes e reforços nas arenas conforme o grupo. A esfera que c
 
 ### Novidades da revisão 8
 
-A revisão 9 do instalador Windows mantém a campanha da revisão 8. Todos na sala devem usar o mesmo disco Ultimate 1.5. Quem já preparou o Ultimate 1.5 pode atualizar na mesma pasta.
+A revisão 11 do instalador Windows mantém a campanha da revisão 8. Todos na sala devem usar o mesmo disco Ultimate 1.5. Quem já preparou o Ultimate 1.5 pode atualizar na mesma pasta.
 
 A revisão 8 acrescenta as cinco chaves, portas em patamares e a opção de pular o prólogo de Drácula em castelos novos. Para testar a sequência desde o começo, crie um novo castelo em **Story**.
 
