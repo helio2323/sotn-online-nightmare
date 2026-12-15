@@ -688,7 +688,7 @@ def _preparar_ultimate(destino, plataforma, aviso):
     if not script.is_file():
         return None
     python = destino / ("python/python.exe" if plataforma == "windows" else "python/bin/python3")
-    aviso("Preparando Ultimate 1.5 com os discos locais. Pode levar alguns minutos.")
+    aviso("Baixando os arquivos que faltam e preparando Ultimate 1.5. Pode levar alguns minutos.")
     try:
         (destino / "data/nightmare-setup.txt").unlink(missing_ok=True)
         (destino / "data/nightmare-progress.txt").unlink(missing_ok=True)

@@ -13,7 +13,7 @@
 #define DONE (WM_APP+1)
 #define UPDATE (WM_APP+2)
 #define TOTAL @SIZE@
-static const wchar_t title[]=L"Nightmare Edition  /  Beta v0.1 r11";
+static const wchar_t title[]=L"Nightmare Edition  /  Beta v0.1 r12";
 static HWND importBtn, logBtn, desk, win, folder, pick, action, bar, label;
 static wchar_t dest[MAX_PATH];
 static BOOL busy, ready;
@@ -28,7 +28,7 @@ static BOOL shortcut(void) {
     wchar_t icon[MAX_PATH], script[MAX_PATH], path[MAX_PATH], old[MAX_PATH];
     if (FAILED(SHGetFolderPathW(NULL,CSIDL_DESKTOPDIRECTORY,NULL,0,path)) ||
         wcslen(path)+32 >= MAX_PATH) return FALSE;
-    wcscat_s(path,MAX_PATH,L"\\Nightmare Edition.lnk");
+    size_t desktop=wcslen(path);
     swprintf(icon,MAX_PATH,L"%ls\\Nightmare-v01.ico",dest);
     swprintf(script,MAX_PATH,L"%ls\\Jogar SOTN Nightmare.bat",dest);
     HRSRC res=FindResourceW(NULL,MAKEINTRESOURCEW(102),RT_RCDATA);
@@ -48,14 +48,27 @@ static BOOL shortcut(void) {
     if (FAILED(CoCreateInstance(&CLSID_ShellLink,NULL,CLSCTX_INPROC_SERVER,&IID_IShellLinkW,(void**)&link)))
         return FALSE;
     if (FAILED(IShellLinkW_QueryInterface(link,&IID_IPersistFile,(void**)&file))) goto cleanup;
-    if (GetFileAttributesW(path)!=INVALID_FILE_ATTRIBUTES) {
-        if (FAILED(IPersistFile_Load(file,path,STGM_READ)) ||
-            IShellLinkW_GetPath(link,old,MAX_PATH,NULL,SLGP_RAWPATH)!=S_OK ||
-            _wcsicmp(old,script)) goto cleanup;
+    const wchar_t *names[]={L"\\Nightmare Edition.lnk",L"\\Nightmare Edition r12.lnk"};
+    for (int i=0;i<2;i++) {
+        path[desktop]=0;
+        wcscat_s(path,MAX_PATH,names[i]);
+        if (GetFileAttributesW(path)==INVALID_FILE_ATTRIBUTES) break;
+        if (SUCCEEDED(IPersistFile_Load(file,path,STGM_READ)) &&
+            IShellLinkW_GetPath(link,old,MAX_PATH,NULL,SLGP_RAWPATH)==S_OK &&
+            !_wcsicmp(old,script)) break;
+        if (i==1) goto cleanup;
+        // Never reuse arguments or metadata from a different installation's shortcut.
+        IPersistFile_Release(file);
+        file=NULL;
+        IShellLinkW_Release(link);
+        link=NULL;
+        if (FAILED(CoCreateInstance(&CLSID_ShellLink,NULL,CLSCTX_INPROC_SERVER,&IID_IShellLinkW,(void**)&link)))
+            return FALSE;
+        if (FAILED(IShellLinkW_QueryInterface(link,&IID_IPersistFile,(void**)&file))) goto cleanup;
     }
     ok=SUCCEEDED(IShellLinkW_SetPath(link,script)) &&
        SUCCEEDED(IShellLinkW_SetWorkingDirectory(link,dest)) &&
-       SUCCEEDED(IShellLinkW_SetDescription(link,L"SOTN Online Nightmare • Beta v0.1 r11")) &&
+       SUCCEEDED(IShellLinkW_SetDescription(link,L"SOTN Online Nightmare • Beta v0.1 r12")) &&
        SUCCEEDED(IShellLinkW_SetIconLocation(link,icon,0)) &&
        SUCCEEDED(IPersistFile_Save(file,path,TRUE));
     if (ok) SHChangeNotify(SHCNE_UPDATEITEM,SHCNF_PATHW,path,NULL);
@@ -194,7 +207,7 @@ static void setup_progress(void) {
     if (end==line || *end!=' ' || percent<1 || percent>100 ||
         !MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,end+1,-1,stage,128)) return;
     DWORD seconds=(DWORD)((GetTickCount64()-setupTime)/1000);
-    long overall=20+percent*79/100;
+    long overall=6+percent*93/100;
     overallPercent=(DWORD)overall;
     swprintf(msg,260,L"%ld%%  ·  %ls  ·  %02lu:%02lu\r\nLog em data\\nightmare-setup.log",
              overall,stage,seconds/60,seconds%60);
@@ -254,11 +267,11 @@ static LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM w,LPARAM l) {
     }
     if (msg==UPDATE) {
         if (w==96) {
-            SetWindowTextW(label,L"Instalando e preparando o Ultimate 1.5. Pode levar alguns minutos…");
-            setupTime=GetTickCount64();overallPercent=20;
+            SetWindowTextW(label,L"Conferindo a instalação e preparando os downloads…");
+            setupTime=GetTickCount64();overallPercent=6;
             SetTimer(h,1,1000,NULL);
         }
-        SendMessageW(bar,PBM_SETPOS,w==96?20:w*19/92,0);
+        SendMessageW(bar,PBM_SETPOS,w==96?6:w*5/92,0);
         return 0;
     }
     if (msg==DONE) {
@@ -273,7 +286,6 @@ static LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM w,LPARAM l) {
         SetWindowTextW(label,notes[w<=4?w:4]);
         if (!w) {
             wcscpy_s(lastInstall,MAX_PATH,dest);
-            BOOL iconOK=SendMessageW(desk,BM_GETCHECK,0,0)!=BST_CHECKED || shortcut();
             wchar_t report[MAX_PATH];
             swprintf(report,MAX_PATH,L"%ls\\data\\nightmare-setup.txt",dest);
             WIN32_FILE_ATTRIBUTE_DATA info;
@@ -288,17 +300,23 @@ static LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM w,LPARAM l) {
             }
             state[strcspn(state,"\r\n")]=0;
             ready=!strcmp(state,"ready");
-            if (ready)
+            if (ready) {
+                BOOL iconOK=SendMessageW(desk,BM_GETCHECK,0,0)!=BST_CHECKED || shortcut();
                 SetWindowTextW(label,iconOK?L"Pronto para jogar. Ultimate 1.5 verificado e Nightmare Edition ativa."
                                            :L"Pronto para jogar. Atalho indisponível. Clique em Jogar agora.");
-            else if (!strncmp(state,"missing ",8)) {
+            } else if (!strncmp(state,"download ",9)) {
                 wchar_t msg[192];
-                swprintf(msg,192,L"Aplicativo instalado. Faltam%ls%ls%ls. Coloque os discos em Importar e clique em Verificar discos.",
+                swprintf(msg,192,L"Download de %ls interrompido. Confira a conexão e clique em Retomar instalação.",
+                    !strcmp(state+9,"PS1")?L"PS1":!strcmp(state+9,"Saturn")?L"Saturn":L"PSP");
+                SetWindowTextW(label,msg);
+            } else if (!strncmp(state,"missing ",8)) {
+                wchar_t msg[192];
+                swprintf(msg,192,L"Aplicativo instalado. Faltam%ls%ls%ls. Coloque os discos em Importar e clique em Retomar instalação.",
                     strstr(state,"PS1") ? L" PS1" : L"", strstr(state,"Saturn") ? L" Saturn" : L"",
                     strstr(state,"PSP") ? L" PSP" : L"");
                 SetWindowTextW(label,msg);
             } else if (!strcmp(state,"space"))
-                SetWindowTextW(label,L"Falta espaço para o Ultimate. Libere 5 GB e tente novamente.");
+                SetWindowTextW(label,L"Falta espaço para o Ultimate. Libere 6 GB e tente novamente.");
             else
                 SetWindowTextW(label,L"Ultimate pendente. Confira data\\nightmare-setup.log e tente novamente.");
         }
@@ -308,7 +326,7 @@ static LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM w,LPARAM l) {
         EnableWindow(desk,!ready);
         EnableWindow(folder,!ready);EnableWindow(pick,!ready);EnableWindow(action,TRUE);
         SendMessageW(bar,PBM_SETPOS,ready?100:overallPercent,0);
-        SetWindowTextW(action,ready?L"Jogar agora":w?L"Tentar novamente":L"Verificar discos");
+        SetWindowTextW(action,ready?L"Jogar agora":w?L"Tentar novamente":L"Retomar instalação");
         return 0;
     }
     return DefWindowProcW(h,msg,w,l);
@@ -330,15 +348,15 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,LPWSTR args,int show) {
     if (SUCCEEDED(SHGetFolderPathW(NULL,CSIDL_LOCAL_APPDATA,NULL,0,dest)))
         wcscat_s(dest,MAX_PATH,L"\\SOTN-Nightmare");
     control(L"STATIC",L"Nightmare Edition",0,22,16,490,40,10);
-    control(L"STATIC",L"Beta v0.1 r11   •   Windows x64   •   Aplicativo de 103 MB",0,24,62,510,25,0);
+    control(L"STATIC",L"Beta v0.1 r12   •   Windows x64   •   Download de até 2,25 GB",0,24,62,510,25,0);
     control(L"STATIC",L"Pasta de instalação",0,24,101,470,22,0);
     folder=control(L"EDIT",dest,WS_BORDER|WS_TABSTOP|ES_AUTOHSCROLL,24,128,392,27,0);
     pick=control(L"BUTTON",L"Alterar…",WS_TABSTOP,426,126,102,30,1);
-    control(L"STATIC",L"O aplicativo vem do MinIO. Para montar o Ultimate 1.5, deixe suas cópias de PS1, Saturn e PSP em Downloads ou Importar. Reserve 5 GB livres.",0,24,166,505,64,0);
+    control(L"STATIC",L"O instalador baixa os arquivos que faltam, monta o Ultimate 1.5 e ativa a Nightmare Edition. Reserve 6 GB livres. Seus saves serão mantidos.",0,24,166,505,64,0);
     importBtn=control(L"BUTTON",L"Abrir Importar",WS_TABSTOP|WS_DISABLED,24,236,170,32,4);
     logBtn=control(L"BUTTON",L"Ver registro",WS_TABSTOP|WS_DISABLED,208,236,158,32,5);
     bar=control(PROGRESS_CLASSW,NULL,0,24,282,504,16,0);
-    label=control(L"STATIC",L"O aplicativo será baixado e os discos locais serão verificados.",0,24,306,510,48,0);
+    label=control(L"STATIC",L"Inclui os dados de PS1, Saturn e PSP. A primeira instalação pode levar vários minutos.",0,24,306,510,48,0);
     desk=control(L"BUTTON",L"Criar atalho na área de trabalho",WS_TABSTOP|BS_AUTOCHECKBOX,24,354,314,30,3);
     SendMessageW(desk,BM_SETCHECK,BST_CHECKED,0);
     action=control(L"BUTTON",L"Baixar e instalar",WS_TABSTOP|BS_DEFPUSHBUTTON,350,353,178,34,2);

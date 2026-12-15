@@ -1,4 +1,4 @@
-"""Prepare the pinned Nightmare preset from verified local discs or a private backup."""
+"""Prepare the pinned Nightmare preset from verified local discs, a backup or MinIO."""
 import hashlib
 import json
 import os
@@ -269,10 +269,17 @@ def prepare(progress=None):
             if error:
                 return error
         elif missing:
-            return "missing " + " ".join(missing)
+            if os.environ.get("NIGHTMARE_OFFLINE") == "1":
+                return "missing " + " ".join(missing)
+            import nightmare_download
+            error = nightmare_download.fetch(DISCS, missing, Path(tmp), found, progress)
+            if error:
+                return error
         if shutil.disk_usage(data).free < 2700000000:
             return "space"
         build(settings, found, progress)
+        import nightmare_download
+        nightmare_download.cleanup(data, DISCS)
         return "ready"
 
 

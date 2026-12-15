@@ -1886,7 +1886,7 @@ class Launcher:
         save_settings(self.settings)
 
     def prepare_nightmare(self, automatic=False):
-        """Retry after a player adds their own discs to Downloads or Importar."""
+        """Resume a partial download or use verified local files."""
         import nightmare_setup
         if not automatic:
             save_settings(self.settings)
@@ -1905,8 +1905,10 @@ class Launcher:
                     "PS1 EUA SLUS-00067 / Saturn JP T-9527G (2M)\n"
                     "PSP EUA ULUS-10277. Use BIN, ISO ou ZIP.\n"
                     "Coloque os arquivos em Importar e tente de novo.")
+        elif status.startswith("download "):
+            text = "O download de " + status[9:] + " parou. Confira a internet.\nAbra o jogo novamente para continuar."
         elif status == "space":
-            text = "Libere 5 GB no destino e tente de novo."
+            text = "Libere 6 GB no destino e tente de novo."
         else:
             text = "A montagem parou. Confira o fim do arquivo\ndata/nightmare-setup.log antes de tentar de novo."
         self.ui.message("Ultimate pendente", text)

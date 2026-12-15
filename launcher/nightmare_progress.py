@@ -63,6 +63,7 @@ class Progress:
         self.start = self.changed = time.monotonic()
         self.last = self.start - 10
         self.percent = 0
+        self.downloading = False
         self.detail = ""
         self.log = paths.data_dir() / "nightmare-setup.log"
         self.stop = threading.Event()
@@ -101,6 +102,12 @@ class Progress:
         start, end, title = STEPS.get(step, (0, 0, step[:40]))
         if step.startswith("Disco "):
             start, end = 2, 9
+        if step.startswith("Baixando "):
+            self.downloading = True
+            start, end = 10, 45
+        elif self.downloading and start >= 10:
+            start = 45 + (start - 10) * 55 // 90
+            end = 45 + (end - 10) * 55 // 90
         frac = max(0, min(1, done / total)) if total else 0
         count = f" ({done}/{total})" if 0 < total < 10000 else ""
         pct = max(self.percent, start + int((end - start) * frac))

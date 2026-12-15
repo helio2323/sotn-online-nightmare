@@ -27,7 +27,7 @@ class AutoUltimate(unittest.TestCase):
         self.inputs = {"PS1": b"one", "Saturn": b"four", "PSP": b"three"}
         spec = {k: (k + (".iso" if k == "PSP" else ".bin"), len(v), hashlib.sha256(v).hexdigest())
                 for k, v in self.inputs.items()}
-        for p in (patch.dict(os.environ, COOP_INSTALL_ROOT=str(self.root)),
+        for p in (patch.dict(os.environ, COOP_INSTALL_ROOT=str(self.root), NIGHTMARE_OFFLINE="1"),
                   patch.object(Path, "home", return_value=self.root),
                   patch.object(setup, "DISCS", spec)):
             p.start()
