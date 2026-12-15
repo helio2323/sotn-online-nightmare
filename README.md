@@ -20,7 +20,9 @@ O instalador baixa o pacote pela internet e confere o SHA-256 antes de executá-
 
 ### Atualizar pelo jogo
 
-**Jogo 0.1.18 · Instalador r16.** Na primeira abertura após a atualização, o rodapé do menu mostra **Atualizado · 0.1.18**. Nas próximas, mostra **Nightmare 0.1.18**. Esta atualização usa as músicas do disco Ultimate 1.5 já instalado.
+**Jogo 0.1.19 · Instalador r16.** Atualizem os dois jogos antes de criar a sala. Confiram **Nightmare 0.1.19** ou **Atualizado · 0.1.19** no rodapé do menu.
+
+**Conexão P2P**  Se os jogos se encontrarem e a primeira porta UDP ficar sem resposta por três segundos, o Nightmare tenta outra porta em paralelo. A partida continua direta entre os jogadores. A tentativa extra depende de ambos usarem a nova versão. Se a rede bloquear as duas rotas, o jogo ainda pode ficar sem conexão.
 
 **Se você já joga na r15.1 ou anterior**, termine a instalação em andamento, feche o jogo e instale a r16 uma vez na mesma pasta. Mantenha a instalação e os saves.
 

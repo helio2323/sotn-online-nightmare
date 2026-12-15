@@ -100,6 +100,49 @@ def expect_connects(a_kind, b_kind):
     return {a_kind, b_kind} != {SYMMETRIC}
 
 
+def retry_direct(check):
+    """Two isolated, port-restricted routers. Silently lose the original UDP
+    mapping and the first recovery reply, then require actual bidirectional data.
+    """
+    net, relay, now = Internet(), MemoryRelay(), [0.0]
+    # Simulated addresses only. The default documentation block is non-global.
+    net.public_ip = lambda: f"45.1.2.{next(net._ips)}"
+    stuns = [StunServer(net, port) for port in (3478, 19302)]
+    players = []
+    for role in ("host", "join"):
+        router = net.router(PORT_RESTRICTED)
+        p = Player(net, router, "BAT-7K2Q", role, relay, [s.addr for s in stuns], lambda: now[0])
+        players.append(p)
+        p.t.can_retry = True
+        def spare(p=p, router=router):
+            alt = UdpTransport(sock=net.socket(router))
+            alt.learn_peer = True
+            p.t.alternate = alt
+            return True
+        p.t.open_alternate = spare
+        p.t.partitioned = True  # STUN answers still arrive, gaming packets cannot
+    old = [p.t.port for p in players]
+    dropped = False
+    for step in range(400):
+        now[0] += 1 / 60
+        for p in players:
+            p.tick()
+            if p.t.port != old[players.index(p)] and p.t.partitioned:
+                p.t.partitioned = False
+                dropped = True
+        for server in stuns:
+            server.tick()
+        if all(p.host.connector.state == "connected" for p in players):
+            break
+    check(dropped and 3 <= now[0] < 6 and all(p.t.port != port and p.t.alternate is None
+          and p.host.connector.state == "connected" for p, port in zip(players, old))
+          and exchanged(*players), "blocked first ports: second P2P pair survives loss of the first reply")
+    check(Connector._alternate_addresses({"direct": [["127.0.0.1", 7], ["45.1.2.9", 8]]},
+          [("45.1.2.8", 7)]) == [], "second route must use the same public IPv4")
+    for p in players:
+        p.t.close()
+
+
 def main():
     failures = []
 
@@ -107,6 +150,8 @@ def main():
         print(("ok   " if ok else "FAIL ") + what)
         if not ok:
             failures.append(what)
+
+    retry_direct(check)
 
     for ka, kb in itertools.product(KINDS, KINDS):
         want = expect_connects(ka, kb)

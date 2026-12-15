@@ -113,6 +113,8 @@ class UdpTransport:
         self.peer_confirmed = False  # a valid HELO came from self.peer (link/host.py)
         if peer_port is not None:
             self.connect(peer_port)
+        self.alternate = None
+        self.can_retry = sock is None and (bind_host or host) in ("0.0.0.0", "")
         self.sock = sock or socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         ports = tuple(port) if isinstance(port, (tuple, list)) else (port,)
         for i, p in enumerate(ports):
@@ -171,6 +173,30 @@ class UdpTransport:
         self._rng = random.Random(1)
         self.on_forward = None  # M17: what to do with a TAG_FWD (link/mesh.py)
 
+    def open_alternate(self):
+        if not self.can_retry:
+            return False
+        try:
+            self.alternate = UdpTransport(bind_host=self.sock.getsockname()[0])
+        except OSError:
+            return False
+        self.alternate.learn_peer = True
+        return True
+
+    def close_alternate(self):
+        if self.alternate is not None:
+            self.alternate.close()
+            self.alternate = None
+
+    def promote_alternate(self):
+        # Keep the mesh link, simulation state and counters. Move only the sockets.
+        alt = self.alternate
+        for name in ("sock", "sock6", "port", "stun_results", "_stun_tx"):
+            old = getattr(self, name)
+            setattr(self, name, getattr(alt, name))
+            setattr(alt, name, old)
+        self.close_alternate()
+
     def accept_peer(self, addr):
         """A valid HELO came from addr: that's the partner (or the partner's new address, when
         its router changed the mapping)."""
@@ -189,6 +215,8 @@ class UdpTransport:
         """Asks a STUN server (ip, port) for our public address, from this very socket."""
         from .rendezvous import MAGIC_COOKIE
         tx = os.urandom(12)
+        # Keep only the outstanding transaction for each STUN server.
+        self._stun_tx = {k: v for k, v in self._stun_tx.items() if v != tuple(server)}
         self._stun_tx[tx] = tuple(server)
         try:
             self.sock.sendto(struct.pack(">HHI12s", 0x0001, 0, MAGIC_COOKIE, tx), tuple(server))
@@ -430,6 +458,7 @@ class UdpTransport:
         return self.sim.ready()
 
     def close(self):
+        self.close_alternate()
         self.sock.close()
         if self.sock6 is not None:
             self.sock6.close()

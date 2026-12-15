@@ -82,6 +82,10 @@ Every datagram starts with a 12-byte header: `tag` (4 ASCII bytes), `seq` (u32, 
 
 **Finding the partner (room codes, `link/connect.py`):** the game's socket binds UDP port 47811 when it's free (any port otherwise). While looking, each side sends `HELO` to the partner's candidates from the relay ten times a second, and broadcasts it to `255.255.255.255:47811` and its /24's `.255:47811` twice a second. The broadcast needs no relay, so two games on the same network find each other even when the relay or STUN can't be reached. A host joined by ip:port (no `room`) ignores `HELO`s with a `room` from anyone but its peer. The candidates on the relay are `[ip, port]` pairs: the LAN address, the public ones from STUN, a port the router opened, and the global IPv6 address when there is one (an IPv6 socket listens on the same port). A side whose router gave its two STUN answers ports a small step apart posts `predict: [ip, last port, step]`, and the partner also punches to the next 32 ports at that step (issue 58).
 
+### Nightmare direct UDP retry (0.1.19)
+
+A room announcement with `direct: []` supports a parallel IPv4 path. After three seconds of unsuccessful punching, each supported peer keeps its first port open and asks STUN for the public mapping of another socket. The latest announcement for the same nonce replaces older candidate lists. Only additional ports on a public IPv4 in the primary list are eligible. On this path, a HELO must carry both the sending attempt's `rid` and the receiving attempt's `to`, plus the usual room token. After normal partner validation the winning socket carries game traffic. The unused socket closes. The original exchange still works with older clients.
+
 ## Presence (0x2C bytes)
 | offset | type | field |
 |---|---|---|

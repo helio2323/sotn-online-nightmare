@@ -172,6 +172,7 @@ class Host:
         version = {"link": self.hello.get("link"), "app": kw.pop("app", None)}
         self.connector = Connector(self.transport, room, role, relay or default_relay(), self._hello_bytes,
                                    version=version, **kw)
+        self.connector.on_alternate = self._alternate_hello
         self.hello["rid"] = self.connector.id  # its id on the relay: a room that seats it names it (#332)
         return True
 
@@ -343,6 +344,15 @@ class Host:
         out = list(self._ctrl_inbox)
         self._ctrl_inbox.clear()
         return out
+
+    def _alternate_hello(self, payload, addr):
+        self._check_hello(payload, addr)
+        if self.connector.linked:
+            self.transport.promote_alternate()
+            # The other side may still be waiting for our addressed HELO.
+            # Keep the attempt id in retransmissions in case the first reply is lost.
+            self.hello["to"] = self.connector.their_id
+            self.transport.send(TAG_HELLO, self._hello_bytes())
 
     def _check_hello(self, payload, addr=None):
         try:

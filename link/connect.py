@@ -21,6 +21,7 @@ own PC opened by sending out first, to that same address. So:
 The relay only ever sees the room's hashed topic and the two candidate lists."""
 
 import hashlib
+import ipaddress
 import json
 import logging
 import os
@@ -37,6 +38,8 @@ from .transport import TAG_HELLO
 STUN_SERVERS = (("stun.l.google.com", 19302), ("stun.cloudflare.com", 3478))
 STUN_WAIT_S = 1.5
 PUNCH_EVERY_S = 0.1
+DIRECT_RETRY_S = 3.0
+STUN_REFRESH_S = 15.0
 REPUBLISH_S = 20.0
 READ_RETRY_S, READ_RETRY_MAX_S = 2.0, 30.0   # reconnecting the relay's stream after an error, doubling
 RETRY_S = 5.0   # republishing while the relay is failing (ntfy.sh allows one request per 5 s)
@@ -111,7 +114,7 @@ class NtfyRelay:
 
     def _stream(self, topic):
         """One long-lived streaming request (one, not one a second: ntfy.sh limits requests)."""
-        since = "10m"
+        since = "60s"  # three announcements, not ten minutes of abandoned attempts
         wait = READ_RETRY_S
         while not self._closed:
             try:
@@ -200,6 +203,14 @@ class Connector:
         self._stun_sent = None
         self._published = None
         self._punched = 0.0
+        self._punch_start = None
+        self._refreshed = None
+        self._tried_direct = False
+        self._alt_mine = []
+        self._alt_theirs = []
+        self._remote_retry = False
+        self._next_offer = 0.0
+        self._external = set()
         self._broadcast_at = None
         self._broadcasts = []
         self._servers = list(stun_servers)
@@ -232,16 +243,82 @@ class Connector:
     def status(self):
         left = None if self._t0 is None else max(0, int(self.timeout - (self.t.clock() - self._t0)))
         return {"state": self.state, "reason": self.reason, "nat": self.nat, "their_nat": self.their_nat,
-                "mapped": self.mapped,
+                "mapped": self.mapped, "retry_p2p": bool(self.t.alternate),
                 "mine": self.mine, "theirs": self.theirs, "left_s": left,
                 "relay_error": getattr(self.relay, "error", None)}
 
     def _done(self, state):
         self.state = state
+        self.t.close_alternate()
         close = getattr(self.relay, "close", None)
         if close:
             close()
         return state
+
+    def _direct_retry(self, now):
+        """Continue on the original port and try a second direct UDP pair.
+        As in coop-online/Lobby.cs, discovery and gameplay use the very same socket.
+        Never forward gameplay via the room-code service.
+        """
+        if self.linked or not self._remote_retry or self._punch_start is None:
+            return
+        if not self._tried_direct and now - self._punch_start >= DIRECT_RETRY_S:
+            self._tried_direct = True
+            if not self.t.open_alternate():
+                return
+            log.info("P2P %s: retry on a second UDP port, original still listening", self.role)
+            for server in self._resolved or ():
+                self.t.alternate.stun_request(server)
+        alt = self.t.alternate
+        if alt is None:
+            return
+        # Read STUN from this port independently. Only an addressed HELO from the
+        # matching attempt can win. Host checks room, sid and exclusions as usual.
+        for tag, _, _, body, addr in alt.receive():
+            if tag != TAG_HELLO or not self.their_id:
+                continue
+            try:
+                msg = json.loads(body)
+            except (ValueError, RecursionError):
+                continue
+            if (isinstance(msg, dict) and msg.get("room") == room_token(self.room)
+                    and msg.get("rid") == self.their_id and msg.get("to") == self.id):
+                self.on_alternate(body, addr)
+                if self.linked:
+                    log.info("P2P %s: second direct UDP port confirmed", self.role)
+                    return
+        mapped = [list(a) for a in sorted(set(alt.stun_results.values()))]
+        if mapped and mapped != self._alt_mine:
+            self._alt_mine = mapped
+            self._published = None
+        if self._alt_theirs and now >= self._next_offer:
+            self._next_offer = now + PUNCH_EVERY_S
+            hello = json.loads(self.hello())
+            hello["to"] = self.their_id
+            body = json.dumps(hello, separators=(",", ":")).encode()
+            for candidate in self._alt_theirs:
+                alt.probe(candidate, TAG_HELLO, body)
+
+    @staticmethod
+    def _alternate_addresses(msg, primary):
+        # A second port only on a public IPv4 already advertised by this peer.
+        result = []
+        offers = msg.get("direct")
+        if not isinstance(offers, list):
+            return result
+        for item in offers[:2]:
+            if not isinstance(item, list) or len(item) != 2:
+                continue
+            ip, port = item
+            if not isinstance(ip, str) or type(port) is not int or not 1 <= port <= 65535:
+                continue
+            try:
+                address = ipaddress.IPv4Address(ip)
+            except ValueError:
+                continue
+            if address.is_global and not address.is_multicast and any(ip == a[0] for a in primary):
+                result.append((ip, port))
+        return result
 
     def tick(self):
         if self.state in ("connected", "failed"):
@@ -257,11 +334,13 @@ class Connector:
             for server in self._resolved:
                 self.t.stun_request(server)
             self._stun_sent = now
+            self._refreshed = now
         if self.state == "starting":
             got = self.t.stun_results
             done = self._stun_sent is not None and (len(got) >= len(self._resolved or ()) or now - self._stun_sent > STUN_WAIT_S)
             if done or now - self._t0 > STUN_WAIT_S * 2:
-                public = sorted(set(got.values()))
+                self._external = set(got.values())
+                public = sorted(self._external)
                 self.nat = "none" if not public else ("symmetric" if len({p for _, p in public}) > 1 else "cone")
                 ports = sorted(p for _, p in public)
                 if self.nat == "symmetric" and len({ip for ip, _ in public}) == 1 and 0 < ports[-1] - ports[0] <= PREDICT_STEP_MAX:
@@ -292,12 +371,30 @@ class Connector:
             self.mine.insert(0, list(self.mapped))
             self._published = None
             log.info("connect %s: the router opened %s for us", self.role, self.mapped)
+        # A mapping can expire while the other player is still copying the code.
+        # Ask again from the actual game sockets and announce changed endpoints.
+        if self.state != "starting" and self._resolved:
+            if now - self._refreshed >= STUN_REFRESH_S:
+                self._refreshed = now
+                for server in self._resolved:
+                    self.t.stun_request(server)
+                    if self.t.alternate:
+                        self.t.alternate.stun_request(server)
+            current = set(self.t.stun_results.values())
+            if current != self._external:
+                self.mine = [a for a in self.mine if tuple(a) not in self._external - current or tuple(a) == self.mapped]
+                self.mine.extend(list(a) for a in sorted(current) if list(a) not in self.mine)
+                self._external = current
+                self._published = None
+                log.info("P2P %s: refreshed public UDP mapping", self.role)
         # 2. rendezvous
         if self.state in ("waiting", "punching"):
             every = RETRY_S if getattr(self.relay, "post_error", None) else REPUBLISH_S
             if self._published is None or now - self._published > every:
                 msg = {"role": self.role, "nonce": self.nonce, "cands": self.mine,
                        "nat": self.nat, "token": room_token(self.room), "ver": self.version, "id": self.id}
+                if self.t.can_retry:
+                    msg["direct"] = self._alt_mine
                 if self.predict:
                     msg["predict"] = list(self.predict)
                 self.relay.publish(self.topic, msg)
@@ -325,7 +422,7 @@ class Connector:
                     log.warning("connect join: the room is full: %s", said)
                     return self.state
             if msgs:
-                newest = max(msgs, key=lambda m: m.get("nonce", 0))
+                newest = max(reversed(msgs), key=lambda m: m.get("nonce", 0))
                 self.their_id = newest.get("id")
                 theirs = newest.get("ver") or {}  # none: a version from before 0.9.0
                 if self.version.get("link") is not None and theirs.get("link") != self.version["link"]:
@@ -338,12 +435,20 @@ class Connector:
                 cands = [tuple(c) for c in newest.get("cands", []) if len(c) == 2]
                 pred = newest.get("predict")
                 self.their_predict = tuple(pred) if isinstance(pred, list) and len(pred) == 3 else None
+                self._remote_retry = isinstance(newest.get("direct"), list) and bool(self.their_id)
+                self._alt_theirs = self._alternate_addresses(newest, cands)
+                if self._punch_start is None and cands:
+                    self._punch_start = now
                 if cands != self.theirs:
                     self.theirs, self.their_nat = cands, newest.get("nat")
                     log.info("connect %s: partner's addresses %s (router: %s, version %s); punching",
                              self.role, cands, self.their_nat, theirs.get("app"))
                 self.state = "punching"
         # 3. punching
+        if self.state == "punching":
+            self._direct_retry(now)
+            if self.linked:
+                return self.state
         if self.state == "punching" and now - self._punched >= PUNCH_EVERY_S:
             self._punched = now
             for c in self.theirs + self._predicted():
