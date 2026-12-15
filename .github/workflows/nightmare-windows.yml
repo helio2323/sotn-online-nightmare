@@ -20,10 +20,10 @@ jobs:
           import hashlib, os, pathlib, subprocess, urllib.request
           root = pathlib.Path(os.environ['RUNNER_TEMP'])
           package = root / 'nightmare.exe'
-          base = 'https://vmi2988659.contaboserver.net/nightmare/0.1.0-local15/'
-          url = base + 'SOTN-Nightmare-0.1.0-local15-windows-setup.exe'
+          base = 'https://vmi2988659.contaboserver.net/nightmare/0.1.0-local16/'
+          url = base + 'SOTN-Nightmare-0.1.0-local16-windows-setup.exe'
           urllib.request.urlretrieve(url, package)
-          assert hashlib.sha256(package.read_bytes()).hexdigest() == '6ed753289b662ee7d7ab00c810cbb4ea5ad07339a4291ad533a7df66b5c6c0f1'
+          assert hashlib.sha256(package.read_bytes()).hexdigest() == '2000d06efa677e4865703fc41727b653b7f388449be3daab55d8fe54ed7c6f87'
           dest = root / 'Jogos com espaço'
           subprocess.run([str(package), '--sem-gui', '--sim', '--destino', str(dest)], check=True, timeout=120)
           # Reinstall over the same directory and check that player data survives.

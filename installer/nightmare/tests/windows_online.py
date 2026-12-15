@@ -8,8 +8,8 @@ import subprocess
 import time
 import urllib.request
 
-URL = "https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r8/Nightmare-Windows.exe"
-SHA256 = "7e6ed069c51d5f6f9c8abfaa406466f6ebf0e9808119bddf283727162591d580"
+URL = "https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r9/Nightmare-Windows.exe"
+SHA256 = "72a3e6693c0b3df8a86c4010d15646a5e1ba0b3519501e934e902b0e0c3a594d"
 
 
 def check():
@@ -61,8 +61,21 @@ def check():
             else:
                 raise TimeoutError(text(label))
             print("Win32", previous, text(label), flush=True)
-            assert previous == 100 and text(button) == "Abrir pasta"
-            assert text(label).startswith("Falta conferir: PS1 Saturn PSP.")
+            assert 0 < previous < 100 and text(button) == "Tentar novamente"
+            assert text(label).startswith("Faltam PS1 Saturn PSP.")
+            assert (dest / "data/nightmare-setup.txt").read_text().strip() == "missing PS1 Saturn PSP"
+            key = ui.GetDlgItem(window, 4)
+            assert key and ui.IsWindowEnabled(key)
+            ui.SendMessageW(key, 0x000C, 0, ctypes.c_wchar_p("0" * 32))
+            ui.SendMessageW(button, 0x00F5, 0, 0)
+            assert not text(key)
+            while not ui.IsWindowEnabled(button):
+                if time.monotonic() >= end:
+                    raise TimeoutError(text(label))
+                time.sleep(.2)
+            print("Win32 retry", text(label), flush=True)
+            assert text(label).startswith("Backup não encontrado.")
+            assert ui.SendMessageW(bar, 0x0408, 0, 0) < 100
             ui.PostMessageW(window, 0x0010, 0, 0)  # WM_CLOSE
             assert proc.wait(timeout=10) == 0
         finally:
@@ -70,9 +83,9 @@ def check():
                 proc.kill()
 
     install = json.loads((dest / "nightmare-install.json").read_text(encoding="utf-8"))
-    assert install["versao"] == "0.1.0-local15"
-    assert install["pacote_sha256"] == "85ec32d9bbf2b06c74ebf6a93e1080469f5a270ebfeea5a63d9cab3fa6022dd4"
-    assert (dest / "data/nightmare-setup.txt").read_text().strip() == "missing PS1 Saturn PSP"
+    assert install["versao"] == "0.1.0-local16"
+    assert install["pacote_sha256"] == "7e108d386c183d410fb6bf3271118bef59f024235966be8bfdc5db2ac4d05cfe"
+    assert (dest / "data/nightmare-setup.txt").read_text().strip() == "key"
     assert (dest / "data/nightmare-setup.log").is_file()
     assert (dest / "Jogar SOTN Nightmare.bat").is_file()
     assert (dest / "Nightmare-v01.ico").is_file()

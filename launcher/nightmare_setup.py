@@ -1,6 +1,9 @@
-"""Prepare the pinned Nightmare preset from a player's local discs, without uploading them."""
+"""Prepare the pinned Nightmare preset from verified local discs or a private backup."""
 import hashlib
 import json
+import os
+import re
+import subprocess
 from pathlib import Path
 import shutil
 import sys
@@ -192,8 +195,50 @@ def pending():
         return True
 
 
+def restore(code, missing, tmp, found, progress):
+    """Only authenticated discs can reach build(). Never log the code or hand it to the builder."""
+    if not re.fullmatch("[0-9a-f]{32}", code):
+        return "key"
+    node = APP / "bin" / ("node.exe" if sys.platform == "win32" else "node")
+    script = APP / "launcher" / "nightmare_restore.mjs"
+    for slot in missing:
+        filename, size, digest = DISCS[slot]
+        target = tmp / filename
+        partial = tmp / (filename + ".part")
+        if progress:
+            progress(0, size, "Restaurando " + slot)
+        for attempt in range(2):
+            partial.unlink(missing_ok=True)
+            with subprocess.Popen([str(node), str(script), slot, str(partial), str(size), digest],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                                  env={k: v for k, v in os.environ.items()
+                                       if k.upper() not in ("NODE_OPTIONS", "NODE_TLS_REJECT_UNAUTHORIZED",
+                                                            "NIGHTMARE_RESTORE_KEY")}) as child:
+                child.stdin.write(code.encode("ascii"))
+                child.stdin.close()
+                for line in child.stdout:
+                    if progress and line.strip().isdigit():
+                        done = min(size, int(line))
+                        progress(done, size, f"Restaurando {slot} {done*100//size}%")
+                result = child.wait()
+            if result == 2:
+                return "key"
+            if result == 3:
+                return "space"
+            if result == 0 and partial.is_file() and partial.stat().st_size == size:
+                with partial.open("rb") as stream:
+                    if hashlib.file_digest(stream, "sha256").hexdigest() == digest:
+                        found[slot] = partial.replace(target)
+                        break
+        else:
+            return "download"
+    return None
+
+
 def prepare(progress=None):
     import library
+    code = os.environ.pop("NIGHTMARE_RESTORE_KEY", "").strip().lower()
     data = paths.data_dir()
     settings_file = data / "settings.json"
     if settings_file.exists():
@@ -216,7 +261,14 @@ def prepare(progress=None):
     with tempfile.TemporaryDirectory(prefix=".ultimate-", dir=data) as tmp:
         found = collect(sources(settings), Path(tmp), progress)
         missing = [k for k in DISCS if k not in found]
-        if missing:
+        if missing and code:
+            needed = 2700000000 + sum(DISCS[k][1] for k in missing)
+            if shutil.disk_usage(data).free < needed:
+                return "space"
+            error = restore(code, missing, Path(tmp), found, progress)
+            if error:
+                return error
+        elif missing:
             return "missing " + " ".join(missing)
         if shutil.disk_usage(data).free < 2700000000:
             return "space"

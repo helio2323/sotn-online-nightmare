@@ -51,7 +51,7 @@ def stage(folder, release, runtime, wheels, core, node=None):
         add(node/exe, "bin/"+Path(exe).name)
         add(node/"LICENSE", "LICENSES/Node.js.txt")
 
-    for name in ("env.example.toml", "NOTICE", "LICENSE", "launcher/ultimate_builder.mjs"):
+    for name in ("env.example.toml", "NOTICE", "LICENSE", "launcher/ultimate_builder.mjs", "launcher/nightmare_restore.mjs"):
         add(ROOT/name)
     for name in ("emu", "session", "coop_env", "module", "savestates", "bots"):
         add(ROOT/f"harness/{name}.py")

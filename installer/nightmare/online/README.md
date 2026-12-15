@@ -46,3 +46,9 @@ Por padrão a compilação local usa assinatura ad hoc. Para [notarizar pela App
 - Defina `NIGHTMARE_NOTARY_PROFILE=Nightmare` para habilitar o envio à Apple durante a compilação. Essa variável contém apenas o nome do perfil no Chaves.
 - O processo assina com Hardened Runtime e carimbo de tempo, envia o aplicativo de jogo e depois o instalador, anexa os comprovantes e verifica cada aplicativo com `stapler`, `codesign` e `spctl`. O ZIP de distribuição só é gerado depois dessas verificações.
 - O pacote de execução baixado da VPS é separado. Valide também a assinatura dos executáveis e bibliotecas desse pacote e teste a instalação pela internet em um segundo Mac antes de anunciar a distribuição como verificada.
+
+## Windows r9
+
+O assistente aceita uma chave opcional de restauração de 32 dígitos hexadecimais. O processo de instalação recebe a chave pelo ambiente e a preparação a remove antes de iniciar o Node, que a lê pela entrada padrão. O servidor recebe o identificador derivado e fornece os arquivos cifrados. A instalação verifica cada arquivo antes de montar o Ultimate. Nunca inclua chaves, backups ou discos em commits ou no CI.
+
+Apenas o estado recente `ready` habilita **Jogar agora**. Os demais estados permitem tentar novamente. O teste no Windows usa uma chave fictícia e uma pasta sem discos.
