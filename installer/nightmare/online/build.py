@@ -1,5 +1,6 @@
 """Generate small interactive clients for a fixed HTTPS release on an Apple Silicon build Mac."""
 import argparse
+import ast
 import base64
 import hashlib
 import re
@@ -11,8 +12,37 @@ from urllib.parse import urlsplit
 HERE = Path(__file__).resolve().parent
 
 
+# Public Drive file pages keep confirmation and quota prompts in the browser.
+DRIVE = {
+    "PS1": ("PlayStation", "https://drive.google.com/file/d/1QePZ33B6C2Ms3qTHvYrYiOGRiLyYhP3r/view?usp=drivesdk"),
+    "Saturn": ("Saturn", "https://drive.google.com/file/d/1PgNiR04iOMwnp-ocg4JFX2MolJ8UiVzk/view?usp=drivesdk"),
+    "PSP": ("PSP", "https://drive.google.com/file/d/1iagOaNLHAdKOhNI6pZkhFFY0ktq5G8Zi/view?usp=drivesdk"),
+}
+
+
+def windows_discs():
+    # Read only the literal table, without importing the launcher or its runtime.
+    src = HERE.parents[2] / "launcher/nightmare_setup.py"
+    tree = ast.parse(src.read_text(encoding="utf8"))
+    spec, = (ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
+             and any(isinstance(t, ast.Name) and t.id == "DISCS" for t in n.targets))
+    if spec.keys() != DRIVE.keys():
+        raise ValueError("Missing Drive link")
+    rows = []
+    for slot, (label, url) in DRIVE.items():
+        name, size, digest = spec[slot]
+        if not (re.fullmatch(r"https://drive[.]google[.]com/file/d/[A-Za-z0-9_-]+/view[?]usp=drivesdk", url)
+                and re.fullmatch(r"[A-Za-z0-9.-]+", name) and re.fullmatch(r"[a-f0-9]{64}", digest)
+                and 0 < size < 2**32):
+            raise ValueError(slot)
+        rows.append(f'    {{L"{label}",L"{name}",L"{digest}",L"{url}",{size}u}},')
+    return (HERE / "windows_discs.h").read_text(encoding="utf8").replace("@DRIVE_DISCS@", "\n".join(rows))
+
+
 def render(source, fields):
     text = (HERE / source).read_text(encoding="utf8")
+    if source == "windows.c":
+        text = text.replace("@WINDOWS_DISCS@", windows_discs())
     for key, value in fields.items():
         text = text.replace(f"@{key}@", str(value))
     return text

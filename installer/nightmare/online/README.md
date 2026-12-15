@@ -6,6 +6,7 @@
 | `build.py` | Confere os pacotes locais e gera os três assistentes com o endereço, tamanho e SHA-256 fixados. |
 | `main.swift` | Janela do macOS, escolha da pasta, progresso e abertura do launcher. |
 | `download.sh` | Download por HTTPS, interface Zenity ou terminal no Linux e integração com o instalador local de macOS e Linux. |
+| `windows_discs.h` | Detecção local e verificação SHA-256 dos arquivos do Drive em segundo plano. |
 | `windows.c` | Interface Win32, download WinHTTP e conferência SHA-256 antes da execução do instalador completo. |
 
 ## Gerar os assistentes

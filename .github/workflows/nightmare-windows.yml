@@ -22,10 +22,10 @@ jobs:
           import hashlib, os, pathlib, subprocess, urllib.request
           root = pathlib.Path(os.environ['RUNNER_TEMP'])
           package = root / 'nightmare.exe'
-          base = 'https://s3.viralshortsai.com.br/sotn-nightmare/0.1.0-local17/'
-          url = base + 'SOTN-Nightmare-0.1.0-local17-windows-setup.exe'
+          base = 'https://s3.viralshortsai.com.br/sotn-nightmare/0.1.0-local18/'
+          url = base + 'SOTN-Nightmare-0.1.0-local18-windows-setup.exe'
           urllib.request.urlretrieve(url, package)
-          assert hashlib.sha256(package.read_bytes()).hexdigest() == 'ce04e0f66c563767e3a7c338376a5664a93e237303c614d6a6ad44af8dce8301'
+          assert hashlib.sha256(package.read_bytes()).hexdigest() == '169265632f7c9c25949be053aa9d2d7367277f7b9942b52a67c76df6cc4e1b92'
           dest = root / 'Jogos com espaço'
           subprocess.run([str(package), '--sem-gui', '--sim', '--destino', str(dest)], check=True, timeout=120)
           # Reinstall over the same directory and check that player data survives.
@@ -42,7 +42,7 @@ jobs:
         env:
           NIGHTMARE_OFFLINE: "1"
         run: python installer/nightmare/tests/windows_online.py
-      - name: Install from MinIO in a clean folder, create a story and skip the prologue
+      - name: Check Drive import, replace a corrupt disc, create a story and skip the prologue
         if: github.event_name == 'workflow_dispatch'
         timeout-minutes: 38
         run: python installer/nightmare/tests/windows_online.py

@@ -8,8 +8,8 @@ import subprocess
 import time
 import urllib.request
 
-URL = "https://s3.viralshortsai.com.br/sotn-nightmare/beta-v0.1-r12/Nightmare-Windows.exe"
-SHA256 = "725a904de4f3a7952d251997375fefa5b34beb55513f49d990ac6d4b6ed75d00"
+URL = "https://s3.viralshortsai.com.br/sotn-nightmare/beta-v0.1-r13/Nightmare-Windows.exe"
+SHA256 = "7dc369588a47688a77be2e7090f1ddd441c805a2b312492d75d231bb2ae19215"
 
 
 def check():
@@ -28,6 +28,28 @@ def check():
         ui.SendMessageW(handle, 0x000D, len(buf), ctypes.byref(buf))  # WM_GETTEXT
         return buf.value
 
+    def click(control):
+        ui.SendMessageW(control, 0x00F5, 0, 0)
+
+    def wait_for(condition, seconds=60):
+        deadline = time.monotonic() + seconds
+        while not condition():
+            if time.monotonic() >= deadline:
+                raise TimeoutError([text(ui.GetDlgItem(window, num)) for num in [12, 14, 30, 31, 32]])
+            time.sleep(.25)
+
+    # The browser is external to the assistant. Use identical test inputs from
+    # the mirror to exercise detection without relying on an interactive login.
+    if not offline:
+        imports = dest / "Importar"
+        imports.mkdir(parents=True)
+        downloads = Path.home() / "Downloads"
+        downloads.mkdir(exist_ok=True)
+        for name, target in [("SLUS-00067.bin", downloads / "Original (1).bin"),
+                             ("T-9527G.bin", imports / "Saturn Japão.bin"),
+                             ("ULUS-10277.iso", root / "aguardando.iso")]:
+            assert not target.exists()
+            urllib.request.urlretrieve("https://s3.viralshortsai.com.br/sotn-nightmare/disc-v1/" + name, target)
     with subprocess.Popen([str(package)]) as proc:
         try:
             end = time.monotonic() + (150 if offline else 1800)
@@ -44,12 +66,37 @@ def check():
                 raise TimeoutError("assistant window")
             edit = ui.FindWindowExW(window, 0, "Edit", None)
             bar = ui.FindWindowExW(window, 0, "msctls_progress32", None)
-            label = ui.FindWindowExW(window, bar, "Static", None)
+            label = ui.GetDlgItem(window, 15)
             button = ui.GetDlgItem(window, 2)
-            assert edit and bar and label and text(button) == "Baixar e instalar"
+            assert edit and bar and label and text(button) == "Avançar"
             ui.SendMessageW(edit, 0x000C, 0, ctypes.c_wchar_p(str(dest)))  # WM_SETTEXT
             assert text(edit) == str(dest)
-            ui.SendMessageW(button, 0x00F5, 0, 0)  # BM_CLICK
+            click(button)
+            assert ui.IsWindowVisible(ui.GetDlgItem(window, 4))
+            assert not ui.IsWindowEnabled(button)
+            assert all(text(ui.GetDlgItem(window, n)) == "Baixar no Drive" for n in [20, 21, 22])
+            if offline:
+                click(ui.GetDlgItem(window, 6))
+                assert text(button) == "Avançar"
+                click(button)
+                click(ui.GetDlgItem(window, 8))
+                assert ui.IsWindowEnabled(button) and text(button) == "Baixar e instalar"
+            else:
+                wait_for(lambda: all(text(ui.GetDlgItem(window, i)) == "Validado" for i in [30, 31]))
+                bad = imports / "ULUS-10277.iso"
+                with bad.open("wb") as out:
+                    out.truncate(1111359488)
+                click(ui.GetDlgItem(window, 7))
+                wait_for(lambda: text(ui.GetDlgItem(window, 32)) == "Arquivo incorreto")
+                assert not ui.IsWindowEnabled(button)
+                print("PASS corrupt PSP rejected at the correct size", flush=True)
+                bad.unlink()
+                (root / "aguardando.iso").rename(imports / "Meu jogo.iso")
+                wait_for(lambda: ui.IsWindowEnabled(button))
+                assert text(button) == "Instalar"
+                assert all(text(ui.GetDlgItem(window, i)) == "Validado" for i in [30, 31, 32])
+                print("PASS automatic detection, SHA-256 and corrected PSP without another click", flush=True)
+            click(button)
             previous = 0
             while time.monotonic() < end:
                 time.sleep(.2)
@@ -103,8 +150,8 @@ def check():
                 proc.kill()
 
     install = json.loads((dest / "nightmare-install.json").read_text(encoding="utf-8"))
-    assert install["versao"] == "0.1.0-local17"
-    assert install["pacote_sha256"] == "f08d33f508ccf5f3827ff2252820e937909bb24267d4a1951a190decbfa71c1c"
+    assert install["versao"] == "0.1.0-local18"
+    assert install["pacote_sha256"] == "14df170733d94dd595a118791acf1bd1e8e8003c3c36b313e25435dc00036744"
     assert (dest / "data/nightmare-setup.txt").read_text().strip() == ("missing PS1 Saturn PSP" if offline else "ready")
     assert (dest / "data/nightmare-setup.log").is_file()
     assert (dest / "Jogar SOTN Nightmare.bat").is_file()
@@ -113,12 +160,12 @@ def check():
         return
     log = (dest / "data/nightmare-setup.log").read_text(encoding="utf8")
     for slot in ("PS1", "Saturn", "PSP"):
-        assert f"Baixando {slot} SHA-256 OK" in log
+        assert f"Baixando {slot}" not in log
     assert (dest / "Nightmare-v01.ico").is_file()
     desktop = ctypes.create_unicode_buffer(260)
     assert ctypes.windll.shell32.SHGetFolderPathW(None, 0x10, None, 0, desktop) == 0
     assert (Path(desktop.value) / "Nightmare Edition.lnk").is_file()
-    print("PASS online assistant, download, installation, shortcut and game ready", flush=True)
+    print("PASS Drive wizard, local inputs, installation, shortcut and game ready", flush=True)
     test = Path(__file__).with_name("windows_play.py").resolve()
     subprocess.run([str(dest / "python/python.exe"), "-I", "-B", "-X", "utf8", str(test)],
                    cwd=dest, check=True, timeout=420)

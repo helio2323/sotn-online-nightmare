@@ -43,6 +43,15 @@ def candidates(folder, depth=1):
 
 def sources(settings):
     import discs
+    # The Windows assistant can accept drops from any local folder, including
+    # redirected Downloads. collect() verifies every byte again when copying.
+    for slot in DISCS:
+        selected = os.environ.get("NIGHTMARE_INPUT_" + slot.upper())
+        if selected:
+            path = Path(selected)
+            if (path.is_absolute() and not path.is_symlink() and path.is_file()
+                    and path.suffix.lower() in (".bin", ".iso")):
+                yield path
     for key in ("disc_source", "saturn_disc", "dxc_iso"):
         if settings.get(key):
             source = discs.data_file(settings[key])
@@ -261,6 +270,9 @@ def prepare(progress=None):
     with tempfile.TemporaryDirectory(prefix=".ultimate-", dir=data) as tmp:
         found = collect(sources(settings), Path(tmp), progress)
         missing = [k for k in DISCS if k not in found]
+        # A moved or modified file must not silently switch a Drive install to MinIO.
+        if missing and os.environ.get("NIGHTMARE_SOURCE") == "drive":
+            return "missing " + " ".join(missing)
         if missing and code:
             needed = 2700000000 + sum(DISCS[k][1] for k in missing)
             if shutil.disk_usage(data).free < needed:

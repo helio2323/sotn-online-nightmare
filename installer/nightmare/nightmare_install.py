@@ -507,6 +507,11 @@ def examinar_destino(destino):
     if SINAIS_DE_OUTRA_INSTALACAO.intersection(presentes):
         raise ErroInstalacao(f"A pasta {destino} já tem outra instalação (provavelmente o SOTN Co-op original). "
                              f"O Nightmare não se mistura com ela: escolha outra pasta, como {pasta_padrao()}.")
+    # The Windows assistant may open Importar before the first installation.
+    importar = destino / "Importar"
+    if (importar.is_dir() and not importar.is_symlink()
+            and not getattr(importar, "is_junction", lambda: False)()):
+        presentes = [n for n in presentes if n != "Importar"]
     outros = [n for n in presentes if n != "data"]
     if outros:
         raise ErroInstalacao(f"A pasta {destino} não está vazia ({', '.join(outros[:5])}). Escolha uma pasta "
