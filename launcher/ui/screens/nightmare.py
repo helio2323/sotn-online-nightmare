@@ -355,3 +355,40 @@ def atlas(m):
              "L1 / R1   Castelo" if m.device == "pad" else "Q / E   Castelo")
         m.hit(("page", 1), (348, 247, 132, 23))
         m.show()
+
+
+def update_offer(m, current, release):
+    """The offer only opens at home or following a manual check."""
+    choices = (("update", "Atualizar agora"), ("later", "Mais tarde"), ("skip", "Pular versão"))
+    selected = 0
+    while True:
+        for a in m.poll():
+            if a in ("left", "right", "up", "down"):
+                selected = (selected + (1 if a in ("right", "down") else -1)) % len(choices)
+            elif a == "back":
+                return "later"
+            elif a == "ok":
+                return choices[selected][0]
+            elif isinstance(a, tuple) and a[0] in ("hover", "click") and isinstance(a[1], int) and 0 <= a[1] < len(choices):
+                selected = a[1]
+                if a[0] == "click":
+                    return choices[selected][0]
+        m.begin("Nightmare Edition")
+        s = m.s
+        s.blit(sky(), (0, 0))
+        box(s, (20, 24, 440, 211))
+        label(s, f"Nightmare {release.name} disponível", 37, 37, 22, PAPER, "title", 402)
+        label(s, f"Versão atual   {current}     /     Download   {max(1, round(release.size/1e6))} MB",
+              38, 69, 11, GOLD)
+        pg.draw.line(s, RULE, (38, 90), (442, 90))
+        for index, line in enumerate(release.notes):
+            diamond(s, 43, 107 + index*17)
+            label(s, line, 55, 100 + index*17, 11, PAPER, limit=382)
+        label(s, "O jogo vai reiniciar. Seus saves e discos serão mantidos.", 38, 164, 12, MINT, limit=402)
+        for index, (key, text) in enumerate(choices):
+            rect = (37 + index*138, 191, 130, 27)
+            box(s, rect, index == selected)
+            label(s, text, rect[0]+14, 197, 12, GOLD if index == selected else DIM, limit=109)
+            m.hit(index, rect)
+        foot(m, "← →   Escolher     Enter   Confirmar     Esc   Mais tarde", "Direcional   Escolher     A / ×   Confirmar")
+        m.show()

@@ -640,7 +640,12 @@ class Launcher:
         self.sound = None
         import update
         update.tidy(paths.data_dir() / "updates")  # the installer that brought this version, if one did
-        self.updates = update.Checker(self.settings, VERSION).start()  # in the background: launcher/update.py
+        if paths.nightmare_install():
+            import nightmare_update
+            nightmare_update.cleanup(paths.install_root())
+            self.updates = nightmare_update.Checker(paths.install_root(), self.settings).start()
+        else:
+            self.updates = update.Checker(self.settings, VERSION).start()
         import report
         report.start_outbox()  # bug reports an earlier run didn't get sent
         self.update_later = False
@@ -1746,6 +1751,10 @@ class Launcher:
     def offer_update(self, release):
         """The prompt, and if the player says yes, the update. Later: not again this run."""
         from ui.screens.update import update_prompt
+        if paths.nightmare_install():
+            if release:
+                self.offer_nightmare(release)
+            return
         self.update_later = True
         said = update_prompt(self.plain_menus(), release.name, VERSION, release.notes) if release else None
         if said == "skip":  # not offered again; a newer one is
@@ -1755,6 +1764,28 @@ class Launcher:
             self.updates.result = None
         if said == "update":
             self.install_release(release)
+
+    def offer_nightmare(self, release):
+        import nightmare_update
+        from ui.screens.nightmare import update_offer
+
+        self.update_later = True
+        answer = update_offer(self.plain_menus(), self.updates.mine, release)
+        if answer == "skip":
+            self.settings["nightmare_skip"] = release.name
+            save_settings(self.settings)
+            self.updates.result = None
+        if answer != "update":
+            return
+        try:
+            self.pending_upgrade = self.ui_wait(
+                f"Nightmare {release.name}", "Conferindo o pacote. O jogo vai reiniciar.",
+                lambda report: nightmare_update.prepare(paths.install_root(), release, report))
+        except Exception as exc:
+            log.exception("Falha no download da atualização")
+            self.ui.message("Atualização pendente", f"{str(exc)[:150]}\nVocê pode continuar jogando.")
+            return
+        raise SystemExit
 
     def install_release(self, release):
         """Downloads release's installer, checks it and starts it (the launcher quits); on Android,
@@ -1827,7 +1858,19 @@ class Launcher:
     def check_updates(self):
         """Help › Check for updates: now, whatever the hour."""
         if paths.nightmare_install():
-            self.ui.message("Nightmare Edition", "Use the Nightmare installer to update this copy.")
+            if self.view is not None:
+                self.ui.message("Nightmare Edition", "Volte ao menu principal para atualizar o jogo.")
+                return
+            try:
+                release = self.ui_wait("Verificando atualizações", "Nightmare Edition",
+                                       lambda report: self.updates.manual())
+            except OSError as exc:
+                self.ui.message("Não foi possível verificar", str(exc))
+                return
+            if release:
+                self.offer_nightmare(release)
+            else:
+                self.ui.message("Nightmare Edition", f"Você já está na versão mais recente, {self.updates.mine}.")
             return
         import update
         release = self.ui_wait("Checking for updates", "On GitHub.", lambda progress: update.latest(self.updates.url))
@@ -2251,10 +2294,17 @@ class Launcher:
                  ("quit", "Quit", "")]
         if ANDROID:  # one game per device on Android (design/M9)
             items = [i for i in items if i[0] != "couch"]
+        nightmare = paths.nightmare_install()
+
         def found():
+            if nightmare and not self.update_later:
+                self.updates.start()
             return "update" if self.updates.result and not self.update_later else None
         while True:
             note = f"Version {self.updates.result.name} is out" if self.updates.result else ""
+            if nightmare:
+                note = (f"Nova versão {self.updates.result.name}" if self.updates.result else
+                        f"Nightmare {self.updates.mine or 'Beta'}")
             choice = home(self.menus, items, self.home_about, VERSION, note=note, interrupt=found, default=default_name(self.settings))
             if isinstance(choice, tuple) and choice[0] == "link":
                 paths.open_url(choice[1])
@@ -3374,6 +3424,10 @@ class Launcher:
                 {"kind": "choice", "key": "netsim", "label": "Simulate a network", "value": self.NETSIM_NAMES.get(st.get("netsim"), "Off"),
                  "hint": "Online, as if on a worse connection."},
                 action("open_log", "Open the log", "The launcher's log.")]
+        if paths.nightmare_install():
+            rows = [action("check_updates", "Buscar atualização", "Verificar a versão do Nightmare.",
+                           self.updates.mine or "Beta") if row["key"] == "check_updates" else row
+                    for row in rows if row["key"] != "other_versions"]
         if ANDROID:  # always fullscreen, no file manager to open folders in, no BIOS file to pick
             rows = [r for r in rows if r["key"] not in ("_fullscreen", "data_folder", "open_log", "bios")]
             rows = [r for k, r in enumerate(rows) if not (r["kind"] == "head" and (k + 1 == len(rows) or rows[k + 1]["kind"] == "head"))]
@@ -3512,6 +3566,11 @@ def main():
     try:
         app = Launcher()
         app.wizard()
+        failed = paths.data_dir() / "nightmare-update-failed.txt"
+        if paths.nightmare_install() and failed.is_file():
+            app.update_later = True
+            app.ui.message("Atualização pendente", "Confira data/nightmare-update.log e tente novamente em Opções.")
+            failed.unlink(missing_ok=True)
         app.home()
     except SystemExit:
         pass
@@ -3523,6 +3582,14 @@ def main():
             app.display.remember()
             save_settings(app.settings)
         pygame.quit()
+        worker = getattr(app, "pending_upgrade", None)
+        if worker:
+            # Consent alone is insufficient. Only commit after settings and SDL are closed.
+            try:
+                worker.stdin.write(b"install\n")
+                worker.stdin.close()
+            except OSError:
+                log.exception("Atualizador encerrado antes da instalação")
 
 
 if __name__ == "__main__":

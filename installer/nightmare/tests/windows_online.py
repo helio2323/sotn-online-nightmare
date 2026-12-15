@@ -8,8 +8,8 @@ import subprocess
 import time
 import urllib.request
 
-URL = "https://s3.viralshortsai.com.br/sotn-nightmare/beta-v0.1-r15.1/Nightmare-Windows.exe"
-SHA256 = "64241832023bfe5375aa84ae1516a6f8c840c108ce0a869024b525f1c57416e7"
+URL = "https://s3.viralshortsai.com.br/sotn-nightmare/beta-v0.1-r16/Nightmare-Windows.exe"
+SHA256 = "491644674f2951ebc97de9bfa2fd78a52909f28dc016227938f69cf5f9f9518c"
 
 
 def check():
@@ -203,8 +203,8 @@ def check():
                 proc.kill()
 
     install = json.loads((dest / "nightmare-install.json").read_text(encoding="utf-8"))
-    assert install["versao"] == "0.1.0-local20"
-    assert install["pacote_sha256"] == "cf079ed29077970c100ec53676d560c9e753179ec20e43f30bc69c1d94b073b3"
+    assert install["versao"] == "0.1.16"
+    assert install["pacote_sha256"] == "0eef216b0711bf986c3df8cae777fe8e3445b36de3f1c966cdf22f302dfcebd2"
     assert (dest / "data/nightmare-setup.txt").read_text().strip() == ("missing PS1 Saturn PSP" if offline else "ready")
     assert (dest / "data/nightmare-setup.log").is_file()
     assert (dest / "Jogar SOTN Nightmare.bat").is_file()

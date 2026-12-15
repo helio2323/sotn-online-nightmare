@@ -665,7 +665,7 @@ def _exclusivo(destino):
                 arquivo.unlink(missing_ok=True)
 
 
-def instalar(pacote, destino, sha256_fixado=None, exigir_soma=True, aviso=None):
+def instalar(pacote, destino, sha256_fixado=None, exigir_soma=True, aviso=None, *, upgrade=None):
     """Instala ou atualiza. Devolve {destino, versao, anterior, inicializador}."""
     aviso = aviso or _silencio
     pacote = Path(pacote).expanduser().resolve()
@@ -676,9 +676,18 @@ def instalar(pacote, destino, sha256_fixado=None, exigir_soma=True, aviso=None):
     zf, manifesto, arquivos_zip = abrir_pacote(pacote, plataforma, arquitetura_atual())
     with zf, _exclusivo(destino):
         anterior = examinar_destino(destino)
+        if upgrade is not None:
+            # Accepted from the desktop updater only. Recheck under the same
+            # lock as the swap, including stale offers from another instance.
+            current, target = upgrade
+            if (not sha256_fixado or not anterior or anterior.get("versao") != current or
+                    manifesto["versao"] != target or not chave_versao(current) or
+                    chave_versao(target) <= chave_versao(current)):
+                raise ErroInstalacao("A versão instalada ou a versão oferecida mudou.")
         criada = not destino.exists()
         try:
-            return _instalar_em(zf, manifesto, arquivos_zip, destino, plataforma, sha, pacote.name, anterior, aviso)
+            return _instalar_em(zf, manifesto, arquivos_zip, destino, plataforma, sha, pacote.name, anterior, aviso,
+                                preparar=upgrade is None)
         except BaseException:
             if criada:
                 try:
@@ -713,7 +722,7 @@ def _preparar_ultimate(destino, plataforma, aviso):
     return "error"
 
 
-def _instalar_em(zf, manifesto, arquivos_zip, destino, plataforma, sha, nome_pacote, anterior, aviso):
+def _instalar_em(zf, manifesto, arquivos_zip, destino, plataforma, sha, nome_pacote, anterior, aviso, preparar=True):
     try:
         destino.mkdir(parents=True, exist_ok=True)
         _recuperar(destino, aviso)
@@ -737,7 +746,7 @@ def _instalar_em(zf, manifesto, arquivos_zip, destino, plataforma, sha, nome_pac
         (destino / "data").mkdir(exist_ok=True)
     except OSError:
         pass
-    ultimate = _preparar_ultimate(destino, plataforma, aviso)
+    ultimate = _preparar_ultimate(destino, plataforma, aviso) if preparar else None
     aviso("Pronto.")
     return {"destino": destino, "versao": manifesto["versao"], "ultimate": ultimate,
             "anterior": (anterior or {}).get("versao"), "inicializador": inicializador}

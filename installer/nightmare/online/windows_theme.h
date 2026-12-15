@@ -117,7 +117,7 @@ static void scene(HDC dc) {
     lettering(dc,(RECT){0,428,RAIL,450},L"E  D  I  T  I  O  N",smallBold,GOLD,DT_CENTER);
     stroke(dc,32,439,71,439,GOLD);gem(dc,71,439,3,GOLD);
     stroke(dc,221,439,260,439,GOLD);gem(dc,221,439,3,GOLD);
-    lettering(dc,(RECT){0,510,RAIL,540},L"Beta v0.1 r15.1     ·     Windows x64",caption,MUTED,DT_CENTER);
+    lettering(dc,(RECT){0,510,RAIL,540},L"Beta v0.1 r16     ·     Windows x64",caption,MUTED,DT_CENTER);
 
     const wchar_t *steps[]={L"Destino",L"Arquivos",L"Instalação"};
     const int x[]={LEFT+8,LEFT+208,RIGHT-96};

@@ -33,10 +33,10 @@ jobs:
           import hashlib, os, pathlib, subprocess, urllib.request
           root = pathlib.Path(os.environ['RUNNER_TEMP'])
           package = root / 'nightmare.exe'
-          base = 'https://s3.viralshortsai.com.br/sotn-nightmare/0.1.0-local20/'
-          url = base + 'SOTN-Nightmare-0.1.0-local20-windows-setup.exe'
+          base = 'https://s3.viralshortsai.com.br/sotn-nightmare/0.1.16/'
+          url = base + 'SOTN-Nightmare-0.1.16-windows-setup.exe'
           urllib.request.urlretrieve(url, package)
-          assert hashlib.sha256(package.read_bytes()).hexdigest() == '18cd5606e422d67941f414d5016defafcc5d918243e9c0388a974b7e75452621'
+          assert hashlib.sha256(package.read_bytes()).hexdigest() == '919f3562a031affd852ebaaf5bb9db932b8e6e12019f76038fe3d8242dcd25f3'
           dest = root / 'Jogos com espaço'
           subprocess.run([str(package), '--sem-gui', '--sim', '--destino', str(dest)], check=True, timeout=120)
           # Reinstall over the same directory and check that player data survives.
@@ -49,6 +49,12 @@ jobs:
           assert report.read_text().strip() == 'missing PS1 Saturn PSP'
           test = pathlib.Path('installer/nightmare/tests/windows_smoke.py').absolute()
           subprocess.run([str(dest / 'python/python.exe'), '-I', '-B', '-X', 'utf8', str(test)], cwd=dest, check=True, timeout=120)
+      - name: Upgrade a disposable copy from the signed channel
+        shell: python
+        run: |
+          import os, pathlib, subprocess, sys
+          dest = pathlib.Path(os.environ["RUNNER_TEMP"]) / "Jogos com espaço"
+          subprocess.run([sys.executable, "installer/nightmare/tests/desktop_upgrade.py", str(dest)], check=True)
       - name: Test offline retry and package integrity
         env:
           NIGHTMARE_PREVIEW: ${{ inputs.preview_only && 'yes' || '' }}

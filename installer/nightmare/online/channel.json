@@ -1,0 +1,28 @@
+{
+  "release": {
+    "product": "sotn-online-nightmare",
+    "format": 1,
+    "version": "0.1.16",
+    "channel": "stable",
+    "packages": {
+      "windows": {
+        "sha256": "0eef216b0711bf986c3df8cae777fe8e3445b36de3f1c966cdf22f302dfcebd2",
+        "size": 86467311
+      },
+      "linux": {
+        "sha256": "61186d9c2700d1007dc18d67ec9800a5a89992dce9a12f716683e1a056a0e74c",
+        "size": 158070091
+      },
+      "macos": {
+        "sha256": "19a322940d62d6aecebb2fabf858304ddd10ccb724a5fd15c18a543737718318",
+        "size": 121790329
+      }
+    },
+    "notes": [
+      "O menu avisa quando há uma nova versão.",
+      "Escolha quando atualizar ou pule uma versão.",
+      "As atualizações mantêm seus castelos e discos."
+    ]
+  },
+  "signature": "IWBQcEjH02pRgE1Km1pyaBrDPA1y5396l0PRNIk5gcLCZX0ENpHA8b4xf7s0urY25Sjbd9QdTF/kluGf8rr+CA=="
+}

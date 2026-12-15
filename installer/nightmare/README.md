@@ -7,6 +7,8 @@ e `python/`, mantendo os saves e os discos de `data/`.
 
 | Arquivo | Para quê |
 |---|---|
+| `tests/desktop_upgrade.py` | Testa o canal assinado, a troca do programa e o pedido de reinício numa cópia descartável. |
+| `tests/test_channel.py` | Testa o aviso, a integridade do pacote e a preservação de dados sem conexão. |
 | `nightmare_pad.c` | Adaptador USB do controle 3537:1040 no Mac, compilado na preparação do pacote. |
 | `tests/windows_smoke.py` | Instalação e execução do Python, núcleo e Node no Windows do GitHub Actions com dados sintéticos. |
 | `tests/test_download.py` | Confirmação do Drive, retomada pela VPS, verificação de SHA-256 e importação manual. |
@@ -103,7 +105,7 @@ No `scripts/release.py`, envie como assets do release o zip, o inicializador da 
 ## Instalação pelo GitHub no Windows
 
 O [README do projeto](../../README.md#instalação) aponta para o assistente `Nightmare-Windows.exe`.
-Na r15.1, escolha a pasta e clique em **Avançar**. A **Instalação automática** já vem selecionada.
+Na r16, escolha a pasta e clique em **Avançar**. A **Instalação automática** já vem selecionada.
 Clique em **Baixar e instalar** para buscar os discos que faltam no Google Drive. Se uma transferência
 falhar, o instalador tenta continuar pela VPS e confere o SHA-256 do arquivo completo.
 

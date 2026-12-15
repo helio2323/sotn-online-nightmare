@@ -53,9 +53,9 @@ def package(folder, system):
     matches = []
     for line in (folder / "SHA256SUMS.txt").read_text().splitlines():
         digest, name = line.split()
-        if not re.fullmatch(r"SOTN-Nightmare-[A-Za-z0-9._-]+-(linux\.zip|macos\.zip|windows-setup\.exe)", name):
+        if not re.fullmatch(r"SOTN-Nightmare-[A-Za-z0-9._-]+-(linux\.zip|macos\.zip|windows\.zip|windows-setup\.exe)", name):
             raise ValueError(name)
-        if "-" + system in name:
+        if name.endswith("-windows-setup.exe" if system == "windows" else f"-{system}.zip"):
             file = folder / name
             with file.open("rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
