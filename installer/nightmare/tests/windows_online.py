@@ -8,8 +8,8 @@ import subprocess
 import time
 import urllib.request
 
-URL = "https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r9/Nightmare-Windows.exe"
-SHA256 = "72a3e6693c0b3df8a86c4010d15646a5e1ba0b3519501e934e902b0e0c3a594d"
+URL = "https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r10/Nightmare-Windows.exe"
+SHA256 = "4a602f6fcaf87526361259f42589f2e96a846ea2f7d660dc68bf8a9af1107344"
 
 
 def check():
@@ -49,6 +49,13 @@ def check():
             ui.SendMessageW(edit, 0x000C, 0, ctypes.c_wchar_p(str(dest)))  # WM_SETTEXT
             assert text(edit) == str(dest)
             ui.SendMessageW(button, 0x00F5, 0, 0)  # BM_CLICK
+            assert text(label).startswith("Para baixar da VPS") and not dest.exists()
+            print("PASS no silent fallback on empty key", flush=True)
+            local = ui.GetDlgItem(window, 5)
+            key = ui.GetDlgItem(window, 4)
+            ui.SendMessageW(local, 0x00F5, 0, 0)
+            assert not ui.IsWindowEnabled(key)
+            ui.SendMessageW(button, 0x00F5, 0, 0)
             previous = 0
             while time.monotonic() < end:
                 time.sleep(.2)
@@ -64,7 +71,9 @@ def check():
             assert 0 < previous < 100 and text(button) == "Tentar novamente"
             assert text(label).startswith("Faltam PS1 Saturn PSP.")
             assert (dest / "data/nightmare-setup.txt").read_text().strip() == "missing PS1 Saturn PSP"
-            key = ui.GetDlgItem(window, 4)
+            cache, = Path(os.environ["TEMP"]).glob("Nightmare-*/setup.exe")
+            cache_time = cache.stat().st_mtime_ns
+            ui.SendMessageW(local, 0x00F5, 0, 0)
             assert key and ui.IsWindowEnabled(key)
             ui.SendMessageW(key, 0x000C, 0, ctypes.c_wchar_p("0" * 32))
             ui.SendMessageW(button, 0x00F5, 0, 0)
@@ -76,6 +85,18 @@ def check():
             print("Win32 retry", text(label), flush=True)
             assert text(label).startswith("Backup não encontrado.")
             assert ui.SendMessageW(bar, 0x0408, 0, 0) < 100
+            assert cache.stat().st_mtime_ns == cache_time
+            print("PASS retry reused verified package", flush=True)
+            with cache.open("r+b") as stream:
+                stream.write(b"XX")
+            ui.SendMessageW(local, 0x00F5, 0, 0)
+            ui.SendMessageW(button, 0x00F5, 0, 0)
+            while not ui.IsWindowEnabled(button):
+                if time.monotonic() >= end:
+                    raise TimeoutError(text(label))
+                time.sleep(.2)
+            assert text(label).startswith("Arquivo incompleto") and not cache.exists(), text(label)
+            print("PASS tampered cache refused and deleted", flush=True)
             ui.PostMessageW(window, 0x0010, 0, 0)  # WM_CLOSE
             assert proc.wait(timeout=10) == 0
         finally:
