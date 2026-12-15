@@ -53,6 +53,32 @@ class DownloadTests(unittest.TestCase):
         filename = request.full_url.removeprefix(download.BASE)
         return Response(request, self.files[filename])
 
+    def test_drive_dropped_files_mixed_with_local_folders(self):
+        imports = self.root / "Importar"
+        imports.mkdir()
+        downloads = self.root / "Downloads"
+        downloads.mkdir()
+        (imports / "saturn (1).BIN").write_bytes(self.files["Saturn.bin"])
+        (downloads / "jogo.bin").write_bytes(self.files["PS1.bin"])
+        dropped = self.root / "Em outra pasta.ISO"
+        dropped.write_bytes(self.files["PSP.iso"])
+        with patch.dict(os.environ, NIGHTMARE_SOURCE="drive", NIGHTMARE_INPUT_PSP=str(dropped)):
+            self.assertEqual(setup.run(), "ready")
+        self.assertEqual(dropped.read_bytes(), self.files["PSP.iso"])
+        self.get.assert_not_called()
+        self.build.assert_called_once()
+
+    def test_drive_disappeared_or_modified_after_preview(self):
+        inputs = {"NIGHTMARE_INPUT_" + Path(f).stem.upper(): str(self.root / f) for f in self.files}
+        for name, body in self.files.items():
+            (self.root / name).write_bytes(body)
+        (self.root / "PS1.bin").unlink()
+        (self.root / "PSP.iso").write_bytes(b"00000")
+        with patch.dict(os.environ, NIGHTMARE_SOURCE="drive", **inputs):
+            self.assertEqual(setup.run(), "missing PS1 PSP")
+        self.get.assert_not_called()
+        self.build.assert_not_called()
+
     def test_clean_and_resume_interrupted_transfer(self):
         def first(request, **kwargs):
             if request.full_url.endswith("Saturn.bin"):

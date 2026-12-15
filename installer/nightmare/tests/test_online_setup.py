@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from online.build import build
+from online.build import build, DRIVE, render
 
 
 class OnlineSetup(unittest.TestCase):
@@ -22,6 +22,16 @@ class OnlineSetup(unittest.TestCase):
             package.write_bytes(raw)
             lines.append(f"{hashlib.sha256(raw).hexdigest()}  {package.name}")
         (self.folder / "SHA256SUMS.txt").write_text("\n".join(lines))
+
+    def test_windows_drive_links_and_slot_order(self):
+        src = render("windows.c", {})
+        self.assertNotIn("@DRIVE_DISCS@", src)
+        self.assertNotIn("@WINDOWS_DISCS@", src)
+        self.assertEqual(list(DRIVE), ["PS1", "Saturn", "PSP"])
+        self.assertEqual(len({url for _, url in DRIVE.values()}), 3)
+        for slot, (_, url) in DRIVE.items():
+            self.assertIn('L"' + url + '"', src)
+            self.assertIn('L"NIGHTMARE_INPUT_' + slot.upper() + '"', src)
 
     def test_refuse_http(self):
         with self.assertRaises(ValueError):

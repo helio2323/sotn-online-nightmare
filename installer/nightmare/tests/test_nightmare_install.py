@@ -209,6 +209,29 @@ class TestPacote(Base):
 
 
 class TestInstalacao(Base):
+    def test_importar_antes_da_instalacao(self):
+        pasta = self.destino / "Importar"
+        pasta.mkdir(parents=True)
+        disco = pasta / "original.bin"
+        disco.write_bytes(b"arquivo para o instalador")
+        self.instalar(self.pacote("1.0.0"))
+        self.assertEqual(disco.read_bytes(), b"arquivo para o instalador")
+
+    def test_importar_nao_permite_pasta_de_outro_produto(self):
+        (self.destino / "Importar").mkdir(parents=True)
+        (self.destino / "arquivo-pessoal.txt").touch()
+        with self.assertRaises(ni.ErroInstalacao):
+            ni.examinar_destino(self.destino)
+
+    def test_importar_recusa_link_simbolico(self):
+        self.destino.mkdir(parents=True)
+        try:
+            (self.destino / "Importar").symlink_to(self.tmp, target_is_directory=True)
+        except OSError:
+            self.skipTest("links simbólicos indisponíveis")
+        with self.assertRaises(ni.ErroInstalacao):
+            ni.examinar_destino(self.destino)
+
     def test_instalacao_nova(self):
         p = self.pacote("1.0.0")
         r = self.instalar(p)
