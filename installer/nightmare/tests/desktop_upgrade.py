@@ -46,8 +46,10 @@ def run(source):
         save.write_bytes(b"keep")
         marker = base / MARKER
         original = json.loads((source / MARKER).read_bytes())
-        assert original["versao"] == json.loads(CHANNEL.read_bytes())["release"]["version"]
-        marker.write_text(json.dumps(dict(original, versao="0.1.15")), encoding="utf8")
+        release = json.loads(CHANNEL.read_bytes())["release"]
+        source_version = original["versao"]
+        assert tuple(map(int, source_version.split("."))) < tuple(map(int, release["version"].split(".")))
+        marker.write_bytes((source / MARKER).read_bytes())
         # Record the relaunch request instead of opening an interactive game in CI.
         installer = base / "app/installer/nightmare/nightmare_install.py"
         with installer.open("a", encoding="utf8") as out:
@@ -62,8 +64,12 @@ def run(source):
         print((data / "nightmare-update.log").read_text(errors="replace")[-800:])
         assert (base / "restarted").exists()
         assert not (data / "nightmare-update-failed.txt").exists()
-        assert installer.read_bytes() == (source / "app/installer/nightmare/nightmare_install.py").read_bytes()
-        assert json.loads(marker.read_bytes())["versao"] == original["versao"]
+        assert b"(destino / 'restarted').touch()" not in installer.read_bytes()
+        updated = json.loads(marker.read_bytes())
+        assert updated["versao_anterior"] == source_version
+        assert updated["versao"] == release["version"]
+        assert updated["pacote_sha256"] == release["packages"][original["plataforma"]]["sha256"]
+        print(f"PASS real upgrade {source_version} -> {updated['versao']}")
         assert save.read_bytes() == b"keep" and not (data / "nightmare-setup.txt").exists()
         print("PASS runtime swap, relaunch request, player data intact, no disc setup")
         time.sleep(1)  # allow Windows to release the temporary interpreter

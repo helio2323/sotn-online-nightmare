@@ -56,6 +56,21 @@ class TestChannel(Base):
             with self.assertRaises(OSError):
                 feed.prepare(self.destino, fetch.return_value, None)
 
+    def test_menu_confirms_only_first_session_after_upgrade(self):
+        settings = {}
+        fresh = feed.Checker(self.destino, settings)
+        self.assertEqual(fresh.menu_note(), "Nightmare 0.1.15")
+        self.assertNotIn("nightmare_seen_version", settings)
+        self.instalar(self.pacote("0.1.16"))
+        first = feed.Checker(self.destino, settings)
+        self.assertEqual(first.menu_note(), "Atualizado · 0.1.16")
+        self.assertEqual(first.menu_note(), "Atualizado · 0.1.16")
+        again = feed.Checker(self.destino, settings)
+        self.assertEqual(again.menu_note(), "Nightmare 0.1.16")
+        self.instalar(self.pacote("0.1.17"))
+        current = feed.Checker(self.destino, settings)
+        self.assertEqual(current.menu_note(), "Atualizado · 0.1.17")
+
     def test_corruption(self):
         for body in (b"a", b"abcde", b"xyz", b"abc"):
             response = io.BytesIO(body)

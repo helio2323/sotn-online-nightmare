@@ -2303,8 +2303,7 @@ class Launcher:
         while True:
             note = f"Version {self.updates.result.name} is out" if self.updates.result else ""
             if nightmare:
-                note = (f"Nova versão {self.updates.result.name}" if self.updates.result else
-                        f"Nightmare {self.updates.mine or 'Beta'}")
+                note = self.updates.menu_note()
             choice = home(self.menus, items, self.home_about, VERSION, note=note, interrupt=found, default=default_name(self.settings))
             if isinstance(choice, tuple) and choice[0] == "link":
                 paths.open_url(choice[1])

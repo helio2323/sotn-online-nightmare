@@ -30,9 +30,11 @@ A r16 usa `beta-v0.1-r16/` para os assistentes e `0.1.16/` para os três ZIPs e 
 
 ### Canal estável do jogo instalado
 
+Os instaladores r16 continuam disponíveis. A primeira atualização pelo jogo, 0.1.17, usa os ZIPs de `0.1.17/`. Para publicar somente uma atualização do jogo, envie os ZIPs das três plataformas e o arquivo de somas. A versão dos assistentes pode continuar a mesma.
+
 1. Escolha um número crescente com três componentes, como `0.1.17`. Crie uma pasta com esse nome, os quatro pacotes e as somas. Publique em um caminho novo e confira os downloads antes de anunciar a versão.
 2. Assine com a chave Ed25519 do projeto, guardada fora do repositório e do servidor público. Mantenha uma cópia de segurança privada. Use até três notas curtas.
-3. Envie o canal assinado para a branch de teste, execute o fluxo Windows e teste uma cópia no Mac. O teste simula a versão anterior no registro da cópia, usa o pacote real e registra o pedido de reinício sem abrir o jogo.
+3. Envie o canal assinado para a branch de teste, execute o fluxo Windows e teste uma cópia no Mac. Use uma instalação com versão inferior à do canal. O teste copia o programa e o registro originais, baixa o pacote real, confere a nova versão e registra o pedido de reinício sem abrir o jogo.
 4. Publique `channel.json` em `main` somente após essas verificações. O launcher consulta esse arquivo ao iniciar e, enquanto aguarda no menu, a cada 15 minutos. Uma correção já publicada exige uma versão superior.
 
 ```sh

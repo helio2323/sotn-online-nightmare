@@ -37,12 +37,16 @@ def canonical(data):
     return json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
 
 
-def installed(root):
+def _installation(root):
     data = json.loads((root / "nightmare-install.json").read_bytes())
     if data["produto"] != PRODUCT or data["plataforma"] != SYSTEMS[sys.platform]:
         raise ValueError("Instalação incompatível")
     version(data["versao"])
-    return data["versao"]
+    return data
+
+
+def installed(root):
+    return _installation(root)["versao"]
 
 
 @dataclass(frozen=True)
@@ -115,10 +119,25 @@ class Checker:
         self.root, self.settings = root, settings
         self.result, self.next_check = None, 0
         self.busy = threading.Lock()
+        self.just_updated = False
         try:
-            self.mine = installed(root)
+            info = _installation(root)
+            self.mine = info["versao"]
+            previous = info.get("versao_anterior")
+            self.just_updated = bool(previous and previous != self.mine and
+                                     settings.get("nightmare_seen_version") != self.mine)
         except (KeyError, ValueError, OSError, TypeError):
             self.mine = None
+
+    def menu_note(self):
+        if self.result:
+            return f"Nova versão {self.result.name}"
+        if self.just_updated:
+            # The launcher persists settings on exit. Keep the confirmation
+            # visible throughout the first session after a successful swap.
+            self.settings["nightmare_seen_version"] = self.mine
+            return f"Atualizado · {self.mine}"
+        return f"Nightmare {self.mine or 'Beta'}"
 
     def start(self):
         if (not self.mine or time.monotonic() < self.next_check or

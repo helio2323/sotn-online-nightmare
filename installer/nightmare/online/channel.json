@@ -2,27 +2,27 @@
   "release": {
     "product": "sotn-online-nightmare",
     "format": 1,
-    "version": "0.1.16",
+    "version": "0.1.17",
     "channel": "stable",
     "packages": {
       "windows": {
-        "sha256": "0eef216b0711bf986c3df8cae777fe8e3445b36de3f1c966cdf22f302dfcebd2",
-        "size": 86467311
+        "sha256": "6f40e787906a533b876427aa2b703560336191f80d9301f3972390f839012f51",
+        "size": 86467542
       },
       "linux": {
-        "sha256": "61186d9c2700d1007dc18d67ec9800a5a89992dce9a12f716683e1a056a0e74c",
-        "size": 158070091
+        "sha256": "20ca27b874fc481f416a725660ab17f9f60ce6811edf9d2ef6c19e9f4cfca4ec",
+        "size": 158070324
       },
       "macos": {
-        "sha256": "19a322940d62d6aecebb2fabf858304ddd10ccb724a5fd15c18a543737718318",
-        "size": 121790329
+        "sha256": "8901cc47112a35a4613aa716b3cb1de35d1a2b3bdf1355e1ae43bdb2c08667b9",
+        "size": 121790560
       }
     },
     "notes": [
-      "O menu avisa quando há uma nova versão.",
-      "Escolha quando atualizar ou pule uma versão.",
-      "As atualizações mantêm seus castelos e discos."
+      "Teste de atualização pelo jogo.",
+      "Ao reiniciar, confira a nova versão no rodapé do menu.",
+      "A jogabilidade continua igual."
     ]
   },
-  "signature": "IWBQcEjH02pRgE1Km1pyaBrDPA1y5396l0PRNIk5gcLCZX0ENpHA8b4xf7s0urY25Sjbd9QdTF/kluGf8rr+CA=="
+  "signature": "Gy2D51HzJUR5MXtMoiCMFavG7d+5+8PkSvWkpFRA3o5aBuR7uxxILf0EQ7rKLiRFWXodrXWRaxN2rF+k8Iu4Cg=="
 }

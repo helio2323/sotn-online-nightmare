@@ -20,6 +20,8 @@ O instalador baixa o pacote pela internet e confere o SHA-256 antes de executá-
 
 ### Atualizar pelo jogo
 
+**Jogo 0.1.17 · Instalador r16.** Na primeira abertura após a atualização, o rodapé do menu mostra **Atualizado · 0.1.17**. Nas próximas, mostra **Nightmare 0.1.17**. Esta atualização mantém a jogabilidade e os discos da versão anterior.
+
 **Se você já joga na r15.1 ou anterior**, termine a instalação em andamento, feche o jogo e instale a r16 uma vez na mesma pasta. Mantenha a instalação e os saves.
 
 A partir da **0.1.16**, o próprio Nightmare verifica a versão ao abrir. O aviso aparece no menu principal e mostra a versão, o tamanho do download e as novidades. O jogo volta a consultar o canal a cada 15 minutos no menu. Você pode continuar jogando se estiver sem conexão.
