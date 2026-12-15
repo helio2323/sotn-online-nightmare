@@ -9,7 +9,7 @@ e `python/`, mantendo os saves e os discos de `data/`.
 |---|---|
 | `nightmare_pad.c` | Adaptador USB do controle 3537:1040 no Mac, compilado na preparação do pacote. |
 | `tests/windows_smoke.py` | Instalação e execução do Python, núcleo e Node no Windows do GitHub Actions com dados sintéticos. |
-| `tests/test_download.py` | Retomada por HTTP, integridade SHA-256 e reaproveitamento de dados após falhas. |
+| `tests/test_download.py` | Confirmação do Drive, retomada pela VPS, verificação de SHA-256 e importação manual. |
 | `tests/windows_online.py` | Abre o assistente publicado em uma pasta vazia no Windows e verifica a montagem e o atalho. |
 | `tests/windows_play.py` | Cria um castelo com dois jogadores simulados e confere a movimentação após pular o prólogo. |
 | `tests/test_progress.py` | Progresso monotônico, respostas parciais e erros de gravação. |
@@ -103,10 +103,14 @@ No `scripts/release.py`, envie como assets do release o zip, o inicializador da 
 ## Instalação pelo GitHub no Windows
 
 O [README do projeto](../../README.md#instalação) aponta para o assistente `Nightmare-Windows.exe`.
-Na r13, escolha a pasta e clique em **Avançar**. A segunda tela permite baixar cada arquivo
-pelo Drive, abrir a pasta Importar ou arrastar os arquivos para a janela. Depois da validação,
-clique em **Instalar**. A alternativa **Usar download automático pelo servidor (VPS)** busca
-os discos restantes no MinIO. Em caso de falha, confira o botão **Ver registro**.
+Na r15.1, escolha a pasta e clique em **Avançar**. A **Instalação automática** já vem selecionada.
+Clique em **Baixar e instalar** para buscar os discos que faltam no Google Drive. Se uma transferência
+falhar, o instalador tenta continuar pela VPS e confere o SHA-256 do arquivo completo.
+
+Na **Instalação manual**, use **Baixar no Drive**. Deixe os arquivos em Downloads, arraste-os
+para a janela ou use **Abrir pasta Importar**. O botão **Instalar** é liberado quando os três
+arquivos estiverem válidos. O programa e a ferramenta de montagem precisam de internet nos dois modos.
+Em caso de erro, use **Ver registro**.
 
 ## Instalação alternativa com o pacote local
 
@@ -145,10 +149,12 @@ ponta; o `.iss` e os BOMs. A suíte de downloads usa Python 3.11 ou superior.
 ## Teste integrado no Windows
 
 Execute o [workflow Nightmare Windows smoke test](../../.github/workflows/nightmare-windows.yml)
-manualmente para incluir os downloads reais. O teste abre o executável da página pública,
-verifica o SHA-256, simula as cópias em Downloads e Importar e testa a troca de um arquivo inválido. Quando **Jogar agora**
-aparece, o teste roda o jogo com o Python instalado, vídeo e áudio simulados. A movimentação
-dos dois jogadores é local. Uma partida pela internet exige um teste separado.
+manualmente para fazer uma instalação limpa, com download real dos discos. Use `manual_import`
+para simular arquivos já baixados e conferir se o instalador recusa uma ISO incorreta, detecta a
+substituição e libera a instalação. Use `preview_only` para capturar as telas sem montar o jogo.
+Os testes completos conferem os hashes, a criação do atalho e o botão **Jogar agora**. Depois,
+o Python instalado abre um castelo novo, com vídeo e áudio simulados. A movimentação dos dois
+jogadores é local. Uma partida pela internet exige um teste separado.
 
 ## Limites
 
