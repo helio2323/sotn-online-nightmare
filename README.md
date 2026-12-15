@@ -111,7 +111,9 @@ Encostar no corpo de um inimigo das cinco alas tira HP. Cada chefe volta uma vez
 
 ## Estado da beta
 
-A campanha foi testada por trechos, com sessões locais para até três jogadores. Parte dos testes cooperativos usa vida elevada para conferir as recompensas. Ainda faltam uma campanha completa pela internet e validação em um PC Windows nativo. Ao relatar uma falha, inclua a versão, o sistema, a sala e o número de jogadores.
+A campanha foi testada por trechos, com sessões locais para até três jogadores. Parte dos testes cooperativos usa vida elevada para conferir as recompensas. O [teste automatizado da r12 no Windows Server 2022](https://github.com/helio2323/sotn-online-nightmare/actions/runs/49623042172) instalou o jogo em uma pasta vazia, conferiu o atalho e o Ultimate 1.5 e iniciou um castelo Nightmare. Dois jogadores simulados pularam o prólogo e se moveram na Entrada.
+
+Ainda faltam uma campanha completa pela internet e a validação com controles físicos no Windows 10 ou 11. Ao relatar uma falha, inclua a versão, o sistema, a sala e o número de jogadores.
 
 ## Projeto e créditos
 
