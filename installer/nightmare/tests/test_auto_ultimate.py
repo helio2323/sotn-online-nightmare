@@ -107,6 +107,37 @@ class AutoUltimate(unittest.TestCase):
             self.assertEqual(setup.run(), "missing PS1 Saturn PSP")
             self.assertTrue(setup.pending())
 
+    def test_restore_only_missing_disc(self):
+        (self.downloads / "ps1.bin").write_bytes(self.inputs["PS1"])
+        (self.downloads / "saturn.bin").write_bytes(self.inputs["Saturn"])
+
+        def restore(code, missing, tmp, found, progress):
+            self.assertNotIn("NIGHTMARE_RESTORE_KEY", os.environ)
+            self.assertEqual(code, "a" * 32)
+            self.assertEqual(missing, ["PSP"])
+            self.assertEqual(set(found), {"Saturn", "PS1"})
+            found["PSP"] = tmp / "PSP.iso"
+            found["PSP"].write_bytes(self.inputs["PSP"])
+
+        with patch.dict(os.environ, NIGHTMARE_RESTORE_KEY="A" * 32), \
+                patch.object(setup, "restore", side_effect=restore), patch.object(setup, "build") as build, \
+                patch.object(setup.shutil, "disk_usage") as usage:
+            usage.return_value.free = 6000000000
+            self.assertEqual(setup.run(), "ready")
+            build.assert_called_once()
+            self.assertEqual(set(build.call_args.args[1]), set(self.inputs))
+
+    def test_invalid_key_never_downloads_or_builds(self):
+        with patch.dict(os.environ, NIGHTMARE_RESTORE_KEY="not-a-code"), \
+                patch.object(setup.subprocess, "Popen") as popen, patch.object(setup, "build") as build, \
+                patch.object(setup.shutil, "disk_usage") as usage:
+            usage.return_value.free = 6000000000
+            self.assertEqual(setup.run(), "key")
+            popen.assert_not_called()
+            build.assert_not_called()
+            self.assertNotIn("not-a-code", (paths.data_dir() / "nightmare-setup.log").read_text())
+            self.assertTrue(setup.pending())
+
     def test_keep_malformed_settings(self):
         f = paths.data_dir() / "settings.json"
         f.write_text("{bad")
