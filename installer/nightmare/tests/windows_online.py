@@ -7,8 +7,8 @@ import subprocess
 import time
 import urllib.request
 
-URL = "https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r6/Nightmare-Windows.exe"
-SHA256 = "059c0bed9270c85c81520e6dcde298174b6a73353a6ccd882377b81cd70d48af"
+URL = "https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r7/Nightmare-Windows.exe"
+SHA256 = "80ed1a50c895f0ba6e3f52454442ad42dd606c2255c3f8b9f172aec4f156341e"
 
 
 def check():

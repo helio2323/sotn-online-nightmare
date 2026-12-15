@@ -2,21 +2,21 @@
 
 **Cinco novas áreas separam a Biblioteca da escada de Richter.** Em Nightmare Edition, o livreiro vende a chave para o Jardim das Cinzas. Para abrir as portas azuis, você precisa encontrar a Jardineira Cega e recuperar a Joia da Abertura. As próximas relíquias também estão nas mãos dos chefes.
 
-[**Baixar a Beta v0.1**](https://vmi2988659.contaboserver.net/nightmare/) · [Explorar o atlas](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1/Atlas-Jogavel.html) · [Ver o bestiário](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1/Bestiario-Nightmare.html) · [Simular a jornada](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1/Jornada-Nightmare.html)
+[**Baixar a Beta v0.1**](https://vmi2988659.contaboserver.net/nightmare/) · [Explorar o atlas](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1/Atlas-Jogavel.html) · [Ver o bestiário](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r7/Bestiario-Nightmare.html) · [Simular a jornada](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1/Jornada-Nightmare.html)
 
 ![Arte de abertura da Nightmare Edition](launcher/assets/nightmare/eclipse.png)
 
 ## Instalação
 
-Os instaladores da revisão 6 incluem o ícone da lua vermelha e permitem criar um atalho **Nightmare Edition** na Mesa ou na área de trabalho. No Linux, o arquivo baixado é um script. O ambiente gráfico escolhe o ícone desse tipo de arquivo.
+Os instaladores da revisão 7 incluem o ícone da lua vermelha e permitem criar um atalho **Nightmare Edition** na Mesa ou na área de trabalho. No Linux, o arquivo baixado é um script. O ambiente gráfico escolhe o ícone desse tipo de arquivo.
 
 | Sistema | Instalador interativo | Como abrir |
 | --- | --- | --- |
-| Windows 10 ou 11 x64 | [Nightmare-Windows.exe](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r6/Nightmare-Windows.exe) | Abra o executável e escolha a pasta. |
-| macOS 13 ou posterior · Apple Silicon | [Nightmare-Mac.zip](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r6/Nightmare-Mac.zip) | Descompacte e abra **Instalar Nightmare**. |
-| Linux x64 | [Nightmare-Linux.sh](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r6/Nightmare-Linux.sh) | Na pasta do arquivo, execute `sh Nightmare-Linux.sh`. Com Zenity há uma janela. Sem ele, use o terminal. |
+| Windows 10 ou 11 x64 | [Nightmare-Windows.exe](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r7/Nightmare-Windows.exe) | Abra o executável e escolha a pasta. |
+| macOS 13 ou posterior · Apple Silicon | [Nightmare-Mac.zip](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r7/Nightmare-Mac.zip) | Descompacte e abra **Instalar Nightmare**. |
+| Linux x64 | [Nightmare-Linux.sh](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r7/Nightmare-Linux.sh) | Na pasta do arquivo, execute `sh Nightmare-Linux.sh`. Com Zenity há uma janela. Sem ele, use o terminal. |
 
-O instalador baixa o pacote pela internet e confere o SHA-256 antes de executá-lo. Em uma atualização, feche o jogo e selecione a pasta anterior do **Nightmare**. Os saves ficam em `data/`. Mantenha uma cópia de segurança durante a beta. Os instaladores ainda não têm assinatura comercial. [Conferir os hashes dos instaladores](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r6/SHA256SUMS.txt).
+O instalador baixa o pacote pela internet e confere o SHA-256 antes de executá-lo. Em uma atualização, feche o jogo e selecione a pasta anterior do **Nightmare**. Os saves ficam em `data/`. Mantenha uma cópia de segurança durante a beta. Os instaladores ainda não têm assinatura comercial. [Conferir os hashes dos instaladores](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r7/SHA256SUMS.txt).
 
 ### Preparar o Ultimate 1.5 para jogar online
 
@@ -38,7 +38,7 @@ Também aceitamos ZIP sem senha. Em **Downloads**, use nomes de ZIP que contenha
 
 ### Como acompanhar a preparação
 
-A primeira montagem pode levar vários minutos. A revisão 6 mostra o progresso total estimado, a etapa e o tempo decorrido no launcher. No Windows, o instalador online também acompanha a montagem. A conversão de sons e músicas pode demorar mesmo sem mudança de percentual.
+A primeira montagem pode levar vários minutos. A revisão 7 mostra o progresso total estimado, a etapa e o tempo decorrido no launcher. No Windows, o instalador online também acompanha a montagem. A conversão de sons e músicas pode demorar mesmo sem mudança de percentual.
 
 Abra `data/nightmare-setup.log` na pasta escolhida para instalar. Cada tentativa registra o horário, as etapas, o espaço livre e o resultado. As linhas “aguardando atualização” indicam que o monitor continua ativo. Uma nova contagem ou etapa confirma avanço da montagem. Ao final, procure `resultado=ready`. Se houver falha, guarde as últimas 15 linhas antes de tentar de novo. Revise os caminhos pessoais antes de compartilhar o trecho.
 
@@ -57,7 +57,7 @@ O aplicativo ainda não tem assinatura Developer ID nem notarização da Apple. 
 3. Para jogar online, usem a mesma versão, o mesmo preset e a mesma edição. A chave de 500 de ouro vale para o grupo inteiro.
 4. Na Biblioteca, compre **Chave Jardim**. Saia da loja e vá à estante à direita do livreiro. Reúna o grupo na sala e peça a quem controla a sala para segurar **↑** no arco verde.
 
-Partidas anteriores conservam as regras com que foram criadas. A Beta v0.1 corresponde à compilação interna `0.1.0-local13`. Os guias da compilação 9 continuam válidos para a campanha.
+Partidas anteriores conservam as regras com que foram criadas. A Beta v0.1 corresponde à compilação interna `0.1.0-local14`. Os guias da compilação 9 continuam válidos para a campanha.
 
 ## As novas áreas da Nightmare Edition
 
@@ -83,9 +83,9 @@ Nas correntes, toque **↑** ou **↓** para chamar o elevador. É possível rec
 
 Há patrulhas diferentes e reforços nas arenas conforme o grupo. A esfera que controla Richter conserva os valores originais. O bestiário permite comparar os atributos, assistir aos ataques em câmera lenta e examinar os sprites de 15 inimigos e 5 chefes nos dois castelos.
 
-### Teste da revisão 7
+### Novidades da revisão 7
 
-Esta revisão tem [instalador de teste para Windows x64](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r7-teste/Nightmare-Windows.exe) e [instalador de teste para Mac Apple Silicon](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r7-teste/Nightmare-Mac.zip). Os links da abertura continuam na revisão 6. Todos na sala devem usar a mesma revisão. Quem já preparou o Ultimate 1.5 pode atualizar na mesma pasta.
+Todos na sala devem usar a revisão 7. Quem já preparou o Ultimate 1.5 pode atualizar na mesma pasta.
 
 Encostar no corpo de um inimigo das cinco alas agora tira HP. Cada chefe volta uma vez com dois terços da vida inicial do grupo. A primeira queda dá tempo para se reposicionar. A recompensa chega após a segunda derrota. Veja [as cinco transformações e como desviar](experiments/cinzas/LEIA-ME.md#contato-e-segunda-vida).
 

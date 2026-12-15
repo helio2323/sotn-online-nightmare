@@ -22,7 +22,7 @@ A opção `--shell-only` gera apenas os scripts Unix. O arquivo intermediário `
 
 ## Publicar uma versão
 
-Mantenha os pacotes completos em um caminho imutável. Publique somente os três assistentes, o arquivo de hashes e os guias na pasta indicada em `index.html`. A revisão 6 usa `beta-v0.1-r6/` para os clientes, `0.1.0-local13/` para os pacotes e `beta-v0.1/` para os guias. Cada versão nova precisa de novos links, hashes e identificação na interface.
+Mantenha os pacotes completos em um caminho imutável. Publique somente os três assistentes, o arquivo de hashes e os guias na pasta indicada em `index.html`. A revisão 7 usa `beta-v0.1-r7/` para os clientes e o bestiário, `0.1.0-local14/` para os pacotes e `beta-v0.1/` para o atlas e a jornada. Cada versão nova precisa de novos links, hashes e identificação na interface.
 
 Gere o bestiário, o atlas e a jornada como descrito em [cinzas](../../../experiments/cinzas/README.md). A capa fica em `launcher/assets/nightmare/eclipse.png`. O servidor só precisa servir arquivos estáticos por HTTPS. Não inclua imagens de discos, credenciais ou dados de jogadores.
 

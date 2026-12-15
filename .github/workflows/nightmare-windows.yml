@@ -20,10 +20,10 @@ jobs:
           import hashlib, os, pathlib, subprocess, urllib.request
           root = pathlib.Path(os.environ['RUNNER_TEMP'])
           package = root / 'nightmare.exe'
-          base = 'https://vmi2988659.contaboserver.net/nightmare/0.1.0-local13/'
-          url = base + 'SOTN-Nightmare-0.1.0-local13-windows-setup.exe'
+          base = 'https://vmi2988659.contaboserver.net/nightmare/0.1.0-local14/'
+          url = base + 'SOTN-Nightmare-0.1.0-local14-windows-setup.exe'
           urllib.request.urlretrieve(url, package)
-          assert hashlib.sha256(package.read_bytes()).hexdigest() == '745181890b7965b5a5a52de586d33ae625118f91237bc2fc122880cb7ee78f13'
+          assert hashlib.sha256(package.read_bytes()).hexdigest() == 'd6e362af443f30151d89b1409598152ab6f742f0beef4cbf32eb5bf383667ff8'
           dest = root / 'Jogos com espaço'
           subprocess.run([str(package), '--sem-gui', '--sim', '--destino', str(dest)], check=True, timeout=120)
           report = dest / 'data/nightmare-setup.txt'
