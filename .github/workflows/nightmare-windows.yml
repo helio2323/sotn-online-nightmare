@@ -20,7 +20,7 @@ jobs:
           import hashlib, os, pathlib, subprocess, urllib.request
           root = pathlib.Path(os.environ['RUNNER_TEMP'])
           package = root / 'nightmare.exe'
-          base = 'https://vmi2988659.contaboserver.net/nightmare/0.1.0-local16/'
+          base = 'https://s3.viralshortsai.com.br/sotn-nightmare/0.1.0-local16/'
           url = base + 'SOTN-Nightmare-0.1.0-local16-windows-setup.exe'
           urllib.request.urlretrieve(url, package)
           assert hashlib.sha256(package.read_bytes()).hexdigest() == '2000d06efa677e4865703fc41727b653b7f388449be3daab55d8fe54ed7c6f87'

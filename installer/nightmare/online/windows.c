@@ -13,11 +13,11 @@
 #define DONE (WM_APP+1)
 #define UPDATE (WM_APP+2)
 #define TOTAL @SIZE@
-static const wchar_t title[]=L"Nightmare Edition  /  Beta v0.1 r10";
-static HWND localDiscs, keybox, desk, win, folder, pick, action, bar, label;
+static const wchar_t title[]=L"Nightmare Edition  /  Beta v0.1 r11";
+static HWND importBtn, logBtn, desk, win, folder, pick, action, bar, label;
 static wchar_t dest[MAX_PATH];
 static BOOL busy, ready;
-static wchar_t restoreKey[33];
+static wchar_t lastInstall[MAX_PATH];
 static DWORD overallPercent;
 static FILETIME started;
 static ULONGLONG setupTime;
@@ -55,7 +55,7 @@ static BOOL shortcut(void) {
     }
     ok=SUCCEEDED(IShellLinkW_SetPath(link,script)) &&
        SUCCEEDED(IShellLinkW_SetWorkingDirectory(link,dest)) &&
-       SUCCEEDED(IShellLinkW_SetDescription(link,L"SOTN Online Nightmare • Beta v0.1 r10")) &&
+       SUCCEEDED(IShellLinkW_SetDescription(link,L"SOTN Online Nightmare • Beta v0.1 r11")) &&
        SUCCEEDED(IShellLinkW_SetIconLocation(link,icon,0)) &&
        SUCCEEDED(IPersistFile_Save(file,path,TRUE));
     if (ok) SHChangeNotify(SHCNE_UPDATEITEM,SHCNF_PATHW,path,NULL);
@@ -153,11 +153,7 @@ static DWORD WINAPI install(void *unused) {
         startup.cb=sizeof(startup);
         swprintf(cmd,1024,L"\"%ls\" --sem-gui --sim --destino \"%ls\"",cached,dest);
         result=4;
-        // Pass the optional backup secret only to setup, never as a command-line argument.
-        BOOL set=SetEnvironmentVariableW(L"NIGHTMARE_RESTORE_KEY",restoreKey[0]?restoreKey:NULL);
-        BOOL launched=(set || !restoreKey[0]) && CreateProcessW(cached,cmd,NULL,NULL,FALSE,CREATE_NO_WINDOW,NULL,cacheDir,&startup,&child);
-        SetEnvironmentVariableW(L"NIGHTMARE_RESTORE_KEY",NULL);
-        SecureZeroMemory(restoreKey,sizeof restoreKey);
+        BOOL launched=CreateProcessW(cached,cmd,NULL,NULL,FALSE,CREATE_NO_WINDOW,NULL,cacheDir,&startup,&child);
         if (launched) {
             DWORD code;
             WaitForSingleObject(child.hProcess,INFINITE);
@@ -168,7 +164,6 @@ static DWORD WINAPI install(void *unused) {
     }
 
 finish:
-    SecureZeroMemory(restoreKey,sizeof restoreKey);
     PostMessageW(win,DONE,result,0);
     return 0;
 }
@@ -211,13 +206,12 @@ static LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM w,LPARAM l) {
     if (msg==WM_CLOSE && busy) return 0;
     if (msg==WM_DESTROY) {if (!busy) discard_cache();PostQuitMessage(0);return 0;}
     if (msg==WM_COMMAND && !busy) {
-        if (LOWORD(w)==5 && !ready) {
-            BOOL local=SendMessageW(localDiscs,BM_GETCHECK,0,0)==BST_CHECKED;
-            EnableWindow(keybox,!local);
-            SetWindowTextW(keybox,L"");
-            SetWindowTextW(label,local?L"Vou procurar os discos de PS1, Saturn e PSP em Downloads, Importar e na instalação."
-                                       :L"Digite a chave do backup pessoal para baixar os discos que faltam da VPS.");
-            if (!local) SetFocus(keybox);
+        if ((LOWORD(w)==4 || LOWORD(w)==5) && *lastInstall) {
+            wchar_t path[MAX_PATH];
+            swprintf(path,MAX_PATH,L"%ls\\%ls",lastInstall,
+                     LOWORD(w)==4 ? L"Importar" : L"data\\nightmare-setup.log");
+            if ((INT_PTR)ShellExecuteW(h,L"open",path,NULL,lastInstall,SW_SHOWNORMAL)<=32)
+                SetWindowTextW(label,L"Não consegui abrir o caminho. Confira a pasta de instalação.");
             return 0;
         }
         if (LOWORD(w)==1 && !ready) {
@@ -242,21 +236,7 @@ static LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM w,LPARAM l) {
                 return 0;
             }
             while (len>3 && dest[len-1]==L'\\') dest[--len]=0;
-            int n=GetWindowTextLengthW(keybox);
-            GetWindowTextW(keybox,restoreKey,33);
-            if (!n && SendMessageW(localDiscs,BM_GETCHECK,0,0)!=BST_CHECKED) {
-                SetWindowTextW(label,L"Para baixar da VPS, digite sua chave de 32 caracteres. Se já tem os discos, marque a opção de arquivos locais.");
-                SetFocus(keybox);
-                return 0;
-            }
-            if (n && (n!=32 || wcsspn(restoreKey,L"0123456789abcdefABCDEF")!=32)) {
-                SecureZeroMemory(restoreKey,sizeof restoreKey);
-                SetWindowTextW(label,L"A chave do backup deve conter 32 caracteres de 0 a 9 ou de A a F.");
-                SetFocus(keybox);
-                return 0;
-            }
-            SetWindowTextW(keybox,L"");
-            EnableWindow(keybox,FALSE);EnableWindow(localDiscs,FALSE);
+            EnableWindow(importBtn,FALSE);EnableWindow(logBtn,FALSE);
             overallPercent=0;
             EnableWindow(desk,FALSE);busy=TRUE;
             EnableWindow(action,FALSE); EnableWindow(folder,FALSE); EnableWindow(pick,FALSE);
@@ -292,6 +272,7 @@ static LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM w,LPARAM l) {
         ready=FALSE;
         SetWindowTextW(label,notes[w<=4?w:4]);
         if (!w) {
+            wcscpy_s(lastInstall,MAX_PATH,dest);
             BOOL iconOK=SendMessageW(desk,BM_GETCHECK,0,0)!=BST_CHECKED || shortcut();
             wchar_t report[MAX_PATH];
             swprintf(report,MAX_PATH,L"%ls\\data\\nightmare-setup.txt",dest);
@@ -312,26 +293,22 @@ static LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM w,LPARAM l) {
                                            :L"Pronto para jogar. Atalho indisponível. Clique em Jogar agora.");
             else if (!strncmp(state,"missing ",8)) {
                 wchar_t msg[192];
-                swprintf(msg,192,L"Faltam%ls%ls%ls. Adicione os discos em Downloads ou desmarque arquivos locais e digite sua chave.",
+                swprintf(msg,192,L"Aplicativo instalado. Faltam%ls%ls%ls. Coloque os discos em Importar e clique em Verificar discos.",
                     strstr(state,"PS1") ? L" PS1" : L"", strstr(state,"Saturn") ? L" Saturn" : L"",
                     strstr(state,"PSP") ? L" PSP" : L"");
                 SetWindowTextW(label,msg);
-            } else if (!strcmp(state,"key"))
-                SetWindowTextW(label,L"Backup não encontrado. Confira a chave de restauração e tente novamente.");
-            else if (!strcmp(state,"download"))
-                SetWindowTextW(label,L"Falha no download ou na validação do backup. Confira sua conexão e digite a chave novamente.");
-            else if (!strcmp(state,"space"))
+            } else if (!strcmp(state,"space"))
                 SetWindowTextW(label,L"Falta espaço para o Ultimate. Libere 5 GB e tente novamente.");
             else
                 SetWindowTextW(label,L"Ultimate pendente. Confira data\\nightmare-setup.log e tente novamente.");
         }
         if (ready) discard_cache();
-        EnableWindow(localDiscs,!ready);
-        EnableWindow(keybox,!ready && SendMessageW(localDiscs,BM_GETCHECK,0,0)!=BST_CHECKED);
+        EnableWindow(importBtn,!w && !ready);
+        EnableWindow(logBtn,!w);
         EnableWindow(desk,!ready);
         EnableWindow(folder,!ready);EnableWindow(pick,!ready);EnableWindow(action,TRUE);
         SendMessageW(bar,PBM_SETPOS,ready?100:overallPercent,0);
-        SetWindowTextW(action,ready?L"Jogar agora":L"Tentar novamente");
+        SetWindowTextW(action,ready?L"Jogar agora":w?L"Tentar novamente":L"Verificar discos");
         return 0;
     }
     return DefWindowProcW(h,msg,w,l);
@@ -353,16 +330,15 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,LPWSTR args,int show) {
     if (SUCCEEDED(SHGetFolderPathW(NULL,CSIDL_LOCAL_APPDATA,NULL,0,dest)))
         wcscat_s(dest,MAX_PATH,L"\\SOTN-Nightmare");
     control(L"STATIC",L"Nightmare Edition",0,22,16,490,40,10);
-    control(L"STATIC",L"Beta v0.1 r10   •   Windows x64   •   Aplicativo de 103 MB",0,24,62,510,25,0);
+    control(L"STATIC",L"Beta v0.1 r11   •   Windows x64   •   Aplicativo de 103 MB",0,24,62,510,25,0);
     control(L"STATIC",L"Pasta de instalação",0,24,101,470,22,0);
     folder=control(L"EDIT",dest,WS_BORDER|WS_TABSTOP|ES_AUTOHSCROLL,24,128,392,27,0);
     pick=control(L"BUTTON",L"Alterar…",WS_TABSTOP,426,126,102,30,1);
-    control(L"STATIC",L"Baixar da VPS  •  Chave do backup pessoal (32 caracteres)",0,24,166,510,23,0);
-    keybox=control(L"EDIT",L"",WS_BORDER|WS_TABSTOP|ES_PASSWORD|ES_AUTOHSCROLL,24,191,504,26,4);
-    localDiscs=control(L"BUTTON",L"Usar arquivos locais em vez de baixar os discos da VPS",WS_TABSTOP|BS_AUTOCHECKBOX,24,222,505,28,5);
-    control(L"STATIC",L"Backup de PS1, Saturn e PSP de até 2,13 GB. Reserve 5 GB.",0,24,253,505,24,0);
+    control(L"STATIC",L"O aplicativo vem do MinIO. Para montar o Ultimate 1.5, deixe suas cópias de PS1, Saturn e PSP em Downloads ou Importar. Reserve 5 GB livres.",0,24,166,505,64,0);
+    importBtn=control(L"BUTTON",L"Abrir Importar",WS_TABSTOP|WS_DISABLED,24,236,170,32,4);
+    logBtn=control(L"BUTTON",L"Ver registro",WS_TABSTOP|WS_DISABLED,208,236,158,32,5);
     bar=control(PROGRESS_CLASSW,NULL,0,24,282,504,16,0);
-    label=control(L"STATIC",L"Digite sua chave para restaurar o backup ou marque a opção de arquivos locais.",0,24,306,510,48,0);
+    label=control(L"STATIC",L"O aplicativo será baixado e os discos locais serão verificados.",0,24,306,510,48,0);
     desk=control(L"BUTTON",L"Criar atalho na área de trabalho",WS_TABSTOP|BS_AUTOCHECKBOX,24,354,314,30,3);
     SendMessageW(desk,BM_SETCHECK,BST_CHECKED,0);
     action=control(L"BUTTON",L"Baixar e instalar",WS_TABSTOP|BS_DEFPUSHBUTTON,350,353,178,34,2);
