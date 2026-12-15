@@ -8,11 +8,11 @@
 
 ## Instalação
 
-A revisão 11 atualiza o instalador do Windows. Mac e Linux continuam com a revisão 8. Os instaladores incluem o ícone da lua vermelha e permitem criar um atalho **Nightmare Edition** na Mesa ou na área de trabalho. No Linux, o arquivo baixado é um script. O ambiente gráfico escolhe o ícone desse tipo de arquivo.
+A revisão 12 atualiza o instalador do Windows. Mac e Linux continuam com a revisão 8. Os instaladores incluem o ícone da lua vermelha e permitem criar um atalho **Nightmare Edition** na Mesa ou na área de trabalho. No Linux, o arquivo baixado é um script. O ambiente gráfico escolhe o ícone desse tipo de arquivo.
 
 | Sistema | Instalador interativo | Como abrir |
 | --- | --- | --- |
-| Windows 10 ou 11 x64 | [Nightmare-Windows.exe](https://s3.viralshortsai.com.br/sotn-nightmare/beta-v0.1-r11/Nightmare-Windows.exe) | Abra o executável e escolha a pasta. |
+| Windows 10 ou 11 x64 | [Nightmare-Windows.exe](https://s3.viralshortsai.com.br/sotn-nightmare/beta-v0.1-r12/Nightmare-Windows.exe) | Abra o executável e escolha a pasta. |
 | macOS 13 ou posterior · Apple Silicon | [Nightmare-Mac.zip](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r8/Nightmare-Mac.zip) | Descompacte e abra **Instalar Nightmare**. |
 | Linux x64 | [Nightmare-Linux.sh](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r8/Nightmare-Linux.sh) | Na pasta do arquivo, execute `sh Nightmare-Linux.sh`. Com Zenity há uma janela. Sem ele, use o terminal. |
 
@@ -20,11 +20,13 @@ O instalador baixa o pacote pela internet e confere o SHA-256 antes de executá-
 
 ### Preparar o Ultimate 1.5 para jogar online
 
-**Nightmare Edition é o padrão de novos castelos.** Reserve pelo menos 5 GB livres. Para instalar com seus discos, deixe as três imagens em **Downloads**. Abra o instalador e aguarde a confirmação de que o Ultimate 1.5 está ativo. Quem atualiza pode usar a pasta anterior do Nightmare, mesmo se antes jogava com **Co-op (no mods)**. Cada save mantém a versão e as regras com que foi criado.
+**Nightmare Edition é o padrão de novos castelos.** Cada save mantém a versão e as regras com que foi criado.
 
-**No Windows**, clique em **Baixar e instalar**. A r11 baixa o aplicativo do MinIO sem pedir chave. As imagens dos jogos são necessárias para a montagem e não fazem parte do download de 103 MB.
+**Windows r12** · Reserve 6 GB livres e clique em **Baixar e instalar**. O instalador baixa automaticamente o aplicativo e os dados de PS1, Saturn e PSP que faltarem. O download inicial é de até 2,25 GB. A montagem do Ultimate 1.5 e a preparação dos personagens levam alguns minutos. Ao terminar, clique em **Jogar agora**. As outras versões continuam disponíveis em **Versões e mods**.
 
-Se aparecer **Aplicativo instalado. Faltam…**, clique em **Abrir Importar**, coloque os arquivos indicados e clique em **Verificar discos**. Com a janela aberta, o assistente confere e reutiliza o pacote baixado. O botão **Jogar agora** aparece quando o Ultimate 1.5 estiver verificado. Para investigar uma falha, use **Ver registro**.
+Se a janela antiga mostra **Verificar discos**, feche-a e baixe a r12 pelo link acima. Você pode usar a mesma pasta. Se a conexão cair, **Retomar instalação** continua o download. O botão **Ver registro** abre o diagnóstico.
+
+**Mac e Linux r8** · Deixe as imagens abaixo em **Downloads** antes de instalar. No Windows, os mesmos arquivos são opcionais e evitam baixar os dados novamente.
 
 O instalador baixa o aplicativo e a ferramenta do Ultimate. A montagem acontece no seu computador. O assistente valida os arquivos, monta o disco e confere seu SHA-256. Quando já existe um Ultimate compatível, ele é reutilizado.
 
@@ -36,7 +38,7 @@ O instalador baixa o aplicativo e a ferramenta do Ultimate. A montagem acontece 
 
 Também aceitamos ZIP sem senha. Em **Downloads**, use nomes de ZIP que contenham Castlevania, Dracula, SOTN ou Akumajou. Na pasta **Importar** dentro da instalação, o nome do ZIP é livre. O assistente mantém os arquivos originais onde estavam. No Linux, tenha `curl`, `sha256sum` ou `shasum` e `unzip` ou `bsdtar`.
 
-**Se algum arquivo faltar**, coloque a cópia correspondente na pasta **Importar** dentro da instalação e abra o jogo. A preparação pendente continua automaticamente. O comando **Versões e mods → Preparar Ultimate 1.5** também permite repetir a verificação com o jogo aberto.
+**No Mac e no Linux, se algum arquivo faltar**, coloque a cópia correspondente na pasta **Importar** dentro da instalação e abra o jogo. A preparação pendente continua automaticamente. O comando **Versões e mods → Preparar Ultimate 1.5** também permite repetir a verificação com o jogo aberto.
 
 **Quem cria a sala** inicia um castelo novo em Story, confere **SOTN Ultimate 1.5** e **Nightmare Edition** e confirma **Start**. **Quem entra** usa **Cooperativo online → Join** com o código do anfitrião.
 
@@ -101,7 +103,7 @@ Há patrulhas diferentes e reforços nas arenas conforme o grupo. A esfera que c
 
 ### Novidades da revisão 8
 
-A revisão 11 do instalador Windows mantém a campanha da revisão 8. Todos na sala devem usar o mesmo disco Ultimate 1.5. Quem já preparou o Ultimate 1.5 pode atualizar na mesma pasta.
+A revisão 12 do instalador Windows mantém a campanha da revisão 8. Todos na sala devem usar o mesmo disco Ultimate 1.5. Quem já preparou o Ultimate 1.5 pode atualizar na mesma pasta.
 
 A revisão 8 acrescenta as cinco chaves, portas em patamares e a opção de pular o prólogo de Drácula em castelos novos. Para testar a sequência desde o começo, crie um novo castelo em **Story**.
 
