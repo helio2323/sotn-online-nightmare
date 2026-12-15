@@ -59,11 +59,14 @@ O aplicativo ainda não tem assinatura Developer ID nem notarização da Apple. 
 
 Partidas anteriores conservam as regras com que foram criadas. A Beta v0.1 corresponde à compilação interna `0.1.0-local14`. Os guias da compilação 9 continuam válidos para a campanha.
 
-### Pular a abertura na versão de desenvolvimento
+### Pular a luta com Drácula na versão de desenvolvimento
 
-Ao criar um castelo na **Nightmare Edition**, o jogo passa pelos menus antigos automaticamente. Quando aparecer **Preparando o castelo**, aperte **Start** no controle ou **Enter** no teclado uma vez. Também dá para fazer isso durante o vídeo. Se quiser assistir, é só aguardar.
+Na criação de um castelo **Nightmare Edition**, vá até **Prologo**, logo abaixo de **Edition**. Use ← ou → para escolher **Pular** e confirme na linha **Start**. A escolha do anfitrião vale para o grupo. Use a mesma versão em todos os computadores.
 
-Se deixou o nome do castelo em branco, escolha o nome no jogo e confirme com **Start**. O pedido para pular continua valendo. O prólogo permanece jogável e o controle volta à velocidade normal antes da luta.
+- **Pular** leva o grupo até a entrada do castelo. A transição usa o mesmo critério do retorno ao co-op, com vida cheia e sem bônus de velocidade.
+- **Jogar** mantém a batalha. Nesse modo, **Start** no controle ou **Enter** no teclado durante a preparação pula somente o vídeo.
+
+Se o nome ficou em branco, escolha o nome na tela do jogo e confirme com **Start**. A opção de pular continua valendo. Partidas salvas não mudam.
 
 ## As novas áreas da Nightmare Edition
 

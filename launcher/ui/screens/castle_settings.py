@@ -27,6 +27,8 @@ def table(rules, start, mode, read_only, ultimate=False):
         out.append(("preset", ""))
     if ultimate:
         out.append(("edition", ""))
+        if start and not read_only and rules.get("edition") == "nightmare" and (mode or {}).get("mode") != "rush":
+            out.append(("prologue", ""))
     if not ultimate or rules.get("edition") != "nightmare":
         out.append(("difficulty", ""))
     if not read_only:
@@ -90,6 +92,8 @@ def castle_settings(m, name, rules, apply, read_only=False, start=False, mode=No
             if not start or (choose_mode and mode.get("mode") == "rush"):
                 return
             choose_edition(rules.get("edition") != "nightmare")
+        elif kind == "prologue":
+            rules["skip_prologue"] = not rules.get("skip_prologue", False)
         elif kind == "difficulty":
             castle_rules.set_difficulty(rules, castle_rules.next_difficulty(rules, step or 1))
         elif kind == "players":
@@ -198,6 +202,11 @@ def castle_settings(m, name, rules, apply, read_only=False, start=False, mode=No
                 label, value, plain = "Edition", "Nightmare Edition" if night else "Normal Version", not night
                 row_hint = ("HP x1/2/3. Boss HP x1/3/6. ATK x1/1.5/2." if night else "Original co-op rules and difficulty options.")
                 row_hint += " Left / right to switch." if start and (not choose_mode or mode.get("mode") != "rush") else " Fixed for this castle."
+            elif kind == "prologue":
+                skip = rules.get("skip_prologue", False)
+                label, value, plain = "Prologo", "Pular" if skip else "Jogar", not skip
+                row_hint = ("Pular leva o grupo direto para a entrada do castelo, sem a luta com Dracula."
+                            if skip else "Jogar inclui a luta de Richter com Dracula. Escolha Pular para ir direto ao castelo.")
             elif kind == "difficulty":
                 now = castle_rules.difficulty(rules)
                 label, value, row_hint, plain = "Difficulty", ("Nightmare (classic)" if now == "Nightmare" else now), DIFFICULTY_HINT, now == "Medium"
@@ -228,9 +237,9 @@ def castle_settings(m, name, rules, apply, read_only=False, start=False, mode=No
                 value, row_hint = castle_rules.button_label(rules["remap_map"].get(key, key)), "For both players."
             else:
                 label, row_hint = "Back to the defaults", ""
-            t.text(s, label, x + (6 if kind in ("start", "mode", "preset", "edition", "difficulty", "players", "defaults") else 14), ty, INK)
+            t.text(s, label, x + (6 if kind in ("start", "mode", "preset", "edition", "prologue", "difficulty", "players", "defaults") else 14), ty, INK)
             if value is not None:
-                arrows = kind in ("mode", "preset", "difficulty", "players", "ultimate") and on and \
+                arrows = kind in ("mode", "preset", "prologue", "difficulty", "players", "ultimate") and on and \
                     not (read_only and kind in ("difficulty", "players", "ultimate"))
                 if kind == "edition":
                     arrows = start and on and not read_only and (not choose_mode or mode.get("mode") != "rush")
@@ -264,6 +273,8 @@ def castle_settings(m, name, rules, apply, read_only=False, start=False, mode=No
             if ult():
                 tip = ("Vença as cinco alas. Comece com a Chave Jardim do livreiro (500 G)."
                        if rules["edition"] == "nightmare" else "Use Edition para ligar os mapas e os desafios de Nightmare.")
+            if ult() and rules.get("edition") == "nightmare" and rules.get("skip_prologue"):
+                tip = "Prólogo desativado. O grupo começa na entrada do castelo."
             caption(s, tip, 17, 221, 10, DIM)
         else:
             t.paragraph(s, hint, HINT[0] + 8, HINT[1] + 7, 56, 3, DIM)

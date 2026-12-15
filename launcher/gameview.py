@@ -440,10 +440,15 @@ class Opening:
     """A new Nightmare castle only. Let the disc handle the movie skip and all loading."""
     PLAY, LOADING, VIDEO, PROLOGUE_END, FILE_MENU = 2, 4, 5, 7, 8
     NAME_ENTRY = 17
-    PROMPT = "Start ou Enter para pular a abertura"
+    ENTRANCE = 0x41
+    DEMO_TIMER = 0x32C  # g_Player.demo_timer, nonzero during the run to the gates
+    PROMPT = "Start ou Enter para pular só o vídeo"
 
-    def __init__(self, players):
-        self.skip = False
+    def __init__(self, players, skip_prologue=False):
+        self.skip_prologue = skip_prologue
+        self.ended = [False] * players
+        self.entrance_frames = [0] * players
+        self.skip = skip_prologue
         self.fast = False
         self.hint = ""
         self.done = False
@@ -452,6 +457,45 @@ class Opening:
         self.release = [False] * players
         self.movie_frames = [0] * players
         self.finished = [False] * players
+
+    def bypass_battle(self, g, i, state):
+        """Use the co-op rejoin transition (module/arrive.c), never a borrowed save."""
+        if state not in (self.PLAY, self.PROLOGUE_END):
+            return False
+        stage = g.read("g_StageId")
+        if stage == self.ENTRANCE and state == self.PLAY and self.ended[i]:
+            # Stop on the first frame that accepts input. Bound the wait in case
+            # another build has a different entrance animation.
+            self.entrance_frames[i] += 1
+            if self.entrance_frames[i] > 1200:
+                return False
+            # The guest's demo timer briefly clears during the forced run outside.
+            if g.read("g_Tilemap", "i", 0x30) == 46 and g.read("g_Tilemap", "i", 0x2C) == 0:
+                return True
+            return bool(g.read("g_Player", "H", self.DEMO_TIMER))
+        if stage != STAGE_ST0:
+            return False
+        step = g.read("g_GameStep")
+        if state == self.PROLOGUE_END:
+            if step in (6, 7):  # prologue scroll: use the normal fade
+                g.write("g_GameStep", 16)
+            return True
+        if self.ended[i]:
+            return False
+        engine = g.read("g_GameEngineStep")
+        if step < 3 or (step == 3 and engine == 0):
+            return True  # one frame of Engine_Init follows the loading steps
+        if step != 3 or engine != 1:
+            return False  # never force a transition from an unexpected state
+
+        # At the first playable frame Richter has full health. As on rejoin, keep
+        # the no-damage result but don't grant the fastest-time reward for zero.
+        if not g.read("g_Settings", "i", 0x30):  # timeAttackRecords[Dracula]
+            g.write("g_Settings", 301, "i", 0x30)
+        g.write("g_GameState", self.PROLOGUE_END)
+        g.write("g_GameStep", 0)
+        self.ended[i] = True
+        return True
 
     def buttons(self, games, pads, preparing):
         down = ["start" in pad.split("+") for pad in pads]
@@ -477,6 +521,8 @@ class Opening:
             if state == self.VIDEO:
                 self.skip |= tapped[i]
                 self.movie_frames[i] += 1
+            elif self.skip_prologue and self.bypass_battle(games[i], i, state):
+                out[i] = ""
             elif state in (self.PLAY, self.PROLOGUE_END) or (self.movie_frames[i] and state != self.LOADING):
                 self.finished[i] = True
             elif state == self.FILE_MENU and games[i].read("g_GameEngineStep") == self.NAME_ENTRY:
@@ -515,7 +561,9 @@ class GameView:
         self.partner_vol = partner_vol
         self.joiner = joiner  # online, in the host's castle: its rules are the host's
         self.set_rules(rules)
-        self.opening = Opening(len(self.games)) if script and self.rules["edition"] == "nightmare" else None
+        self.opening = None
+        if script and self.rules["edition"] == "nightmare" and not rush:
+            self.opening = Opening(len(self.games), self.rules["skip_prologue"])
         self.eclipse_hint = ""
         self.earned = 0
         if self.rules["edition"] == "nightmare" and playthrough and not rush:
@@ -1251,7 +1299,10 @@ class GameView:
                 text = opening.hint
             if fast:
                 if self.frame % 8 == 0:
-                    self.overlay("Pulando a abertura", ["Preparando o castelo…" if self.script else "Carregando o prólogo…"])
+                    if opening.skip_prologue:
+                        self.overlay("Pulando o prólogo", ["Preparando a entrada do castelo…"])
+                    else:
+                        self.overlay("Pulando o vídeo", ["Preparando o castelo…" if self.script else "Carregando o prólogo…"])
             elif self.started:
                 self.display.present_games(frames, [text], (255, 160, 160) if self.mismatch else (230, 230, 230))
             elif opening:

@@ -48,6 +48,21 @@ def test_menu():
             assert (("difficulty", "") in table(settings, True, mode, False, True)) == (edition == "normal")
         assert ("edition", "") not in table(rules.clean({}), True, None, False, False)
 
+        mode["mode"] = "story"
+        flags = rules.clean({"edition": "nightmare"})
+        assert not flags["skip_prologue"]
+        assert ("prologue", "") not in table(flags, False, None, False, True)
+        assert ("prologue", "") not in table(flags, True, {"mode": "rush"}, False, True)
+        assert ("prologue", "") not in table(flags, True, mode, True, True)
+        assert ("prologue", "") not in table(rules.clean({}), True, mode, False, True)
+        inputs = [[], *(["down"] for _ in range(4)), ["right"], *(["up"] for _ in range(4)), ["ok"]]
+        m = Menus(test_ui.Inputs(inputs), theme, None)
+        sent = {}
+        assert castle_settings(m, "New", flags, sent.update, start=True, mode=mode, ultimate=True) == "start"
+        assert rules.clean(sent)["skip_prologue"]
+        assert not rules.clean(dict(sent, edition="normal")).get("skip_prologue")
+        assert rules.encode(sent) == rules.encode(dict(sent, skip_prologue=False))
+
         def use(*frames):
             launcher.menus = Menus(test_ui.Inputs(frames), theme, None)
             launcher.mods_screen()
@@ -215,7 +230,44 @@ def test_opening():
     assert opening.done
 
 
+def test_skip_prologue():
+    from gameview import Opening, STAGE_ST0
+
+    for record in (0, 153):
+        data = {"g_GameState": 5, "g_GameStep": 3, "g_StageId": STAGE_ST0, "g_GameEngineStep": 0,
+                "g_Settings": record, "g_Player": 1, "g_Tilemap": 38}
+        g = Mock()
+        g.read.side_effect = lambda k, *args: data[k]
+        g.write.side_effect = lambda k, value, *args: data.update({k: value})
+        opening = Opening(1, skip_prologue=True)
+        opening.buttons([g], [""], True)
+        assert opening.fast
+        opening.buttons([g], [""], False)
+        data["g_GameState"] = 2
+        opening.buttons([g], ["left"], False)
+        g.write.assert_not_called()  # Engine_Init
+        data["g_GameEngineStep"] = 1
+        assert opening.buttons([g], ["left"], False) == [""]
+        assert data["g_GameState"] == 7 and data["g_GameStep"] == 0
+        assert data["g_Settings"] == (record or 301)
+        data["g_GameStep"] = 6
+        opening.buttons([g], [""], False)
+        assert data["g_GameStep"] == 16
+        data.update(g_GameState=2, g_StageId=65)
+        assert opening.buttons([g], ["right"], False) == [""]
+        data["g_Player"] = 0
+        assert opening.buttons([g], ["right"], False) == ["right"]
+        assert opening.done and not opening.fast
+        # Starting outside ST0 (a different preset) must never jump to the prologue end.
+        g.write.reset_mock()
+        opening = Opening(1, skip_prologue=True)
+        assert opening.buttons([g], ["left"], False) == ["left"]
+        assert opening.done
+        g.write.assert_not_called()
+
+
 if __name__ == "__main__":
+    test_skip_prologue()
     test_opening()
     test_pending_ultimate()
     test_menu()

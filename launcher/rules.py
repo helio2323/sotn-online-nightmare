@@ -165,6 +165,8 @@ def clean(stored):
     if stored.get("edition") == "nightmare":
         # V5 owns the multipliers. A second damage/HP preset would stack.
         out["edition"] = "nightmare"
+        # Host choice for newly started games. Never change the ROM rule bitfield.
+        out["skip_prologue"] = stored.get("skip_prologue") is True
         out["max_players"] = min(out["max_players"], 3)
         set_difficulty(out, "Medium")
     if "alucard_stats" not in stored and stored.get("growth") is False:
@@ -260,6 +262,8 @@ def changed(rules):
     out = [] if level == "Medium" else [f"{level} difficulty"]
     if rules["edition"] == "nightmare":
         out.insert(0, "Nightmare Edition")
+        if rules["skip_prologue"]:
+            out.append("Sem prólogo")
     if rules["max_players"] != 2:
         out.append(f"Up to {rules['max_players']} players")
     if level == CUSTOM:
