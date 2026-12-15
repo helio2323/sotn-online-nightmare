@@ -8,8 +8,8 @@ import subprocess
 import time
 import urllib.request
 
-URL = "https://s3.viralshortsai.com.br/sotn-nightmare/beta-v0.1-r13/Nightmare-Windows.exe"
-SHA256 = "7dc369588a47688a77be2e7090f1ddd441c805a2b312492d75d231bb2ae19215"
+URL = "https://s3.viralshortsai.com.br/sotn-nightmare/beta-v0.1-r14/Nightmare-Windows.exe"
+SHA256 = "08c6d6d8c37b21640e387c64d6612d0b55218ec712caec23350d6215786469eb"
 
 
 def check():
@@ -70,7 +70,8 @@ def check():
 
     # The browser is external to the assistant. Use identical test inputs from
     # the mirror to exercise detection without relying on an interactive login.
-    if not offline:
+    manual = not offline and os.getenv("NIGHTMARE_TEST_MANUAL") == "yes"
+    if manual:
         imports = dest / "Importar"
         imports.mkdir(parents=True)
         downloads = Path.home() / "Downloads"
@@ -104,17 +105,30 @@ def check():
             preview("01-folder")
             click(button)
             assert ui.IsWindowVisible(ui.GetDlgItem(window, 4))
+            automatic = ui.GetDlgItem(window, 8)
+            manual_button = ui.GetDlgItem(window, 17)
+            links = [ui.GetDlgItem(window, i) for i in (20, 21, 22)]
+            assert ui.SendMessageW(automatic, 0x00F0, 0, 0) == 1  # BM_GETCHECK
+            assert ui.IsWindowEnabled(button) and text(button) == "Baixar e instalar"
+            assert "Google Drive" in text(ui.GetDlgItem(window, 13)) and "VPS" in text(ui.GetDlgItem(window, 13))
+            assert all(text(link) == "Baixar no Drive" and ui.IsWindowVisible(link) for link in links)
+            if not manual:
+                wait_for(lambda: "reutilizados" in text(ui.GetDlgItem(window, 14)))
+                assert all(ui.IsWindowEnabled(link) for link in links)
+                preview("02-automatic")
+            click(manual_button)
+            assert ui.SendMessageW(automatic, 0x00F0, 0, 0) == 0
             assert not ui.IsWindowEnabled(button)
-            assert all(text(ui.GetDlgItem(window, n)) == "Baixar no Drive" for n in [20, 21, 22])
-            if offline:
-                wait_for(lambda: "Downloads" in text(ui.GetDlgItem(window, 14)))
-                preview("02-drive")
+            assert "Downloads" in text(ui.GetDlgItem(window, 13))
+            if not manual:
+                preview("03-manual")
                 click(ui.GetDlgItem(window, 6))
                 assert text(button) == "Avançar"
                 click(button)
-                click(ui.GetDlgItem(window, 8))
+                assert not ui.IsWindowEnabled(button)
+                click(automatic)
                 assert ui.IsWindowEnabled(button) and text(button) == "Baixar e instalar"
-                preview("03-server")
+                print("PASS default automatic, Drive links, manual validation and back", flush=True)
             else:
                 wait_for(lambda: all(text(ui.GetDlgItem(window, i)) == "Validado" for i in [30, 31]))
                 bad = imports / "ULUS-10277.iso"
@@ -184,8 +198,8 @@ def check():
                 proc.kill()
 
     install = json.loads((dest / "nightmare-install.json").read_text(encoding="utf-8"))
-    assert install["versao"] == "0.1.0-local18"
-    assert install["pacote_sha256"] == "14df170733d94dd595a118791acf1bd1e8e8003c3c36b313e25435dc00036744"
+    assert install["versao"] == "0.1.0-local19"
+    assert install["pacote_sha256"] == "379089d05ab15ebd020227f7ee43014c16f1520f24c111582354c558d0eb0864"
     assert (dest / "data/nightmare-setup.txt").read_text().strip() == ("missing PS1 Saturn PSP" if offline else "ready")
     assert (dest / "data/nightmare-setup.log").is_file()
     assert (dest / "Jogar SOTN Nightmare.bat").is_file()
@@ -194,12 +208,18 @@ def check():
         return
     log = (dest / "data/nightmare-setup.log").read_text(encoding="utf8")
     for slot in ("PS1", "Saturn", "PSP"):
-        assert f"Baixando {slot}" not in log
+        if manual:
+            assert f"Baixando {slot}" not in log
+        else:
+            assert f"Baixando {slot} 0% · Google Drive" in log
+            final = next(line for line in log.splitlines() if f"Baixando {slot} SHA-256 OK" in line)
+            assert ("Google Drive" in final or ("VPS" in final and f"{slot} Drive → VPS" in log))
+            print("PASS", final, flush=True)
     assert (dest / "Nightmare-v01.ico").is_file()
     desktop = ctypes.create_unicode_buffer(260)
     assert ctypes.windll.shell32.SHGetFolderPathW(None, 0x10, None, 0, desktop) == 0
     assert (Path(desktop.value) / "Nightmare Edition.lnk").is_file()
-    print("PASS Drive wizard, local inputs, installation, shortcut and game ready", flush=True)
+    print("PASS", "manual" if manual else "automatic", "installation, shortcut and game ready", flush=True)
     test = Path(__file__).with_name("windows_play.py").resolve()
     subprocess.run([str(dest / "python/python.exe"), "-I", "-B", "-X", "utf8", str(test)],
                    cwd=dest, check=True, timeout=420)

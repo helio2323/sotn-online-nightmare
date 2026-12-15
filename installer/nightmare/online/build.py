@@ -12,20 +12,20 @@ from urllib.parse import urlsplit
 HERE = Path(__file__).resolve().parent
 
 
-# Public Drive file pages keep confirmation and quota prompts in the browser.
-DRIVE = {
-    "PS1": ("PlayStation", "https://drive.google.com/file/d/1QePZ33B6C2Ms3qTHvYrYiOGRiLyYhP3r/view?usp=drivesdk"),
-    "Saturn": ("Saturn", "https://drive.google.com/file/d/1PgNiR04iOMwnp-ocg4JFX2MolJ8UiVzk/view?usp=drivesdk"),
-    "PSP": ("PSP", "https://drive.google.com/file/d/1iagOaNLHAdKOhNI6pZkhFFY0ktq5G8Zi/view?usp=drivesdk"),
-}
+def launcher_table(filename, name):
+    # Read only literal data. The build Mac does not need the launcher's dependencies.
+    src = HERE.parents[2] / "launcher" / filename
+    tree = ast.parse(src.read_text(encoding="utf8"))
+    value, = (ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
+              and any(isinstance(t, ast.Name) and t.id == name for t in n.targets))
+    return value
+
+
+DRIVE = launcher_table("nightmare_download.py", "DRIVE")
 
 
 def windows_discs():
-    # Read only the literal table, without importing the launcher or its runtime.
-    src = HERE.parents[2] / "launcher/nightmare_setup.py"
-    tree = ast.parse(src.read_text(encoding="utf8"))
-    spec, = (ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
-             and any(isinstance(t, ast.Name) and t.id == "DISCS" for t in n.targets))
+    spec = launcher_table("nightmare_setup.py", "DISCS")
     if spec.keys() != DRIVE.keys():
         raise ValueError("Missing Drive link")
     rows = []

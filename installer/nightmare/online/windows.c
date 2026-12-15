@@ -13,7 +13,7 @@
 #define DONE (WM_APP+1)
 #define UPDATE (WM_APP+2)
 #define TOTAL @SIZE@
-static const wchar_t title[]=L"Nightmare Edition  /  Beta v0.1 r13";
+static const wchar_t title[]=L"Nightmare Edition  /  Beta v0.1 r14";
 static HWND importBtn, logBtn, desk, win, folder, pick, action, bar, label;
 static wchar_t dest[MAX_PATH];
 static BOOL busy, ready;
@@ -25,7 +25,7 @@ static HFONT font, heading;
 
 @WINDOWS_DISCS@
 static Scan current;
-static BOOL viaServer;
+static BOOL autoMode;
 static const wchar_t *slotKeys[SLOTS]={L"NIGHTMARE_INPUT_PS1",L"NIGHTMARE_INPUT_SATURN",L"NIGHTMARE_INPUT_PSP"};
 
 // Store the icon with the installed game, so deleting the installer is safe.
@@ -53,7 +53,7 @@ static BOOL shortcut(void) {
     if (FAILED(CoCreateInstance(&CLSID_ShellLink,NULL,CLSCTX_INPROC_SERVER,&IID_IShellLinkW,(void**)&link)))
         return FALSE;
     if (FAILED(IShellLinkW_QueryInterface(link,&IID_IPersistFile,(void**)&file))) goto cleanup;
-    const wchar_t *names[]={L"\\Nightmare Edition.lnk",L"\\Nightmare Edition r13.lnk"};
+    const wchar_t *names[]={L"\\Nightmare Edition.lnk",L"\\Nightmare Edition r14.lnk"};
     for (int i=0;i<2;i++) {
         path[desktop]=0;
         wcscat_s(path,MAX_PATH,names[i]);
@@ -73,7 +73,7 @@ static BOOL shortcut(void) {
     }
     ok=SUCCEEDED(IShellLinkW_SetPath(link,script)) &&
        SUCCEEDED(IShellLinkW_SetWorkingDirectory(link,dest)) &&
-       SUCCEEDED(IShellLinkW_SetDescription(link,L"SOTN Online Nightmare • Beta v0.1 r13")) &&
+       SUCCEEDED(IShellLinkW_SetDescription(link,L"SOTN Online Nightmare • Beta v0.1 r14")) &&
        SUCCEEDED(IShellLinkW_SetIconLocation(link,icon,0)) &&
        SUCCEEDED(IPersistFile_Save(file,path,TRUE));
     if (ok) SHChangeNotify(SHCNE_UPDATEITEM,SHCNF_PATHW,path,NULL);
@@ -171,7 +171,7 @@ static DWORD WINAPI install(void *unused) {
         startup.cb=sizeof(startup);
         swprintf(cmd,1024,L"\"%ls\" --sem-gui --sim --destino \"%ls\"",cached,dest);
         result=4;
-        BOOL env=SetEnvironmentVariableW(L"NIGHTMARE_SOURCE",viaServer?L"server":L"drive");
+        BOOL env=SetEnvironmentVariableW(L"NIGHTMARE_SOURCE",autoMode?L"automatic":L"manual");
         SetEnvironmentVariableW(L"NIGHTMARE_RESTORE_KEY",NULL);
         for (int i=0;i<SLOTS;i++) {
             const wchar_t *source=current.selected[i];
@@ -231,8 +231,8 @@ static void setup_progress(void) {
 
 enum { LOCATION, DISCS, INSTALLING };
 static int page;
-static HWND startGroup[6], discGroup[18], links[SLOTS], states[SLOTS];
-static HWND section, hint, back, check, server, summary;
+static HWND startGroup[6], discGroup[17], links[SLOTS], states[SLOTS];
+static HWND section, hint, back, check, autoButton, manualButton, summary;
 static HFONT smallBold;
 static HBRUSH paper, wine;
 static wchar_t downloads[MAX_PATH], drops[MAX_DROPS][MAX_PATH];
@@ -244,29 +244,32 @@ static void visible(HWND *group,size_t count,BOOL show) {
     for (size_t i=0;i<count;i++) if (group[i]) ShowWindow(group[i],show?SW_SHOW:SW_HIDE);
 }
 
-static BOOL use_server(void) {
-    return SendMessageW(server,BM_GETCHECK,0,0)==BST_CHECKED;
+static BOOL use_auto(void) {
+    return SendMessageW(autoButton,BM_GETCHECK,0,0)==BST_CHECKED;
 }
 
 static void review(void) {
-    BOOL automatic=use_server();
+    BOOL automatic=use_auto();
+    SetWindowTextW(hint,automatic?
+        L"O instalador baixa o que falta pelo Google Drive. Se o Drive falhar, ele tenta pela VPS.":
+        L"Baixe os discos pelos links abaixo. Deixe os arquivos em Downloads ou arraste-os para cá.");
     int count=0;
     BOOL wrong=FALSE;
     for (int i=0;i<SLOTS;i++) {
         State state=current.status[i];
         const wchar_t *s=state==VERIFIED?L"Validado":state==INCORRECT?L"Arquivo incorreto":
-                         state==READING?L"Em uso — aguarde":L"Aguardando";
+                         state==READING?L"Em uso — aguarde":automatic?L"Será baixado":L"Aguardando";
         SetWindowTextW(states[i],s);
-        EnableWindow(links[i],state!=VERIFIED && !automatic);
+        EnableWindow(links[i],state!=VERIFIED);
         if (state==VERIFIED) count++;
         if (state==INCORRECT) wrong=TRUE;
     }
     approved=(count==SLOTS);
     SetWindowTextW(summary,approved?L"3 de 3 validados. Clique em Instalar para preparar o Ultimate 1.5.":
-        automatic?L"O servidor vai baixar apenas o que faltar e reutilizar os arquivos válidos.":
+        automatic?L"Arquivos válidos serão reutilizados. Se preferir baixar pelo navegador, use os links do Drive.":
         wrong?L"Arquivo incorreto ou incompleto. Baixe outra cópia do disco indicado.":
         current.rejected?L"Arquivo não reconhecido. Arraste os arquivos .bin e .iso originais.":
-        L"Depois de baixar no Drive, deixe os arquivos em Downloads ou em Importar.");
+        L"Quando os três arquivos estiverem validados, clique em Instalar.");
     SetWindowTextW(action,automatic&&!approved?L"Baixar e instalar":L"Instalar");
     EnableWindow(action,approved||automatic);
 }
@@ -286,7 +289,7 @@ static void scan(BOOL force) {
     scanning=TRUE;
     if (force) {
         SetWindowTextW(summary,L"Conferindo tamanho e SHA-256 dos discos…");
-        if (!use_server()) EnableWindow(action,FALSE);
+        if (!use_auto()) EnableWindow(action,FALSE);
     }
 }
 
@@ -303,18 +306,18 @@ static void show_page(int next) {
     ShowWindow(back,page==LOCATION?SW_HIDE:SW_SHOW);
     EnableWindow(back,page==DISCS);
     EnableWindow(action,TRUE);
+    MoveWindow(hint,26,page==DISCS?149:113,614,44,TRUE);
     if (page==LOCATION) {
         SetWindowTextW(section,L"1 / 3     Onde instalar");
         SetWindowTextW(hint,L"Escolha uma pasta vazia ou a pasta de uma instalação anterior do Nightmare.");
         SetWindowTextW(action,L"Avançar");
         SetFocus(action);
     } else if (page==DISCS) {
-        SetWindowTextW(section,L"2 / 3     Arquivos do jogo");
-        SetWindowTextW(hint,L"Baixe os três arquivos no Google Drive ou arraste os arquivos para esta janela.");
+        SetWindowTextW(section,L"2 / 3     Como deseja instalar?");
         ZeroMemory(&current,sizeof(current));
         review();
         scan(TRUE);SetTimer(win,2,3000,NULL);
-        SetFocus(check);
+        SetFocus(use_auto()?autoButton:manualButton);
     } else {
         SetWindowTextW(section,L"3 / 3     Preparando o jogo");
         SetWindowTextW(hint,L"O instalador prepara o Ultimate 1.5 e ativa a Nightmare Edition para novos castelos.");
@@ -361,8 +364,8 @@ static BOOL choose_dest(void) {
 }
 
 static void start_setup(void) {
-    viaServer=use_server();
-    if (!viaServer && !approved) return;
+    autoMode=use_auto();
+    if (!autoMode && !approved) return;
     show_page(INSTALLING);
     busy=TRUE;
     overallPercent=0;
@@ -429,10 +432,10 @@ static LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM w,LPARAM l) {
         } else if (page==DISCS) {
             if (id>=20 && id<20+SLOTS) {
                 if ((INT_PTR)ShellExecuteW(win,L"open",discs[id-20].link,NULL,NULL,SW_SHOWNORMAL)<=32)
-                    SetWindowTextW(summary,L"Não consegui abrir o navegador. Confira o navegador padrão ou use a VPS.");
+                    SetWindowTextW(summary,L"Não consegui abrir o navegador. Confira o navegador padrão ou use a instalação automática.");
             } else if (id==4) open_import();
             else if (id==7) {revision++;scan(TRUE);}
-            else if (id==8) review();
+            else if (id==8 || id==17) review();
             else if (id==2) start_setup();
         } else if (id==2 && page==INSTALLING) start_setup();
         return 0;
@@ -482,7 +485,7 @@ static LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM w,LPARAM l) {
                                            :L"Pronto para jogar. Atalho indisponível. Clique em Jogar agora.");
             } else if (!strncmp(state,"download ",9)) {
                 wchar_t msg[192];
-                swprintf(msg,192,L"Download de %ls interrompido. Confira a conexão e clique em Retomar instalação.",
+                swprintf(msg,192,L"Download de %ls interrompido. Clique em Retomar instalação ou em Voltar para baixar manualmente.",
                     !strcmp(state+9,"PS1")?L"PS1":!strcmp(state+9,"Saturn")?L"Saturn":L"PSP");
                 SetWindowTextW(label,msg);
             } else if (!strncmp(state,"missing ",8)) {
@@ -539,7 +542,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,LPWSTR args,int show) {
         CoTaskMemFree(known);
     }
     control(L"STATIC",L"   Nightmare Edition",SS_CENTERIMAGE,0,0,404,66,10);
-    control(L"STATIC",L"Windows x64     /     Beta v0.1 r13",SS_CENTERIMAGE|SS_CENTER,404,0,260,66,11);
+    control(L"STATIC",L"Windows x64     /     Beta v0.1 r14",SS_CENTERIMAGE|SS_CENTER,404,0,260,66,11);
     section=control(L"STATIC",L"",0,26,85,610,25,12);
     SendMessageW(section,WM_SETFONT,(WPARAM)smallBold,TRUE);
     hint=control(L"STATIC",L"",0,26,113,614,44,13);
@@ -550,22 +553,24 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,LPWSTR args,int show) {
     SendMessageW(desk,BM_SETCHECK,BST_CHECKED,0);
     startGroup[4]=control(L"STATIC",L"Antes de começar",0,26,314,610,26,0);
     SendMessageW(startGroup[4],WM_SETFONT,(WPARAM)smallBold,TRUE);
-    startGroup[5]=control(L"STATIC",L"Reserve 6 GB livres para instalar o jogo e até 2,13 GB para os arquivos do Drive. Seus saves serão mantidos.\r\n\r\nNa próxima tela, escolha o Google Drive ou o download automático pelo servidor. A montagem do Ultimate 1.5 pode levar vários minutos.",0,26,345,602,128,0);
+    startGroup[5]=control(L"STATIC",L"Reserve 6 GB livres para instalar o jogo e até 2,14 GB extras se baixar os discos pelo navegador. Seus saves serão mantidos.\r\n\r\nNa próxima tela, escolha a instalação automática ou manual. A montagem do Ultimate 1.5 pode levar vários minutos.",0,26,345,602,128,0);
+    discGroup[14]=autoButton=control(L"BUTTON",L"Instalação automática",WS_GROUP|WS_TABSTOP|BS_AUTORADIOBUTTON,26,112,270,29,8);
+    discGroup[16]=manualButton=control(L"BUTTON",L"Instalação manual",BS_AUTORADIOBUTTON,320,112,264,29,17);
+    SendMessageW(autoButton,BM_SETCHECK,BST_CHECKED,0);
     for (int i=0;i<SLOTS;i++) {
-        int y=160+i*55;
+        int y=198+i*53;
         wchar_t file[96];
         swprintf(file,96,L"%ls   ·   %lu MB",discs[i].file,(unsigned long)((discs[i].size+500000)/1000000));
-        HWND platform=control(L"STATIC",discs[i].title,0,26,y,249,22,0);
+        HWND platform=control(L"STATIC",discs[i].title,i==0?WS_GROUP:0,26,y,249,22,0);
         SendMessageW(platform,WM_SETFONT,(WPARAM)smallBold,TRUE);
         discGroup[i*4]=platform;
         discGroup[i*4+1]=control(L"STATIC",file,0,26,y+22,250,22,0);
         discGroup[i*4+2]=states[i]=control(L"STATIC",L"",SS_CENTERIMAGE,280,y+4,176,36,30+i);
         discGroup[i*4+3]=links[i]=control(L"BUTTON",L"Baixar no Drive",WS_TABSTOP,470,y+3,168,36,20+i);
     }
-    discGroup[12]=importBtn=control(L"BUTTON",L"Abrir pasta Importar",WS_TABSTOP,26,333,196,34,4);
-    discGroup[13]=check=control(L"BUTTON",L"Verificar arquivos",WS_TABSTOP,234,333,184,34,7);
-    discGroup[14]=server=control(L"BUTTON",L"Usar download automático pelo servidor (VPS)",WS_TABSTOP|BS_AUTOCHECKBOX,26,382,590,28,8);
-    discGroup[15]=summary=control(L"STATIC",L"",0,26,420,610,54,14);
+    discGroup[12]=importBtn=control(L"BUTTON",L"Abrir pasta Importar",WS_TABSTOP,26,364,196,34,4);
+    discGroup[13]=check=control(L"BUTTON",L"Verificar arquivos",WS_TABSTOP,234,364,184,34,7);
+    discGroup[15]=summary=control(L"STATIC",L"",0,26,414,610,58,14);
     bar=control(PROGRESS_CLASSW,NULL,0,26,206,610,19,16);
     label=control(L"STATIC",L"",0,26,244,610,102,15);
     logBtn=control(L"BUTTON",L"Ver registro",WS_TABSTOP|WS_DISABLED,26,362,162,34,5);
@@ -576,7 +581,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,LPWSTR args,int show) {
     MSG m;
     while (GetMessageW(&m,NULL,0,0)>0) {
         if (m.message==WM_KEYDOWN && m.wParam==VK_RETURN &&
-            GetFocus()!=server && GetFocus()!=check && GetFocus()!=back && GetFocus()!=importBtn &&
+            GetFocus()!=autoButton && GetFocus()!=manualButton && GetFocus()!=check && GetFocus()!=back && GetFocus()!=importBtn &&
             GetFocus()!=pick && GetFocus()!=logBtn && GetFocus()!=links[0] && GetFocus()!=links[1] &&
             GetFocus()!=links[2] && IsWindowEnabled(action)) {
             SendMessageW(action,BM_CLICK,0,0);

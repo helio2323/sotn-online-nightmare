@@ -1,4 +1,4 @@
-"""Prepare the pinned Nightmare preset from verified local discs, a backup or MinIO."""
+"""Prepare the pinned Nightmare preset from verified local discs, a backup or the download mirrors."""
 import hashlib
 import json
 import os
@@ -270,8 +270,8 @@ def prepare(progress=None):
     with tempfile.TemporaryDirectory(prefix=".ultimate-", dir=data) as tmp:
         found = collect(sources(settings), Path(tmp), progress)
         missing = [k for k in DISCS if k not in found]
-        # A moved or modified file must not silently switch a Drive install to MinIO.
-        if missing and os.environ.get("NIGHTMARE_SOURCE") == "drive":
+        # A moved or modified file must not silently switch a manual install to automatic.
+        if missing and os.environ.get("NIGHTMARE_SOURCE") in ("manual", "drive"):
             return "missing " + " ".join(missing)
         if missing and code:
             needed = 2700000000 + sum(DISCS[k][1] for k in missing)
