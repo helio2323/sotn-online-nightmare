@@ -14,6 +14,9 @@ This manual fixture requires an existing Ultimate Co-op installation with the 8 
 | guia.py | Pause map, player marker and travel links. |
 | moves.py | Checks both attacks, evasion and interrupt on a clean game. |
 | DESIGN.md | Movement measurements, design decisions, sources and playtest limits. |
+| elenco.mjs | Converts the ten original local two-character concept sheets to 4-bit sprite banks with shared palettes per character. |
+| weave.mjs | Rebuilds the Gardener's two lives and effects from local art or refreshes effects from the packed keys. |
+| jardineira.py | Plays attack keys, resurrection, the returning rose and falling blooms from the synchronized room state. |
 | scene.py | Sprite and prop renderer on the native ordering table. |
 | garden_moves.py | Deterministic movement and attack state machines. |
 | test_garden_moves.py | Unit tests for movement, counters and snapshots. |

@@ -4,7 +4,7 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-from . import combat, reflection, ritual, wing_combat, wings
+from . import combat, reflection, ritual, wing_combat, wings, scene, jardineira
 
 HERE = Path(__file__).parent
 TILES = HERE / "tiles"
@@ -69,9 +69,18 @@ def palette(raw, offset, transparent=False):
 
 
 def actor(area, kind, frame=0):
-    if area:
-        w, h, v = wing_combat.FRAMES[kind]
-        raw, u, pal, start = sheet(area + 1), w * frame, 0, 32
+    if area or kind:
+        index = area*4+KINDS[bool(area)].index(kind)
+        if index == 3:
+            w, h = jardineira.WIDTH, jardineira.HEIGHT
+            begin = jardineira.FX_END + frame*jardineira.STRIDE
+            pal = jardineira.bank()[-32:]
+            data = jardineira.bank()[begin:begin+jardineira.STRIDE]
+        else:
+            w, h = scene.DIMENSIONS[index]
+            pal, data = scene.ensemble()[index, frame]
+        pairs = palette(pal, 0, True)
+        return b"".join(pairs[c] for c in data), (w, h)
     else:
         u, v, w, h = ((0, 0, 64, 56), (0, 0, 48, 31), (48, 0, 46, 59), (96, 0, 105, 94))[kind]
         raw, pal, start = sheet(int(kind > 0)), max(0, kind - 1), 128 if kind else 32

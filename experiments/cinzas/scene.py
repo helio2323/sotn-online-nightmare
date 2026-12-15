@@ -1,6 +1,8 @@
 """World-space Garden objects rendered on the core's ordering table."""
 from struct import iter_unpack, pack_into
 from math import sin
+from functools import cache
+from pathlib import Path
 
 if __package__:
     from . import jardineira
@@ -18,12 +20,37 @@ def install(e, assets):
     e.write_vram(832, 24, iter_unpack('<64H', data[128:]))
 
 
+# Page 13's top 96 rows contain only the old fixed bodies. New rooms
+# have at most three animated characters; the lily uses a separate page.
+DIMENSIONS = {1: (48, 40), 2: (56, 64)}
+for area in range(1, 5):
+    for slot, size in enumerate(((48, 40), (56, 64), (48, 48), (80, 80))):
+        DIMENSIONS[area*4 + slot] = size
+
+
+@cache
+def ensemble():
+    data = (Path(__file__).with_name("tiles") / "elenco.4bpp").read_bytes()
+    result, start = {}, 0
+    for index, (w, h) in DIMENSIONS.items():
+        stride = w*h//2
+        pal = data[start:start+32]
+        start += 32
+        for key in range(8):
+            result[index, key] = (pal, data[start:start+stride])
+            start += stride
+    if start != len(data):
+        raise ValueError("Unexpected ensemble sheet size")
+    return result
+
+
 class Scene:
     def __init__(self, x, y, t):
         self.x, self.y, self.t = x, y, t
         self.raw = bytearray(52*CAPACITY)
         self.count = 0
         self.costume = None
+        self.figures = {}
 
     def quad(self, x, y, u, v, w, h, pal=3, flip=False, light=128, width=None, height=None, z=164, page=13, upside=False):
         dw, dh = width or w, height or h
@@ -39,7 +66,19 @@ class Scene:
                       (249+pal, page, z, 4)[i])
         self.count += 1
 
+    def figure(self, index, key, x, y, flip, light, upside=False):
+        w, h = DIMENSIONS[index]
+        slot = self.figures.setdefault((index, key), len(self.figures))
+        if slot >= 3:
+            raise ValueError("Too many streamed actors")
+        self.quad(x-w//2, y-h, 80*slot, 0, w, h, slot, flip, light, upside=upside)
+
     def finish(self, e):
+        for sprite, slot in self.figures.items():
+            w, h = DIMENSIONS[sprite[0]]
+            pal, data = ensemble()[sprite]
+            e.write_vram(912+16*slot, 15, iter_unpack('<16H', pal))
+            e.write_vram(832+20*slot, 24, iter_unpack(f'<{w//4}H', data))
         e.write_bytes('g_PrimBuf', bytes(self.raw), 52*FIRST)
 
     def lift(self, x, y):
@@ -69,11 +108,15 @@ class Scene:
                 self.sparks(x, y-12, True)
             return
         if state.kind == 1:
-            self.quad(x-24, y-27, 0, 0, 48, 31, 0, flip, light)
+            key = {"aim": 4, "dive": 5, "settled": 6, "lured": 4, "stunned": 7}.get(
+                out.pose, (0, 1, 2, 3, 2, 1)[t//4 % 6])
+            self.figure(1, key, x, y+3, flip, light)
             if out.pose in ('aim', 'dive'):
                 self.sparks(x, y+6)
         elif state.kind == 2:
-            self.quad(x-23, y-59, 48, 0, 46, 59, 1, flip, light)
+            key = {"heat": 4, "beam": 5, "cool": 6, "alert": 4, "stagger": 7}.get(
+                out.pose, t//6 % 4)
+            self.figure(2, key, x, y, flip, light)
             if out.cue:
                 self.quad(x+out.facing*14-5, y-30, 99, 101, 11, 11, light=light)
         rect = out.warning or out.hitbox

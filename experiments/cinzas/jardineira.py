@@ -11,7 +11,7 @@ else:
 
 # Slot 12 is normally the lily sheet. No flowers live in either version of room 12.
 WIDTH, HEIGHT = 160, 112
-COUNT = 32
+COUNT = 48
 STRIDE = WIDTH * HEIGHT // 2
 FX_END = 32 + 128 * HEIGHT
 
@@ -56,6 +56,31 @@ CAST_KEYS = {
 
 def frame(s):
     t = s.timer
+    if s.mode == gm.G_REBIRTH:
+        return _pose(t, ((4, 12), (11, 13), (22, 14), (46, 15), (71, 32),
+                         (86, 33), (100, 34), (107, 40), (116, 41), (126, 35)))
+    if s.reborn:
+        if s.mode == gm.G_RAIN_WARN:
+            return _pose(t, ((8, 40), (15, 35), (36, 41), (42, 42)))
+        if s.mode == gm.G_RAIN:
+            return _pose(t % gm.RAIN_STEP, ((6, 42), (13, 41), (18, 42), (27, 43), (32, 44)))
+        if s.mode in CAST_KEYS:
+            keys = {gm.G_SWEEP_WARN: (36, 40, 41, 42), gm.G_ERUPT_WARN: (40, 41, 42, 43),
+                    gm.G_GLIDE_WARN: (37, 38, 44, 38), gm.G_ROSE_WARN: (40, 35, 41, 42)}
+            return keys[s.mode][min(3, t*4//gm.CASTS[s.mode][1][s.phase])]
+        if s.mode == gm.G_GLIDE:
+            return 45
+        if s.mode in (gm.G_SWEEP, gm.G_ERUPT):
+            return 43 if t < 8 else 44
+        if s.mode == gm.G_ROSE:
+            return (42, 41, 35, 40, 41, 42)[min(5, t//18)]
+        if s.mode in (gm.G_RECOVER, gm.G_STUNNED):
+            return 46 if t < 4 or s.cooldown in (4, 5, 6) else 44 if t < 22 else 40
+        if s.mode == gm.G_WARD:
+            return 40
+        if s.mode in (gm.G_STALK, gm.G_DISTRACTED):
+            return (36, 37, 38, 39)[t//4%4]
+        return (35, 36, 35, 40)[t//14%4]
     if s.mode in CAST_KEYS:
         release = gm.CASTS[s.mode][1][s.phase] - 6
         prepare, arc = CAST_KEYS[s.mode]
@@ -100,7 +125,7 @@ def frame(s):
 def elevation(s):
     if s.mode == gm.G_GLIDE:
         # The airborne drawing already clears the ground by 10 pixels.
-        return 25
+        return 22 if s.reborn else 25
     if s.mode == gm.G_GLIDE_WARN:
         return (0, 2, 5, 10, 16, 22)[max(0, s.timer-gm.CASTS[s.mode][1][s.phase]+6)]
     if s.mode == gm.G_RECOVER and s.turn % 4 == 2 and s.timer < 6:
@@ -126,7 +151,7 @@ def draw(scene, s, out):
 
     if s.mode == gm.DEAD:
         if t < 32:
-            scene.costume = _pose(t, ((3, 12), (7, 13), (14, 14), (32, 15)))
+            scene.costume = (46 if t < 6 else 47) if s.reborn else _pose(t, ((3, 12), (7, 13), (14, 14), (32, 15)))
             scene.quad(x-(82 if flip else 78), y-110, 0, 0, WIDTH, HEIGHT, 2, flip,
                        212-t*6, page=12)
         for i in range(14):
@@ -143,6 +168,16 @@ def draw(scene, s, out):
         light += s.cooldown * 15
         x -= facing * (s.cooldown//2)
     scene.quad(x-(82 if flip else 78), y-110-elevation(s), 0, 0, WIDTH, HEIGHT, 2, flip, light, page=12)
+    if s.mode == gm.G_REBIRTH:
+        # Petals spiral inward to close the bud, then burst outward.
+        for j in range(16):
+            angle = j*pi/8+t*.084
+            radius = (11+abs(t-67))*(1+j%3*.16)
+            petal(x+round(radius*cos(angle)), y-33+round(radius*.54*sin(angle))-max(0,t-80),
+                  j+t//3, min(175, 74+t))
+        if 45 <= t < 103:
+            star(x, y-47-(t-45)//2)
+        return
     if s.mode in (gm.G_WARD, gm.G_ROAR):
         # The gold mandorla closes from below. Only the red petals linger
         # after the seal opens. The arc never has a damage primitive.
@@ -176,6 +211,25 @@ def draw(scene, s, out):
         for j, (dx, dy) in enumerate(((0, -10), (5, -9), (9, -5), (10, 0), (9, 5), (5, 9),
                                       (0, 10), (-5, 9), (-9, 5), (-10, 0), (-9, -5), (-5, -9))):
             petal(x+dx*radius//10, y-60+dy*radius//10, j+t//4, min(175, (55-t)*9))
+    if s.mode in (gm.G_RAIN_WARN, gm.G_RAIN):
+        wave = 0 if out.warning else t//gm.RAIN_STEP
+        for i in range(wave, 3):
+            px = gm.rain_x(s, i)-scene.x
+            for side in (-1, 1):
+                petal(px+side*11, y-4, i+t//4)
+            if i == wave:
+                star(px, y-6)
+                if out.warning:
+                    rose(px, y-187, t)
+                elif out.hitbox:
+                    py = out.hitbox.y+12-scene.y
+                    rose(px, py, t)
+                    for j in range(4):
+                        petal(px+(-1)**j*(5+j), py-11-j*6, t//3+j)
+                else:
+                    for j in range(5):
+                        petal(px+(j-2)*8, y-6-((j+3*t)%16), t//3+j)
+        return
     if out.warning:
         r = out.warning
         left, bottom = r.x-scene.x, r.y+r.h-scene.y

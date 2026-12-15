@@ -185,26 +185,27 @@ class Fighter:
             # A fixed column falls from the ceiling after the star settles.
             length = 28
             self.rect = Rect(tx - 25, 36, 50, 188)
+        if active and t > length//2:
+            self.frame = 3
         if t >= length:
             self.pose, self.timer, self.rect = IDLE, 0, EMPTY
 
     def paint(self, scene, zone):
         if self.pose == DEAD:
             return
-        w, h, v = FRAMES[self.kind]
-        light = 135 + int(55 * abs(sin(scene.t / 4))) if self.pose == WARNING else 128
-        scene.quad(
-            self.x - w // 2 - scene.x,
-            self.y - h - scene.y,
-            self.frame * w,
-            v,
-            w,
-            h,
-            pal=-1,
-            flip=self.facing > 0,
-            light=light,
-            page=12,
-        )
+        index = (zone+1)*4 + (1, 2, 4, 3).index(self.kind)
+        # Fixed cadence from the replicated timer/pose. A moving actor
+        # brakes, coils, extends and follows through before the next step.
+        if self.pose == IDLE:
+            key = 7 if self.timer < 7 else (self.timer//(4 if self.kind == 1 else 7))%4
+        elif self.pose == WARNING:
+            key = 3 if self.timer < 5 else 4
+        else:
+            key = 5 if self.frame == 2 else 6
+        light = 135 + int(42 * abs(sin(scene.t / 4))) if self.pose == WARNING else 128
+        if zone == 3 and self.kind == 3:
+            scene.figure(index, key, self.x-scene.x, 119, self.facing < 0, 55, upside=True)
+        scene.figure(index, key, self.x-scene.x, self.y-scene.y, self.facing > 0, light)
         if self.rect.w:
             x, y, w, h = self.rect
             x, y = x - scene.x, y - scene.y
@@ -379,20 +380,6 @@ class Ensemble:
             if r["id"] in wings.BOSSES and self.seals & wings.AWARDS[self.zone]:
                 scene.sparks(384 - scene.x, 190, True)
         for actor in self.actors:
-            if self.zone == 3 and actor.kind == 3 and actor.pose != DEAD:
-                scene.quad(
-                    actor.x - 40 - scene.x,
-                    39,
-                    actor.frame * 80,
-                    144,
-                    80,
-                    80,
-                    pal=-1,
-                    page=12,
-                    flip=actor.facing < 0,
-                    light=55,
-                    upside=True,
-                )
             actor.paint(scene, self.zone)
         if not lift:
             x, feet = s["world_x"], s["world_y"] + 25

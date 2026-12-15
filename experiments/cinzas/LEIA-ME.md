@@ -21,7 +21,7 @@ Abra **Testar Jardim das Cinzas.command** no SSD. O protótipo inicia no Vestíb
 
 ## Testar os encontros
 
-O dano recebido começa desligado. Os ataques do jogador já funcionam. Acione o elevador com um toque no direcional junto às correntes. A plataforma termina o trajeto sozinha.
+O dano recebido começa ligado. A perda de HP aparece em vermelho no canto direito. Os ataques do jogador já funcionam. Acione o elevador com um toque no direcional junto às correntes. A plataforma termina o trajeto sozinha.
 
 - A Mariposa mira antes do mergulho. Saia da marca e ataque ao pousar.
 - O Vigia aquece a lanterna e varre a plataforma. Salte sobre o feixe ou interrompa a preparação.
@@ -33,7 +33,7 @@ Este laboratório é solo. A nave fica aberta para testar o chefe diretamente. O
 
 ## Treino da Jardineira Cega
 
-No ambiente local de teste, defina `JARDIM_GAME_DIR` com a pasta de dados e estados do Ultimate Co-op e execute `python jardim.py --jardineira`. O treino abre a sala 12 com as três árvores acesas e o dano ao jogador ligado. Use **G** para testar a coroa da fase atual, **H / L2** para alternar o dano, **F / R2** para entrar na segunda fase, **R / Start** para reiniciar o duelo e **Esc** para sair. O treino não grava uma partida.
+No ambiente local de teste, defina `JARDIM_GAME_DIR` com a pasta de dados e estados do Ultimate Co-op e execute `python jardim.py --jardineira`. O treino abre a sala 12 com as três árvores acesas e o dano ao jogador ligado. Use **G** para testar a coroa da fase atual, **H / L2** para alternar o dano, **F / R2** para testar a fúria da primeira vida, **V** para acionar a ressurreição, **R / Start** para reiniciar o duelo e **Esc** para sair. O treino não grava uma partida.
 
 | Sinal | Ataque | Esquiva |
 |---|---|---|
@@ -45,6 +45,20 @@ No ambiente local de teste, defina `JARDIM_GAME_DIR` com a pasta de dados e esta
 O contato com o corpo tira vida mesmo quando ela está parada ou protegida. A cauda do vestido e o círculo dourado são decorativos. No avanço aéreo, agache-se até ela passar.
 
 - **75% e 25% de vida**. A coroa de espinhos bloqueia os golpes por 64 e 86 quadros, respectivamente. Se a equipe ficar em silêncio desde o início da guarda, ela se ajoelha ao final. Um passo audível marca onde o próximo pilar vai subir. O sino ou a luz do vitral podem quebrar a guarda se estiverem disponíveis.
-- **50% de vida**. A transformação dura 60 quadros e não pode ser interrompida. Um golpe que cruza os dois primeiros limites de uma vez inicia a transformação diretamente.
+- **50% da primeira vida**. A fúria dura 60 quadros e não pode ser interrompida. Um golpe que cruza os dois primeiros limites de uma vez inicia a fúria diretamente.
 
 A estrela no peito indica uma abertura para contra-atacar. Fora do círculo dourado é possível acertá-la mesmo durante um ataque. Na partida cooperativa, a Jardineira alterna entre os jogadores que fazem barulho. Quando ela se prepara para atacar, o alvo já está definido.
+
+
+### Rainha dos Espinhos
+
+A primeira derrota fecha a Jardineira em uma rosa por 126 quadros. O botão é inofensivo e invulnerável. A chefe renasce de vermelho, com dois terços da vida inicial. Só a segunda derrota libera a passagem e a recompensa.
+
+| Castelo normal | Solo | Dupla | Trio |
+|---|---:|---:|---:|
+| Jardineira | 480 | 1.440 | 2.880 |
+| Rainha | 320 | 960 | 1.920 |
+
+A Chuva de Rosas marca três pontos fixos. Saia das marcas e espere a terceira flor atingir o chão para se aproximar. O contato com o corpo continua causando dano, inclusive durante a coroa a 25% da segunda barra.
+
+Use a mesma revisão de desenvolvimento em todos os computadores da sala. A edição anterior desconhece os novos estados e desenhos.

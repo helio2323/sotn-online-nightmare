@@ -9,7 +9,7 @@ from functools import cache
 from pathlib import Path
 
 from . import catalogue, flor, jardineira, garden_moves as garden, wing_combat as wing
-from .scene import Scene
+from .scene import Scene, ensemble
 
 # Uma ocorrência por criatura, na ordem de catalogue.NAMES. Usamos salas de um andar.
 ROOMS = ((10, 10, 4, 12), (14, 14, 13, 20), (24, 24, 21, 28),
@@ -21,7 +21,8 @@ POSES = dict(
     listen="Escuta", stalk="Perseguição", sweep_warn="Aviso da varredura",
     sweep="Varredura", erupt_warn="Aviso do pilar", erupt="Pilar",
     glide_warn="Recuo do cajado", glide="Corte de seda", rose_warn="Botão de rosa", rose="Rosa de luto",
-    recover="Recuperação", distracted="Distração", ward="Coroa de espinhos", roar="Rugido", dead="Derrota",
+    recover="Recuperação", distracted="Distração", rebirth="Ressurreição", rain_warn="Presságio", rain="Chuva de rosas",
+    ward="Coroa de espinhos", roar="Rugido", dead="Derrota",
 )
 # Categorias da linha do tempo
 REST, WARN, HIT, AFTER, REACT = range(5)
@@ -53,6 +54,10 @@ def sheet(index):
 
 
 def sprite(bank, pal, u, v, w, h):
+    if bank <= -2:
+        clut, body = ensemble()[divmod(-bank-2, 8)]
+        pairs = catalogue.palette(clut, 0, True)
+        return png(b"".join(pairs[c] for c in body), (w, h))
     raw = sheet(bank)
     start = 128 if bank == 1 else 32
     colors = catalogue.palette(raw, pal * 32, True)
@@ -84,6 +89,10 @@ class Recorder(Scene):
             if bank < 0:
                 v -= jardineira.HEIGHT
             pal = 0
+        if page == 13 and v == 0 and self.figures and pal in range(3):
+            index, key = list(self.figures)[pal]
+            bank, u, pal = -2-index*8-key, 0, 0
+            self.figures.clear()
         key = bank, max(0, pal), u, v, w, h
         index = self.images.setdefault(key, len(self.images))
         body = (page == 12 and ((v < 168 or u < 128) if not bank else u < 212)
@@ -179,46 +188,54 @@ def garden_clips(rec, atlas, home, hp, phase):
 
     def demo(action, name, note, ticks, kind="attack"):
         state = garden.spawn(*home)
+        queen = phase == 2 and action != "rebirth"
+        if queen:
+            state.reborn, state.phase = 1, 1
         frames = []
         for t in range(ticks):
             vx = 0
-            if k == 3 and t == (61 if phase else 0):
-                state.turn = {"glide": 1, "rose": 3}.get(action, 0)
+            if k == 3 and t == (61 if phase == 1 else 0):
+                state.turn = {"glide": 1, "rose": 3, "sweep": 2, "pillar": 2}.get(action, 0)
             feet = room.floor
             distance = 76 if k == 1 else 90
             if k == 3:
                 distance = 48 if action == "sweep" else 134
-                if action in ("sweep", "pillar", "glide", "rose") and t in ((61, 62, 84) if phase else (0, 1)):
+                if action in ("sweep", "pillar", "glide", "rose") and t in ((61, 62, 84) if phase == 1 else (0, 1)):
                     vx = 2
                 if action == "walk":
                     distance = 280
-                    vx = 3 if t == (61 if phase else 0) else 0
+                    vx = 3 if t == (61 if phase == 1 else 0) else 0
             tx = x + sign*distance
             # Alvo fora do alcance para os ciclos de locomoção.
             silent = action in ("idle", "bell", "light", "death")
             if silent:
                 tx = x - 200
-            health = hp//2 if phase else hp
+            maximum = garden.second_life(hp) if queen or state.reborn else hp
+            health = hp//2 if phase == 1 else maximum
             if action == "ward" and t >= (72 if phase else 12):
-                health = hp//4 if phase else 3*hp//4
+                health = maximum//4 if phase else 3*hp//4
                 vx = int(t in (108, 109)) if phase else 0
             if action == "interrupt" and t >= 20:
                 health -= 1
             if action == "death" and t >= 10:
                 health = 0
+            if k == 3 and action == "rebirth" and t >= 12:
+                health = 0 if t < 12+garden.REBIRTH_TICKS else garden.second_life(hp)
+                distance = 100
+                tx = x + sign*distance
             light = None
             if action == "light" and t >= (72 if phase else 12):
                 light = garden.Rect(x-72, y+18, 30, 36) if k == 1 else garden.Rect(x-20, y-64, 40, 64)
             bell = (576 if sign < 0 else 192) if k == 3 else x+64
             inp = garden.TickInput((garden.PlayerInput(tx, feet, vx, 0, 100, 100),),
-                                   health, hp, light, bell if action == "bell" and t == (72 if phase else 12) else None)
+                                   health, maximum, light, bell if action == "bell" and t == (72 if phase else 12) else None)
             state, out = garden.step(state, room, inp)
             rec.t = state.clock
             rec.actor(state, out)
             cat = WARN if out.warning else HIT if out.hitbox else REST
             if out.pose in ("recover", "settled", "rise", "cool"):
                 cat = AFTER
-            elif out.pose in ("ward", "roar", "lured", "stunned", "distracted", "alert", "stagger", "dead"):
+            elif out.pose in ("rebirth", "ward", "roar", "lured", "stunned", "distracted", "alert", "stagger", "dead"):
                 cat = REACT
             frames.append(rec.frame(cat, POSES[out.pose], None if silent or action == "walk" else (tx, feet-18),
                                     out.body, out.vulnerable, out.warning, out.hitbox))
@@ -235,13 +252,17 @@ def garden_clips(rec, atlas, home, hp, phase):
         demo("bell", "Alerta do sino", "O toque do sino muda a orientação do Vigia e suspende a patrulha.", 107, "react")
         demo("interrupt", "Desequilíbrio", "Ao perder HP no aquecimento, o Vigia cancela o feixe e fica vulnerável.", 96, "react")
     else:
+        if phase == 2:
+            demo("rebirth", "Chuva de rosas", "A Rainha renasce com uma segunda barra. Saia das três marcas antes da chuva de rosas.", 285)
         demo("sweep", "Varredura" if not phase else "Varredura e pilar",
              "Ao ouvir um passo próximo, a Jardineira espalha raízes à frente." if not phase else
-             "O rugido abre a fase. A varredura agora emenda um pilar antes da recuperação.", 210 if phase else 111)
+             "A varredura emenda um pilar antes da recuperação.", 210 if phase else 111)
         demo("pillar", "Pilar de raízes", "Um passo distante fixa a posição da coluna. As raízes sobem 80 px no ponto marcado.", 180 if phase else 119)
         demo("glide", "Corte de seda", "Ela recolhe o cajado e dispara na direção dos espinhos. Agache-se e ataque na freada.", 209 if phase else 142)
         demo("rose", "Rosa de luto", "A flor sai rente ao chão. Salte sobre ela." if not phase else
              "Salte na ida. Quando a rosa subir e voltar, agache-se para deixá-la passar.", 270 if phase else 171)
+        if phase != 2:
+            demo("rebirth", "Ressurreição", "Ao zerar a primeira barra, a rosa se fecha. A luta continua na forma de Rainha dos Espinhos.", 137, "react")
         demo("ward", "Coroa de espinhos",
              "A 25% de vida o último passo chama raízes. Afaste-se da marca." if phase else
              "A 75% de vida a coroa bloqueia golpes. Fique imóvel para ganhar uma abertura ou toque o sino.",
@@ -250,7 +271,9 @@ def garden_clips(rec, atlas, home, hp, phase):
         demo("idle", "Escuta", "Sem passos audíveis, a chefe permanece no lugar.", 115 if phase else 60, "move")
         demo("bell", "Distração pelo sino", "O sino desvia a Jardineira. Ela se vira para o som e deixa a guarda aberta.", 145 if phase else 125, "react")
         demo("light", "Luz do vitral", "A entrada de luz simula o contato com o vitral e deixa a chefe atordoada.", 137 if phase else 106, "react")
-    demo("death", "Derrota", "A Jardineira cai de joelhos e se desfaz em pétalas." if k == 3 else
+    if k == 3 and phase != 2:
+        return clips
+    demo("death", "Derrota", "A Rainha se desfaz em pétalas e libera a passagem." if k == 3 else
          "Ao zerar o HP, o corpo desaparece e restam partículas.", 60, "react")
     return clips
 
@@ -277,7 +300,7 @@ def wing_clips(rec, atlas, index, phase):
     move, motion, title, note = {
         1: ("Voo", "Oscila em dois eixos até fixar um ponto de pouso.",
             "Mergulho", "Marca a posição do alvo, mergulha e sobe de volta. O contato acompanha o corpo durante o retorno."),
-        2: ("Patrulha", "Anda dentro da faixa segura do piso e para para golpear. Não há quadros exclusivos de pernas.",
+        2: ("Patrulha", "Anda dentro da faixa segura do piso e para para golpear. O manto acompanha o passo e o recuo.",
             "Golpe frontal", f"Interrompe a patrulha e atinge uma faixa de {(78, 97, 70, 106)[zone]} px à frente."),
         3: ("Aproximação", "Avança até ficar a 104 px do alvo e aguarda o ataque.", *BOSSES[zone]),
         4: ("Flutuação", "Flutua na vertical sem mudar de posição horizontal.",
@@ -289,9 +312,6 @@ def wing_clips(rec, atlas, index, phase):
         actor.step(zone, width, home, t, [target], phase, reverse,
                    patrol=wing.patrol_limits(atlas, home))
         rec.t = t
-        if zone == 3 and k == 3:  # reflexo de Ensemble.draw
-            rec.quad(actor.x-40, 39, actor.frame*80, 144, 80, 80, pal=-1,
-                     page=12, flip=actor.facing < 0, light=55, upside=True)
         actor.paint(rec, zone)
         w, h = {1: (26, 28), 2: (26, 50), 3: (46, 66), 4: (28, 32)}[k]
         body = (actor.x-w//2, actor.y-h, w, h)
@@ -331,7 +351,7 @@ def build():
                 home = atlas["enemies"][index]
                 stats = [catalogue.stats(area, k, count, reverse) for count in (1, 2, 3)]
                 phases = []
-                for phase in range(2 if k == 3 or area else 1):
+                for phase in range(3 if area == 0 and k == 3 else 2 if k == 3 or area else 1):
                     if area:
                         clips = wing_clips(rec, atlas, index, phase)
                     elif k:

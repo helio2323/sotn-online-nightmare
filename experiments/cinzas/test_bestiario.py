@@ -29,6 +29,19 @@ class BestiaryTest(TestCase):
                         catalogue.stats(zone, kind, n, bool(reverse)) for n in (1, 2, 3)
                     ])
 
+    def test_queen_and_all_eight_actor_keys(self):
+        from .scene import ensemble, DIMENSIONS
+        self.assertEqual(len(DIMENSIONS), 18)
+        for i, (w, h) in DIMENSIONS.items():
+            poses = {ensemble()[i, f][1] for f in range(8)}
+            self.assertEqual(len(poses), 8, i)
+            self.assertTrue(all(len(p) == w*h//2 and any(p) for p in poses))
+        for side in self.book["people"][3]["sides"]:
+            opening, fury, queen = side["phases"]
+            self.assertEqual(queen[0]["name"], "Chuva de rosas")
+            self.assertTrue(all(any(c["name"] == "Ressurreição" for c in bar)
+                                for bar in (opening, fury)))
+
     def test_live_frames_and_attacks(self):
         for person in self.book["people"]:
             for side in person["sides"]:

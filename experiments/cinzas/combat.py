@@ -110,7 +110,7 @@ class Combat:
         for j in order:
             a = e.entity(88+2*j)
             hp = e.read(a+62, '<h')
-            if self.room.id == 12 and flags & ritual.WON and hp > 0:
+            if self.room.id == 12 and flags & ritual.WON and self.states[j].mode != moves.DEAD:
                 # The castle journal can also arrive after loading this room.
                 hp = 0
                 e.write(a+62, 0, '<h')
@@ -126,8 +126,15 @@ class Combat:
                 vulnerable = True
                 e.write_bytes(a+120, FLOWER.pack(*plant.picture, plant.direction))
             else:
-                inp = TickInput(players, hp, self.maximum[j], light, bell)
-                state, out = step(self.states[j], self.room, inp)
+                old = self.states[j]
+                maximum = moves.second_life(self.maximum[j]) if old.reborn else self.maximum[j]
+                inp = TickInput(players, hp, maximum, light, bell)
+                state, out = step(old, self.room, inp)
+                if state.mode == moves.G_REBIRTH or (state.reborn and not old.reborn):
+                    # Lethal native damage leaves the death bit set and can
+                    # produce negative HP. Keep this same synchronized slot.
+                    e.write(a+52, e.read(a+52) & ~256, "<I")
+                    e.write(a+62, state.last_hp, "<h")
                 self.states[j] = state
                 body, strike, vulnerable = out.body, out.hitbox, out.vulnerable
                 if state.kind == WARDEN and strike:

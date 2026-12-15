@@ -42,6 +42,13 @@ EDGE = 16  # flyers keep this far from the room's side walls
 MOTH, WARDEN, GARDENER = 1, 2, 3
 KINDS = (MOTH, WARDEN, GARDENER)
 DEAD = 15
+G_REBIRTH, G_RAIN_WARN, G_RAIN = 16, 17, 18
+REBIRTH_TICKS = 126
+RAIN_STEP = 32
+
+
+def second_life(maximum):
+    return maximum * 2 // 3
 
 # Mariposa Fúnebre
 M_HOVER, M_AIM, M_DIVE, M_SETTLE, M_RISE, M_LURED, M_STUN = range(7)
@@ -80,7 +87,8 @@ BAND_H = 12
 (G_LISTEN, G_STALK, G_SWEEP_WARN, G_SWEEP, G_ERUPT_WARN, G_ERUPT,
  G_RECOVER, G_DISTRACTED, G_STUNNED, G_ROAR, G_GLIDE_WARN, G_GLIDE, G_ROSE_WARN, G_ROSE, G_WARD) = range(15)
 GARDENER_POSES = ("listen", "stalk", "sweep_warn", "sweep", "erupt_warn", "erupt",
-                  "recover", "distracted", "stunned", "roar", "glide_warn", "glide", "rose_warn", "rose", "ward")
+                  "recover", "distracted", "stunned", "roar", "glide_warn", "glide", "rose_warn", "rose", "ward",
+                  "dead", "rebirth", "rain_warn", "rain")
 GARDENER_INSET = 40
 WALK_HEARING = 160
 RUN_HEARING = 320  # |vx| >= 3 counts as running
@@ -103,11 +111,12 @@ GARDENER_BELL_GUARD = 360
 GARDENER_LIGHT_GUARD = 300
 ROSE_TRAVEL = (58, 44)
 ROSE_PAUSE = 20
-CASTS = {G_SWEEP_WARN: (G_SWEEP, SWEEP_WARN_TICKS, "roots"),
+CASTS = {G_RAIN_WARN: (G_RAIN, (48, 42), "rain"),
+         G_SWEEP_WARN: (G_SWEEP, SWEEP_WARN_TICKS, "roots"),
          G_ERUPT_WARN: (G_ERUPT, ERUPT_WARN_TICKS, "roots"),
          G_GLIDE_WARN: (G_GLIDE, (48, 38), "glide"),
          G_ROSE_WARN: (G_ROSE, (54, 42), "bloom")}
-ACTIVE = {G_SWEEP: STRIKE_TICKS, G_ERUPT: ERUPT_STRIKE_TICKS, G_GLIDE: None,
+ACTIVE = {G_RAIN: (3*RAIN_STEP, 3*RAIN_STEP), G_SWEEP: STRIKE_TICKS, G_ERUPT: ERUPT_STRIKE_TICKS, G_GLIDE: None,
           G_ROSE: (ROSE_TRAVEL[0]+1, ROSE_TRAVEL[1]*2 + ROSE_PAUSE + 1)}
 
 
@@ -178,12 +187,20 @@ class ActorState:
     target_y: int = 0
     turn: int = 0  # Garden cast and audible target rotation
 
+    reborn: int = 0
+
     def pack(self) -> bytes:
-        return STATE_FORMAT.pack(*(getattr(self, f.name) for f in fields(self)))
+        # Preserve the size and cue offset on the wire. Low bit = tempo,
+        # high bit = second life. The two must not be used interchangeably.
+        values = [getattr(self, f.name) for f in fields(self) if f.name != "reborn"]
+        values[2] |= int(self.reborn) << 7
+        return STATE_FORMAT.pack(*values)
 
     @classmethod
     def unpack(cls, data: bytes) -> ActorState:
         state = cls(*STATE_FORMAT.unpack(data))
+        state.reborn = state.phase >> 7
+        state.phase &= 127
         if state.kind not in KINDS:
             raise ValueError(f"unknown kind {state.kind}")
         return state
@@ -532,15 +549,20 @@ def _gardener_body(s: ActorState) -> Rect:
     # zone lifts with the torso so the player can duck through the glide.
     if s.mode == G_GLIDE:
         return Rect(s.x - 12, s.y - 77, 24, 42)
-    if s.mode in (G_STUNNED, G_RECOVER):
-        return Rect(s.x - 12, s.y - 50, 24, 50)
-    return Rect(s.x - 12, s.y - 72, 24, 72)
+    # The skirt trails behind the torso. Include the visible front and
+    # the first folds at the back, but never the full train or the staff.
+    h = 50 if s.mode in (G_STUNNED, G_RECOVER) else 78
+    return Rect(s.x - 19 - 3*s.facing, s.y-h, 38, h)
 
 
 def _cast(s, lo, hi):
     """Commit to a direction. No tracking after the first tell."""
     distance = abs(s.target_x - s.x)
     option = s.turn % 4
+    if s.reborn and option == 0:
+        s.target_x = _clamp(s.target_x, lo+46, hi-46)
+        _set(s, G_RAIN_WARN)
+        return
     if option == 1:
         # The crook passes at shoulder height. The white train never hits.
         end = _clamp(s.x + s.facing * min(154, distance + 68), lo, hi)
@@ -556,6 +578,10 @@ def _cast(s, lo, hi):
             _set(s, G_ROSE_WARN)
             return
     _set(s, G_SWEEP_WARN if distance <= SWEEP_REACH else G_ERUPT_WARN)
+
+
+def rain_x(s, index):
+    return s.target_x + (0, -46, 46)[index]*s.facing
 
 
 def _rose(s):
@@ -682,6 +708,15 @@ def _gardener(s: ActorState, room: Room, inp: TickInput, hit: bool) -> Output:
                                    s.y - 50, abs(s.x - s.target_x) + 44, 16))
     elif s.mode == G_GLIDE:
         hitbox = _clip(room, Rect(s.x + (0 if s.facing > 0 else -44), s.y - 50, 44, 16))
+    elif s.mode == G_RAIN_WARN:
+        warning = Rect(s.target_x-60, s.y-6, 120, 6)
+    elif s.mode == G_RAIN:
+        wave, t = divmod(s.timer, RAIN_STEP)
+        cx = rain_x(s, wave)
+        if t < 27:
+            # Accelerate near the floor. Each impact leaves a five-tick gap.
+            cy = s.y-187 + 175*t*t//676
+            hitbox = Rect(cx-12, cy-12, 24, 24)
     elif s.mode == G_ROSE_WARN:
         warning = Rect(min(s.x, s.target_x), s.y-26, abs(s.target_x-s.x), 24)
     elif s.mode == G_ROSE:
@@ -705,6 +740,25 @@ def step(state: ActorState, room: Room, inp: TickInput) -> tuple[ActorState, Out
     s.bell_guard = max(0, s.bell_guard - 1)
     s.light_guard = max(0, s.light_guard - 1)
     hit = 0 < inp.hp < s.last_hp
+    if s.kind == GARDENER and s.mode != DEAD and not s.reborn and (
+            inp.hp <= 0 or s.mode == G_REBIRTH):
+        if s.mode != G_REBIRTH:
+            _set(s, G_REBIRTH)
+            s.last_hp = 0
+        if s.timer < REBIRTH_TICKS:
+            return s, Output(s.x, s.y, "rebirth", s.facing, False, "", None, None, None,
+                             "wilt" if not s.timer else "")
+        # Let the player move away before the core restores body contact.
+        s.phase, s.reborn, s.turn = 1, 1, 0
+        s.last_hp = second_life(inp.hp_max)
+        s.bell_guard, s.light_guard, s.cooldown = 0, 90, 0
+        lo, hi = gardener_span(room, s.home_x, s.home_y)
+        target = _nearest(inp, s.x, s.y)
+        s.target_x = _clamp(target.x if target else s.x, lo+46, hi-46)
+        s.facing = _sign(s.target_x-s.x, s.facing)
+        _set(s, G_RAIN_WARN)
+        out = _gardener(s, room, inp._replace(hp=s.last_hp, hp_max=s.last_hp), False)
+        return s, replace(out, effect="bloom")
     if inp.hp <= 0 or s.mode == DEAD:
         effect = "" if s.mode == DEAD else "defeated"
         if s.mode != DEAD:

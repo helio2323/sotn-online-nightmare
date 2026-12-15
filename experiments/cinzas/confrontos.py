@@ -1,6 +1,7 @@
 """Native attacks, HP, lift, ritual and both boss phases on a disposable state."""
 from jardim import Garden, emu, cue
 from combat import stats
+import garden_moves as gm
 
 
 def check():
@@ -20,6 +21,19 @@ def check():
             assert g.combat.events[0].hitbox is None
             assert (e.snapshot()["hp"] < 85) == hurts
             print("contato", harm, hp, e.snapshot()["hp"])
+        for dx in (-18, 18):
+            for second in (0, 1):
+                g.set_harm(False)
+                g.load(12, 509+dx, 199)
+                if second:
+                    e.write(e.entity(88)+62, 0, "h")
+                    for _ in range(gm.REBIRTH_TICKS+1):
+                        g.tick()
+                    assert g.combat.states[0].reborn
+                g.set_harm(True)
+                g.tick()
+                print("toque lateral", dx, second, e.snapshot()["hp"])
+                assert e.snapshot()["hp"] < 85 and g.combat.events[0].hitbox is None
         # The same native sword swing must connect only after the seal drops.
         for hp in (360, 240, 480):
             g.flags = 0
@@ -78,6 +92,12 @@ def check():
         e.write(e.entity(88)+62, 230, "h")
         g.tick()
         assert g.combat.events[0].pose == "roar"
+        e.write(e.entity(88)+62, 0, "h")
+        g.tick()
+        assert g.flags == 7 and g.combat.states[0].mode == gm.G_REBIRTH
+        for _ in range(gm.REBIRTH_TICKS):
+            g.tick()
+        assert g.flags == 7 and e.read(e.entity(88)+62, "h") == 320
         e.write(e.entity(88)+62, 0, "h")
         g.tick()
         assert g.flags == 15

@@ -1,5 +1,5 @@
 // Bake the original 16-colour Gardener rig into PS1 texture rows.
-// node experiments/cinzas/weave.mjs poses.png poses2.png. Only one pose lives in VRAM at a time.
+// node experiments/cinzas/weave.mjs poses.png poses2.png renascida.png. Only one pose lives in VRAM at a time.
 import {readFileSync, writeFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 const file = name => new URL('tiles/'+name, import.meta.url)
@@ -42,12 +42,13 @@ function colour(r,g,b) {
     }
     return best
 }
-function keys(path,anchors,feet) {
+function keys(path,anchors,feet,thorns=false) {
     const raw=execFileSync('ffmpeg',['-v','error','-i',path,'-pix_fmt','rgb24','-f','rawvideo','-'],
                            {maxBuffer:8<<20})
     if(raw.length!==1254*1254*3) throw Error('Expected the full 1254px pose sheet')
     return anchors.map((cx,n)=>{
         const row=n>>2, col=n%4, bounds=row===1 ? [0,286,588,942,1254] : [0,312,627,939,1254]
+        if(thorns)bounds.splice(0,5,...(row===3?[0,286,638,937,1254]:[0,312,627,939,1254]))
         const edges=[0,300,615,926,1254]
         const data=page(160)
         for(let j=0;j<112;j++) for(let i=0;i<160;i++) {
@@ -67,13 +68,14 @@ function keys(path,anchors,feet) {
 function existingDrawings() {
     const data=readFileSync(file('jardineira.4bpp'))
     const body=data.subarray(32+128*112,-32)
-    if(body.length!==32*160*112/2) throw Error('Incompatible body keys')
+    if(body.length!==48*160*112/2) throw Error('Incompatible body keys')
     return [body]
 }
-if(![2,4].includes(process.argv.length))throw Error('Pass both concept sheets or neither')
+if(![2,5].includes(process.argv.length))throw Error('Pass three concept sheets or neither')
 const drawings=process.argv.length===2 ? existingDrawings() : [
     ...keys(process.argv[2],[130,435,760,1065,135,441,789,1100,135,447,778,1078,141,455,765,1070],[277,591,902,1213]),
-    ...keys(process.argv[3],[126,442,756,1060,133,435,753,1101,136,447,778,1093,151,438,756,1083],[278,590,903,1228])
+    ...keys(process.argv[3],[126,442,756,1060,133,435,753,1101,136,447,778,1093,151,438,756,1083],[278,590,903,1228]),
+    ...keys(process.argv[4],[157,458,776,1065,129,435,757,1084,129,445,769,1081,133,435,759,1065],[279,590,903,1214],true)
 ]
 const palette=Buffer.alloc(32)
 ;['000000','170d25','421137','77123b','b31243','e72755','ff6380','ffaca4',

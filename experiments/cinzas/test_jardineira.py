@@ -93,6 +93,29 @@ class GardenerTests(unittest.TestCase):
                 self.assertEqual(nxt.mode, broken if mode == gm.G_WARD else gm.G_ROAR)
                 self.assertEqual(out.vulnerable, mode == gm.G_WARD)
 
+    def test_second_life_restores_once_and_keeps_the_first_kill_out_of_the_journal(self):
+        p = gm.PlayerInput(420, 224, 0, 0, 70, 80)
+        for maximum in (480, 1440, 2880):
+            s = self.boss
+            for t in range(gm.REBIRTH_TICKS):
+                s, out = gm.step(s, self.room, gm.TickInput((p,), -7 if not t else 0, maximum))
+                self.assertEqual(s.mode, gm.G_REBIRTH)
+                self.assertFalse(out.body or out.hitbox or out.vulnerable or out.effect == "defeated")
+                self.assertEqual(gm.ActorState.unpack(s.pack()), s)
+            s, out = gm.step(s, self.room, gm.TickInput((p,), 0, maximum))
+            self.assertTrue(s.reborn and out.warning)
+            self.assertEqual(s.last_hp, maximum*2//3)
+            self.assertEqual(gm.ActorState.unpack(s.pack()), s)
+            columns = set()
+            for _ in range(145):
+                s, out = gm.step(s, self.room, gm.TickInput((p,), s.last_hp, maximum*2//3))
+                if out.hitbox:
+                    columns.add(out.hitbox.x)
+            self.assertEqual(len(columns), 3)
+            for event in ("defeated", ""):
+                s, out = gm.step(s, self.room, gm.TickInput((p,), 0, maximum*2//3))
+                self.assertEqual((s.mode, out.effect), (gm.DEAD, event))
+
     def test_second_phase_rose_returns_high(self):
         for phase in (0, 1):
             frames = self.fight(3, phase)

@@ -355,7 +355,7 @@ async function load(scroll=false){
  $('#place').innerHTML='<b>Sala '+pad(room.number)+'</b> &nbsp;·&nbsp; '+room.name;
  canvas.setAttribute('aria-label',person.name+' em '+room.name);
  group('#castle',[icon('sun')+'<span>Normal</span>',icon('moon')+'Invertido'],side,i=>{side=i;load()});
- $('tbody').innerHTML=variant.stats.map(([hp,atk],i)=>'<tr><td>'+['1 jogador','2 jogadores','3 jogadores'][i]+'</td><td>'+hp.toLocaleString('pt-BR')+'</td><td>'+atk+'</td></tr>').join('');
+
  index(scroll);
  await Promise.all([background,...sprites].map(im=>im.decode()));
  if(version!==generation)return;
@@ -365,9 +365,12 @@ function setup(){
  clips=variant.phases[phase];clip=clips[move];frames=clip.frames;
  history.replaceState(null,'','#'+(phase||move?[current,side,phase,move].join('-'):side?current+'-1':current));
  $('#phase').hidden=$('#threshold').hidden=variant.phases.length===1;
- group('#phase',person.boss?['Fase I','Fase II']:['HP > 50%','HP ≤ 50%'],phase,i=>{phase=i;setup()});
+ const queen=current===3 && phase===2;
+ $('h2').textContent=queen?'Rainha dos Espinhos':person.name;
+ $('tbody').innerHTML=variant.stats.map(([hp,atk],i)=>'<tr><td>'+['1 jogador','2 jogadores','3 jogadores'][i]+'</td><td>'+(queen?Math.floor(2*hp/3):hp).toLocaleString('pt-BR')+'</td><td>'+atk+'</td></tr>').join('');
+ group('#phase',current===3?['Jardineira','Fúria','Rainha']:person.boss?['Fase I','Fase II']:['HP > 50%','HP ≤ 50%'],phase,i=>{phase=i;move=0;setup()});
  const prep=person.area?clips[0].frames.findIndex(f=>f[0]===2)-clips[0].frames.findIndex(f=>f[0]===1):null;
- $('#threshold').textContent=(person.boss?(phase?'Até 50% de HP':'Acima de 50% de HP'):'')+
+ $('#threshold').textContent=(current===3?['Primeira vida · Acima de 50%','Primeira vida · Até 50%','Segunda vida · Após a ressurreição'][phase]:person.boss?(phase?'Até 50% de HP':'Acima de 50% de HP'):'')+
   (prep?(person.boss?' · ':'')+'Preparo em '+prep+' quadros'+(side?' no invertido':''):'')+'.';
  $('#note').textContent=clip.note;
  const menu=$('#movements');menu.replaceChildren();
@@ -522,9 +525,9 @@ function gallery(){
  const images=person.images,bodies=images.filter(im=>im.roles.some(r=>r!==5));
  const unique=new Set(bodies.map(im=>im.original)).size;
  const note=unique===1?'Um só desenho corporal. Movimento, orientação, brilho e efeitos distinguem as ações.':
-  current===0?'O Lírio usa 14 quadros corporais e dois para a semente. A raiz não se desloca.':
-  current===3?unique+' poses da Jardineira. O círculo dourado bloqueia golpes. O contato com o corpo ainda tira vida.':
-  unique+' desenhos corporais distintos em '+bodies.length+' quadros. O aviso e o golpe reutilizam poses do ciclo de movimento.'+
+  current===0?'O Lírio tem oito poses e dois quadros da semente. A raiz fica presa ao solo.':
+  current===3?unique+' poses da Jardineira e da Rainha. O círculo dourado bloqueia golpes. O contato com o corpo ainda tira vida.':
+  unique+' desenhos corporais distintos. Compare a preparação, o ataque e o recuo.'+
    (current%4===1?' A patrulha não tem quadros exclusivos de pernas.':'');
  $('#limits').textContent=note;
  const filters=[['Todos',-1],['Movimento',0],['Aviso',1],['Ataque',2],['Efeitos',5]];

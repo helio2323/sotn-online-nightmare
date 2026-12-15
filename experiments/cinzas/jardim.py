@@ -4,11 +4,11 @@ import emu
 if __package__:
     from .flor import Encounter
     from .combat import Combat
-    from . import ritual
+    from . import ritual, garden_moves as gm
 else:
     from flor import Encounter
     from combat import Combat
-    import ritual
+    import ritual, garden_moves as gm
 import os
 import json
 import struct
@@ -501,8 +501,8 @@ def play(demo=False, boss=False):
             g.flags = ritual.ALL
             g.load(12, 433, 199)
 
+        g.set_harm(True)
         if boss:
-            g.set_harm(True)
             practice()
         count = 0
         opened_map = False
@@ -536,11 +536,17 @@ def play(demo=False, boss=False):
                 guia.show(pg, screen, g, rooms, image)
                 clock.wait()
                 continue
+            if boss and g.idx == 12 and command == "v" and not g.combat.states[0].reborn:
+                e.write(e.entity(88)+62, 0, "h")
             if boss and g.idx == 12 and (command in ("f", "g") or "r2" in fresh):
                 hp = e.read(e.entity(88)+62, "h")
                 maximum = g.combat.maximum[0]
+                if g.combat.states[0].reborn:
+                    maximum = gm.second_life(maximum)
                 target = maximum//2
-                if command == "g":
+                if g.combat.states[0].reborn:
+                    target = maximum//4
+                elif command == "g":
                     target = maximum*(3 if hp > maximum//2 else 1)//4
                 if hp > target:
                     e.write(e.entity(88)+62, target, "h")
@@ -593,19 +599,27 @@ def play(demo=False, boss=False):
                 hp = max(0, e.read(e.entity(88)+62, "h"))
                 pose = g.combat.events[0].pose if g.combat.events else ""
                 shield = pose in ("ward", "roar")
-                tag = "IMUNE" if shield else "Jardineira"
-                label(f"{tag}   {hp} / 480", width // 2 - 72, 9, font, "#ffcf70" if shield else "#ffa7b5")
+                second = g.combat.states[0].reborn
+                maximum = gm.second_life(480) if second else 480
+                tag = "IMUNE" if shield else "Rainha" if second else "Jardineira"
+                text = "A rosa desperta..." if pose == "rebirth" else f"{tag}   {hp} / {maximum}"
+                label(text, width // 2 - 72, 9, font, "#ffcf70" if shield else "#ffa7b5")
             elif g.encounter.text:
                 label(g.encounter.text, width // 2, 10, font, "#ffc17d")
             label(
+                g.last_hit if g.grace and g.harm else
                 f"{e.snapshot()['hp']} HP    •    " + ("Combate" if g.harm else "Sem dano"),
                 width - 14,
                 10,
                 font,
-                "#9ce4c6",
+                "#ff8383" if g.grace and g.harm else "#9ce4c6",
                 True,
             )
             label(
+                "Afaste-se do botão. A Rainha dos Espinhos está prestes a despertar."
+                if boss and g.idx == 12 and pose == "rebirth" else
+                "Chuva de rosas   •   Saia das três marcas no chão. Volte após a última queda."
+                if boss and g.idx == 12 and pose in ("rain_warn", "rain") else
                 "Coroa de espinhos   •   Pare de andar ou toque o sino com ↑. O corpo ainda causa dano."
                 if boss and g.idx == 12 and pose == "ward" else
                 "Transformação   •   Afaste-se e espere o círculo dourado desaparecer."
@@ -618,7 +632,7 @@ def play(demo=False, boss=False):
                 "#f1d195" if g.exits() else "#c3b8db",
             )
             label(
-                "Z  Pulo    •    X  Ataque    •    G  Coroa    •    F / R2  Fase 2    •    H / L2  Dano    •    R / Start  Reiniciar    •    Esc  Sair"
+                "Z Pulo  •  X Ataque  •  G Coroa  •  F / R2 Fúria  •  V Renascer  •  H / L2 Dano  •  R / Start Reiniciar  •  Esc Sair"
                 if boss else "Tab  Mapa     •     Z  Pulo     •     X  Ataque     •     H  Dano     •     Q E  Salas     •     R  Reiniciar",
                 12,
                 dh + 59,

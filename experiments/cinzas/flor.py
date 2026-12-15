@@ -119,7 +119,7 @@ class Lily:
         glow = 128
         t = self.ticks
         if self.phase == "rest":
-            frame = (0, 1, 2, 1)[t // 11 % 4]
+            frame = (0, 1, 2, 1)[t // 8 % 4]
         elif self.phase == "bite":
             if t < 27:
                 frame = 3 + min(2, t // 9)

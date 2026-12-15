@@ -206,6 +206,11 @@ def quest(inverted, out):
         # have separate tests in experiments/cinzas/confrontos.py.
         g.write(g.entity(88)+62, 0, 'h')
         s.step(6)
+        assert run.flags == 7
+        s.step(126)
+        assert run.combat.states[0].reborn and run.flags == 7
+        g.write(g.entity(88)+62, 0, 'h')
+        s.step(6)
         assert run.flags == 15, run.flags
         for idx, target in ((12, 2), (2, 12), (11, 4), (4, 11)):
             link, = run.layout[idx]['links']
@@ -367,16 +372,24 @@ def pilgrimage(out):
         move(355)
         # Approach on foot, dodge the marked lane, jump the sweep and punish recovery.
         phases = set()
-        for _ in range(1200):
+        seen = set()
+        for _ in range(2000):
             state = run.combat.states[0]
             if run.flags & 8:
                 break
             phases.add(state.phase)
+            seen.add(state.mode)
             diff = state.x - x()
             face = 'right' if diff > 0 else 'left'
             away = 'left' if diff > 0 else 'right'
             gap = abs(diff)
-            if state.mode in (moves.G_GLIDE_WARN, moves.G_GLIDE):
+            if state.mode == moves.G_REBIRTH:
+                press(away if gap < 46 else '', 4)
+            elif state.mode == moves.G_RAIN_WARN:
+                press(away if abs(x()-state.target_x) < 78 else '', 4)
+            elif state.mode == moves.G_RAIN:
+                press(away if abs(x()-state.target_x) < 78 else '', 3)
+            elif state.mode in (moves.G_GLIDE_WARN, moves.G_GLIDE):
                 press('down', 3)
             elif state.mode == moves.G_WARD:
                 press('', 5)  # Stay silent so the delayed pillar never locks.
@@ -403,6 +416,7 @@ def pilgrimage(out):
             else:
                 press(away if state.mode in (moves.G_LISTEN, moves.G_STALK) else '', 3)
         assert run.flags == 15 and phases == {0, 1}
+        assert {moves.G_REBIRTH, moves.G_RAIN} <= seen
         move(722)
         door('up', 2)
         press('', 44)
