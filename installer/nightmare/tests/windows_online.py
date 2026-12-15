@@ -8,8 +8,8 @@ import subprocess
 import time
 import urllib.request
 
-URL = "https://s3.viralshortsai.com.br/sotn-nightmare/beta-v0.1-r14.1/Nightmare-Windows.exe"
-SHA256 = "155361c422cf556128b0e7d86aa705639e7e4d6864c354d765cb684f39a1dfc8"
+URL = "https://s3.viralshortsai.com.br/sotn-nightmare/beta-v0.1-r15/Nightmare-Windows.exe"
+SHA256 = "98d83f391531a0ae6acbe749c46f2dba74b837204f5b5a597339e43190382fb0"
 
 
 def check():
@@ -151,6 +151,8 @@ def check():
                 finished = ui.IsWindowEnabled(button)
                 current = ui.SendMessageW(bar, 0x0408, 0, 0)  # PBM_GETPOS
                 assert previous <= current <= 100, text(label)
+                if current > 0 and not previous:
+                    preview("04-progress")
                 if current > previous:
                     print(current, text(label).splitlines()[0], flush=True)
                 previous = current
@@ -165,6 +167,7 @@ def check():
                     print(*report.read_text(encoding="utf8").splitlines()[-12:], sep="\n", flush=True)
                 assert previous == 100 and text(button) == "Jogar agora", text(label)
             else:
+                preview("05-recovery")
                 assert 0 < previous < 100 and text(button) == "Retomar instalação"
                 assert text(label).startswith("Aplicativo instalado. Faltam PS1 Saturn PSP.")
                 assert (dest / "data/nightmare-setup.txt").read_text().strip() == "missing PS1 Saturn PSP"

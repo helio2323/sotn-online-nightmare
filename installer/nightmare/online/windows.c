@@ -13,7 +13,7 @@
 #define DONE (WM_APP+1)
 #define UPDATE (WM_APP+2)
 #define TOTAL @SIZE@
-static const wchar_t title[]=L"Nightmare Edition  /  Beta v0.1 r14.1";
+static const wchar_t title[]=L"Nightmare Edition  /  Beta v0.1 r15";
 static HWND importBtn, logBtn, desk, win, folder, pick, action, bar, label;
 static wchar_t dest[MAX_PATH];
 static BOOL busy, ready;
@@ -21,7 +21,7 @@ static wchar_t lastInstall[MAX_PATH];
 static DWORD overallPercent;
 static FILETIME started;
 static ULONGLONG setupTime;
-static HFONT font, heading;
+static HFONT font;
 
 @WINDOWS_DISCS@
 static Scan current;
@@ -53,7 +53,7 @@ static BOOL shortcut(void) {
     if (FAILED(CoCreateInstance(&CLSID_ShellLink,NULL,CLSCTX_INPROC_SERVER,&IID_IShellLinkW,(void**)&link)))
         return FALSE;
     if (FAILED(IShellLinkW_QueryInterface(link,&IID_IPersistFile,(void**)&file))) goto cleanup;
-    const wchar_t *names[]={L"\\Nightmare Edition.lnk",L"\\Nightmare Edition r14.1.lnk"};
+    const wchar_t *names[]={L"\\Nightmare Edition.lnk",L"\\Nightmare Edition r15.lnk"};
     for (int i=0;i<2;i++) {
         path[desktop]=0;
         wcscat_s(path,MAX_PATH,names[i]);
@@ -73,7 +73,7 @@ static BOOL shortcut(void) {
     }
     ok=SUCCEEDED(IShellLinkW_SetPath(link,script)) &&
        SUCCEEDED(IShellLinkW_SetWorkingDirectory(link,dest)) &&
-       SUCCEEDED(IShellLinkW_SetDescription(link,L"SOTN Online Nightmare • Beta v0.1 r14.1")) &&
+       SUCCEEDED(IShellLinkW_SetDescription(link,L"SOTN Online Nightmare • Beta v0.1 r15")) &&
        SUCCEEDED(IShellLinkW_SetIconLocation(link,icon,0)) &&
        SUCCEEDED(IPersistFile_Save(file,path,TRUE));
     if (ok) SHChangeNotify(SHCNE_UPDATEITEM,SHCNF_PATHW,path,NULL);
@@ -195,9 +195,12 @@ finish:
     return 0;
 }
 
+static LRESULT CALLBACK paint_control(HWND,UINT,WPARAM,LPARAM,UINT_PTR,DWORD_PTR);
+
 static HWND control(LPCWSTR cls,LPCWSTR text,DWORD style,int x,int y,int w,int h,int id) {
     HWND child=CreateWindowW(cls,text,WS_VISIBLE|WS_CHILD|style,x,y,w,h,win,(HMENU)(INT_PTR)id,NULL,NULL);
-    SendMessageW(child,WM_SETFONT,(WPARAM)(id==10?heading:font),TRUE);
+    SendMessageW(child,WM_SETFONT,(WPARAM)font,TRUE);
+    if (!wcscmp(cls,L"BUTTON") || id==16) SetWindowSubclass(child,paint_control,1,0);
     return child;
 }
 // The installed Python process replaces a small, UTF-8 status file atomically.
@@ -234,11 +237,13 @@ static int page;
 static HWND startGroup[6], discGroup[17], links[SLOTS], states[SLOTS];
 static HWND section, hint, back, check, autoButton, manualButton, summary;
 static HFONT smallBold;
-static HBRUSH paper, wine;
+static HBRUSH paper;
 static wchar_t downloads[MAX_PATH], drops[MAX_DROPS][MAX_PATH];
 static unsigned revision, dropIndex;
 static BOOL scanning, refreshPending, approved;
 
+
+@WINDOWS_THEME@
 
 static void visible(HWND *group,size_t count,BOOL show) {
     for (size_t i=0;i<count;i++) if (group[i]) ShowWindow(group[i],show?SW_SHOW:SW_HIDE);
@@ -251,8 +256,8 @@ static BOOL use_auto(void) {
 static void review(void) {
     BOOL automatic=use_auto();
     SetWindowTextW(hint,automatic?
-        L"O instalador baixa o que falta pelo Google Drive. Se o Drive falhar, ele tenta pela VPS.":
-        L"Use os links abaixo. Salve em Downloads ou arraste os arquivos para esta janela.");
+        L"O Google Drive é a primeira opção. Se falhar, a VPS continua o download.":
+        L"Salve os arquivos em Downloads ou arraste-os para esta janela.");
     int count=0;
     BOOL wrong=FALSE;
     for (int i=0;i<SLOTS;i++) {
@@ -306,21 +311,22 @@ static void show_page(int next) {
     ShowWindow(back,page==LOCATION?SW_HIDE:SW_SHOW);
     EnableWindow(back,page==DISCS);
     EnableWindow(action,TRUE);
-    MoveWindow(hint,26,page==DISCS?149:113,614,44,TRUE);
+    MoveWindow(hint,LEFT,page==DISCS?165:116,RIGHT-LEFT,46,TRUE);
+    InvalidateRect(win,NULL,FALSE);
     if (page==LOCATION) {
-        SetWindowTextW(section,L"1 / 3     Onde instalar");
-        SetWindowTextW(hint,L"Escolha uma pasta vazia ou a pasta de uma instalação anterior do Nightmare.");
+        SetWindowTextW(section,L"Onde instalar?");
+        SetWindowTextW(hint,L"Escolha uma pasta vazia para começar ou selecione a pasta do Nightmare para atualizar e manter seus saves.");
         SetWindowTextW(action,L"Avançar");
         SetFocus(action);
     } else if (page==DISCS) {
-        SetWindowTextW(section,L"2 / 3     Como deseja instalar?");
+        SetWindowTextW(section,L"Como deseja instalar?");
         ZeroMemory(&current,sizeof(current));
         review();
         scan(TRUE);SetTimer(win,2,3000,NULL);
         SetFocus(use_auto()?autoButton:manualButton);
     } else {
-        SetWindowTextW(section,L"3 / 3     Preparando o jogo");
-        SetWindowTextW(hint,L"O instalador prepara o Ultimate 1.5 e ativa a Nightmare Edition para novos castelos.");
+        SetWindowTextW(section,L"Preparando o jogo");
+        SetWindowTextW(hint,L"A montagem do Ultimate 1.5 pode levar alguns minutos. A Nightmare Edition será ativada nos novos castelos.");
         EnableWindow(action,FALSE);EnableWindow(logBtn,FALSE);
         SetWindowTextW(action,L"Instalando…");
     }
@@ -383,17 +389,30 @@ static LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM w,LPARAM l) {
         if (page==DISCS) handle_drop((HDROP)w);else DragFinish((HDROP)w);
         return 0;
     }
-    if (msg==WM_CTLCOLORSTATIC) {
+    if (msg==WM_ERASEBKGND) return 1;
+    if (msg==WM_PAINT || msg==WM_PRINTCLIENT) {
+        PAINTSTRUCT ps;
+        HDC dc=msg==WM_PAINT?BeginPaint(h,&ps):(HDC)w;
+        scene(dc);
+        if (msg==WM_PAINT) EndPaint(h,&ps);
+        return 0;
+    }
+    if (msg==WM_COMMAND && (HWND)l==folder && (HIWORD(w)==EN_SETFOCUS||HIWORD(w)==EN_KILLFOCUS)) {
+        RECT border={LEFT,211,RIGHT-122,253};
+        InvalidateRect(h,&border,FALSE);
+    }
+    if (msg==WM_CTLCOLORSTATIC || msg==WM_CTLCOLOREDIT) {
         HWND item=(HWND)l;
         HDC dc=(HDC)w;
-        BOOL banner=GetDlgCtrlID(item)==10 || GetDlgCtrlID(item)==11;
-        COLORREF color=banner?RGB(255,231,190):RGB(49,38,51);
-        if (item==section) color=RGB(114,26,61);
+        COLORREF color=item==hint || item==summary || GetDlgCtrlID(item)==18?MUTED:IVORY;
+        if (item==section && ready) color=JADE;
+        if (item==summary && approved) color=JADE;
+        if (item==label && !busy) color=ready?JADE:ROSE;
         for (int i=0;i<SLOTS;i++) if (item==states[i])
-            color=current.status[i]==VERIFIED?RGB(13,110,69):current.status[i]==INCORRECT?RGB(174,28,46):RGB(95,84,101);
+            color=current.status[i]==VERIFIED?JADE:current.status[i]==INCORRECT?ROSE:MUTED;
         SetTextColor(dc,color);
-        SetBkMode(dc,TRANSPARENT);
-        return (LRESULT)(banner?wine:paper);
+        SetBkColor(dc,item==folder?PANEL:NIGHT);
+        return (LRESULT)(item==folder?field:paper);
     }
     if (msg==WM_TIMER && w==2) {scan(FALSE);return 0;}
     if (msg==SCANNED) {
@@ -502,10 +521,13 @@ static LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM w,LPARAM l) {
         if (ready) discard_cache();
         EnableWindow(back,!ready);
         if (ready) {
-            SetWindowTextW(section,L"3 / 3     Instalação concluída");
+            SetWindowTextW(section,L"Instalação concluída");
             SetWindowTextW(hint,L"Tudo pronto. Clique em Jogar agora para abrir o Nightmare.");
         }
+        if (!ready) SetWindowTextW(section,L"Instalação pendente");
         EnableWindow(logBtn,!w);
+        InvalidateRect(win,NULL,FALSE);
+        InvalidateRect(label,NULL,FALSE);
         EnableWindow(desk,!ready);
         EnableWindow(folder,!ready);EnableWindow(pick,!ready);EnableWindow(action,TRUE);
         SendMessageW(bar,PBM_SETPOS,ready?100:overallPercent,0);
@@ -520,20 +542,25 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,LPWSTR args,int show) {
     WNDCLASSW wc={0};
     wc.lpfnWndProc=handle;wc.hInstance=instance;wc.lpszClassName=L"SotnNetSetup";
     wc.hIcon=LoadIconW(instance,MAKEINTRESOURCEW(101));
-    paper=CreateSolidBrush(RGB(250,247,243));
-    wine=CreateSolidBrush(RGB(54,20,39));
+    paper=CreateSolidBrush(NIGHT);
+    field=CreateSolidBrush(PANEL);
+    castle=load_castle(instance);
     wc.hbrBackground=paper;wc.hCursor=LoadCursor(NULL,IDC_ARROW);
     if (!RegisterClassW(&wc)) return 1;
-    RECT box={0,0,664,548};
-    DWORD style=WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX;
+    RECT box={0,0,WIDTH,HEIGHT};
+    DWORD style=WS_CLIPCHILDREN|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX;
     AdjustWindowRect(&box,style,FALSE);
     int width=box.right-box.left,height=box.bottom-box.top;
     win=CreateWindowW(wc.lpszClassName,title,style,(GetSystemMetrics(SM_CXSCREEN)-width)/2,
         (GetSystemMetrics(SM_CYSCREEN)-height)/2,width,height,NULL,NULL,instance,NULL);
     if (!win) return 1;
-    font=CreateFontW(-16,0,0,0,400,0,0,0,1,0,0,5,0,L"Segoe UI");
-    smallBold=CreateFontW(-17,0,0,0,600,0,0,0,1,0,0,5,0,L"Segoe UI");
-    heading=CreateFontW(-29,0,0,0,600,0,0,0,1,0,0,5,0,L"Georgia");
+    BOOL dark=TRUE;
+    DwmSetWindowAttribute(win,20,&dark,sizeof(dark));
+    font=face(16,400,L"Segoe UI");
+    caption=face(14,600,L"Segoe UI");
+    smallBold=face(16,600,L"Segoe UI");
+    display=face(31,400,L"Georgia");
+    brand=face(47,400,L"Georgia");
     if (SUCCEEDED(SHGetFolderPathW(NULL,CSIDL_LOCAL_APPDATA,NULL,0,dest)))
         wcscat_s(dest,MAX_PATH,L"\\SOTN-Nightmare");
     PWSTR known=NULL;
@@ -541,41 +568,42 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,LPWSTR args,int show) {
         if (wcslen(known)<MAX_PATH) wcscpy_s(downloads,MAX_PATH,known);
         CoTaskMemFree(known);
     }
-    control(L"STATIC",L"   Nightmare Edition",SS_CENTERIMAGE,0,0,404,66,10);
-    control(L"STATIC",L"Windows x64     /     Beta v0.1 r14.1",SS_CENTERIMAGE|SS_CENTER,404,0,260,66,11);
-    section=control(L"STATIC",L"",0,26,85,610,25,12);
-    SendMessageW(section,WM_SETFONT,(WPARAM)smallBold,TRUE);
-    hint=control(L"STATIC",L"",0,26,113,614,44,13);
-    startGroup[0]=control(L"STATIC",L"Pasta de instalação",0,26,172,600,24,0);
-    startGroup[1]=folder=control(L"EDIT",dest,WS_BORDER|WS_TABSTOP|ES_AUTOHSCROLL,26,201,484,30,9);
-    startGroup[2]=pick=control(L"BUTTON",L"Alterar…",WS_TABSTOP,522,199,116,34,1);
-    startGroup[3]=desk=control(L"BUTTON",L"Criar atalho na área de trabalho",WS_TABSTOP|BS_AUTOCHECKBOX,26,247,388,28,3);
+    section=control(L"STATIC",L"",0,LEFT,62,528,43,12);
+    SendMessageW(section,WM_SETFONT,(WPARAM)display,TRUE);
+    hint=control(L"STATIC",L"",0,LEFT,116,528,46,13);
+    startGroup[0]=control(L"STATIC",L"Pasta de instalação",0,LEFT,181,528,23,0);
+    SendMessageW(startGroup[0],WM_SETFONT,(WPARAM)smallBold,TRUE);
+    startGroup[1]=folder=control(L"EDIT",dest,WS_TABSTOP|ES_AUTOHSCROLL,LEFT+10,222,386,23,9);
+    startGroup[2]=pick=control(L"BUTTON",L"Alterar…",WS_TABSTOP,742,211,110,42,1);
+    startGroup[3]=desk=control(L"BUTTON",L"Criar atalho na área de trabalho",WS_TABSTOP|BS_AUTOCHECKBOX,LEFT,266,388,34,3);
     SendMessageW(desk,BM_SETCHECK,BST_CHECKED,0);
-    startGroup[4]=control(L"STATIC",L"Antes de começar",0,26,314,610,26,0);
+    startGroup[4]=control(L"STATIC",L"Espaço necessário",0,LEFT,353,528,25,0);
     SendMessageW(startGroup[4],WM_SETFONT,(WPARAM)smallBold,TRUE);
-    startGroup[5]=control(L"STATIC",L"Reserve 6 GB livres para instalar o jogo e até 2,14 GB extras se baixar os discos pelo navegador. Seus saves serão mantidos.\r\n\r\nEscolha a instalação automática ou manual na próxima tela. A montagem do Ultimate 1.5 pode levar alguns minutos.",0,26,345,602,128,0);
-    discGroup[14]=autoButton=control(L"BUTTON",L"Instalação automática",WS_GROUP|WS_TABSTOP|BS_AUTORADIOBUTTON,26,112,270,29,8);
-    discGroup[16]=manualButton=control(L"BUTTON",L"Instalação manual",BS_AUTORADIOBUTTON,320,112,264,29,17);
+    startGroup[5]=control(L"STATIC",L"Reserve 6 GB para instalar o jogo. Se preferir baixar os discos pelo navegador, reserve mais 2,14 GB na pasta de downloads.",0,LEFT,388,528,80,18);
+    discGroup[14]=autoButton=control(L"BUTTON",L"Instalação automática",WS_GROUP|WS_TABSTOP|BS_AUTORADIOBUTTON,LEFT,109,260,42,8);
+    discGroup[16]=manualButton=control(L"BUTTON",L"Instalação manual",BS_AUTORADIOBUTTON,592,109,260,42,17);
     SendMessageW(autoButton,BM_SETCHECK,BST_CHECKED,0);
     for (int i=0;i<SLOTS;i++) {
-        int y=198+i*53;
+        int y=221+i*53;
         wchar_t file[96];
         swprintf(file,96,L"%ls   ·   %lu MB",discs[i].file,(unsigned long)((discs[i].size+500000)/1000000));
-        HWND platform=control(L"STATIC",discs[i].title,i==0?WS_GROUP:0,26,y,249,22,0);
+        HWND platform=control(L"STATIC",discs[i].title,i==0?WS_GROUP:0,LEFT,y,212,21,0);
         SendMessageW(platform,WM_SETFONT,(WPARAM)smallBold,TRUE);
         discGroup[i*4]=platform;
-        discGroup[i*4+1]=control(L"STATIC",file,0,26,y+22,250,22,0);
-        discGroup[i*4+2]=states[i]=control(L"STATIC",L"",SS_CENTERIMAGE,280,y+4,176,36,30+i);
-        discGroup[i*4+3]=links[i]=control(L"BUTTON",L"Baixar no Drive",WS_TABSTOP,470,y+3,168,36,20+i);
+        discGroup[i*4+1]=control(L"STATIC",file,0,LEFT,y+21,212,20,18);
+        SendMessageW(discGroup[i*4+1],WM_SETFONT,(WPARAM)caption,TRUE);
+        discGroup[i*4+2]=states[i]=control(L"STATIC",L"",SS_CENTERIMAGE,547,y+2,146,36,30+i);
+        discGroup[i*4+3]=links[i]=control(L"BUTTON",L"Baixar no Drive",WS_TABSTOP,697,y+2,155,36,20+i);
     }
-    discGroup[12]=importBtn=control(L"BUTTON",L"Abrir pasta Importar",WS_TABSTOP,26,364,196,34,4);
-    discGroup[13]=check=control(L"BUTTON",L"Verificar arquivos",WS_TABSTOP,234,364,184,34,7);
-    discGroup[15]=summary=control(L"STATIC",L"",0,26,414,610,58,14);
-    bar=control(PROGRESS_CLASSW,NULL,0,26,206,610,19,16);
-    label=control(L"STATIC",L"",0,26,244,610,102,15);
-    logBtn=control(L"BUTTON",L"Ver registro",WS_TABSTOP|WS_DISABLED,26,362,162,34,5);
-    back=control(L"BUTTON",L"Voltar",WS_TABSTOP,26,486,126,38,6);
-    action=control(L"BUTTON",L"Avançar",WS_TABSTOP|BS_DEFPUSHBUTTON,448,486,190,38,2);
+    discGroup[12]=importBtn=control(L"BUTTON",L"Abrir pasta Importar",WS_TABSTOP,LEFT,389,197,35,4);
+    discGroup[13]=check=control(L"BUTTON",L"Verificar arquivos",WS_TABSTOP,533,389,177,35,7);
+    discGroup[15]=summary=control(L"STATIC",L"",0,LEFT,438,528,47,14);
+    bar=control(PROGRESS_CLASSW,NULL,PBS_SMOOTH,LEFT,225,528,12,16);
+    label=control(L"STATIC",L"",0,LEFT,261,528,105,15);
+    SendMessageW(label,WM_SETFONT,(WPARAM)smallBold,TRUE);
+    logBtn=control(L"BUTTON",L"Ver registro",WS_TABSTOP|WS_DISABLED,LEFT,388,157,36,5);
+    back=control(L"BUTTON",L"Voltar",WS_TABSTOP,LEFT,508,114,42,6);
+    action=control(L"BUTTON",L"Avançar",WS_TABSTOP|BS_DEFPUSHBUTTON,636,508,216,42,2);
     show_page(LOCATION);
     ShowWindow(win,show);
     MSG m;
@@ -589,6 +617,10 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,LPWSTR args,int show) {
         }
         if (!IsDialogMessageW(win,&m)) {TranslateMessage(&m);DispatchMessageW(&m);}
     }
+    DeleteObject(font);DeleteObject(caption);DeleteObject(smallBold);
+    DeleteObject(display);DeleteObject(brand);
+    DeleteObject(paper);DeleteObject(field);
+    if (castle) DeleteObject(castle);
     CoUninitialize();
     return 0;
 }

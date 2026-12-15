@@ -30,7 +30,7 @@ def check():
     launcher = app.Launcher.__new__(app.Launcher)
     launcher.settings = settings
     launcher.menus = True
-    launcher.ask_text = lambda *args, **kwargs: "Teste R14"
+    launcher.ask_text = lambda *args, **kwargs: "Teste R15"
 
     def choose(name, flags, mode):
         assert flags["edition"] == "nightmare" and mode["preset"] == game["id"]

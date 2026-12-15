@@ -43,6 +43,7 @@ def render(source, fields):
     text = (HERE / source).read_text(encoding="utf8")
     if source == "windows.c":
         text = text.replace("@WINDOWS_DISCS@", windows_discs())
+        text = text.replace("@WINDOWS_THEME@", (HERE / "windows_theme.h").read_text(encoding="utf8"))
     for key, value in fields.items():
         text = text.replace(f"@{key}@", str(value))
     return text
@@ -93,15 +94,22 @@ def build(folder, base, out, shell_only=False):
                 from mac_bundle import build_mac
                 build_mac(tmp, icons, script, out)
             if system == "windows":
-                (tmp / "Nightmare.ico").write_bytes((icons / "Nightmare.ico").read_bytes())
-                (tmp / "icon.rc").write_text('101 ICON "Nightmare.ico"\n102 RCDATA "Nightmare.ico"\n')
-                subprocess.run(["x86_64-w64-mingw32-windres", "icon.rc", "-O", "coff", "-o", "icon.o"],
-                               cwd=tmp, check=True)
-                src = tmp / "installer.c"
-                src.write_text(render("windows.c", fields), encoding="utf8")
-                subprocess.run(["x86_64-w64-mingw32-gcc", "-Os", "-Wall", "-Werror", "-municode",
-                                "-mwindows", "-s", src, tmp / "icon.o", "-luuid", "-lwinhttp", "-ladvapi32", "-lole32",
-                                "-lshell32", "-lcomctl32", "-lgdi32", "-o", out / "Nightmare-Windows.exe"], check=True)
+                windows_client(tmp, icons, out, fields)
+
+
+def windows_client(tmp, icons, out, fields):
+    (tmp / "Nightmare.ico").write_bytes((icons / "Nightmare.ico").read_bytes())
+    scene = HERE.parents[2] / "launcher/assets/nightmare/eclipse.png"
+    (tmp / "eclipse.png").write_bytes(scene.read_bytes())
+    (tmp / "icon.rc").write_text('101 ICON "Nightmare.ico"\n102 RCDATA "Nightmare.ico"\n103 RCDATA "eclipse.png"\n')
+    subprocess.run(["x86_64-w64-mingw32-windres", "icon.rc", "-O", "coff", "-o", "icon.o"],
+                   cwd=tmp, check=True)
+    src = tmp / "installer.c"
+    src.write_text(render("windows.c", fields), encoding="utf8")
+    subprocess.run(["x86_64-w64-mingw32-gcc", "-Os", "-Wall", "-Werror", "-municode",
+                    "-mwindows", "-s", src, tmp / "icon.o", "-luuid", "-lwinhttp", "-ladvapi32", "-lole32",
+                    "-lshell32", "-lcomctl32", "-lgdi32", "-lwindowscodecs", "-ldwmapi",
+                    "-o", out / "Nightmare-Windows.exe"], check=True)
 
 
 if __name__ == "__main__":

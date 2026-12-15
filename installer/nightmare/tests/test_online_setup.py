@@ -27,6 +27,7 @@ class OnlineSetup(unittest.TestCase):
         src = render("windows.c", {})
         self.assertNotIn("@DRIVE_DISCS@", src)
         self.assertNotIn("@WINDOWS_DISCS@", src)
+        self.assertNotIn("@WINDOWS_THEME@", src)
         self.assertEqual(list(DRIVE), ["PS1", "Saturn", "PSP"])
         self.assertEqual(len({url for _, url in DRIVE.values()}), 3)
         for slot, (_, url) in DRIVE.items():
