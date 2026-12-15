@@ -5,6 +5,7 @@ The app players run: menus, castles, both games on screen and bug reports.
 | File | What it does |
 |---|---|
 | `app.py` | The player's app: first run, menus, lobby and starting games. |
+| `nightmare_resume.py` | Matches an old preset and recovers the latest playable moment before the first coffin save. |
 | `nightmare_download.py` | Windows automatic setup fetches missing discs from Google Drive, resumes on MinIO after a failure and checks pinned SHA-256 hashes. |
 | `nightmare_update.py` | Verifies signed Nightmare releases, downloads the desktop package and coordinates the update after exit. |
 | `nightmare_progress.py` | Estimated progress, stage counters, heartbeat and local setup diagnostics. |

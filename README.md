@@ -20,7 +20,7 @@ O instalador baixa o pacote pela internet e confere o SHA-256 antes de executá-
 
 ### Atualizar pelo jogo
 
-**Jogo 0.1.17 · Instalador r16.** Na primeira abertura após a atualização, o rodapé do menu mostra **Atualizado · 0.1.17**. Nas próximas, mostra **Nightmare 0.1.17**. Esta atualização mantém a jogabilidade e os discos da versão anterior.
+**Jogo 0.1.18 · Instalador r16.** Na primeira abertura após a atualização, o rodapé do menu mostra **Atualizado · 0.1.18**. Nas próximas, mostra **Nightmare 0.1.18**. Esta atualização usa as músicas do disco Ultimate 1.5 já instalado.
 
 **Se você já joga na r15.1 ou anterior**, termine a instalação em andamento, feche o jogo e instale a r16 uma vez na mesma pasta. Mantenha a instalação e os saves.
 
@@ -34,7 +34,11 @@ A assinatura do canal de versões e o SHA-256 do pacote são verificados antes d
 
 ### Preparar o Ultimate 1.5 para jogar online
 
-**Nightmare Edition é o padrão de novos castelos.** Cada save mantém a versão e as regras com que foi criado.
+**Nightmare Edition é o padrão de novos castelos.** Cada castelo mantém o disco e as regras com que foi criado.
+
+**Continuar na 0.1.18** abre o último save da sala de descanso. Antes do primeiro save, saia pelo menu para gravar o histórico. Na volta, o jogo procura o ponto jogável mais recente em uma sala do castelo original, inclusive em partidas de versões anteriores. Se ainda não houve jogo, a campanha começa com as escolhas do castelo que você criou. Em **Carregar castelo**, escolha uma partida mais antiga para retomá-la.
+
+O jogo reconhece o mesmo disco Ultimate 1.5 mesmo quando o identificador local mudou na instalação. A recuperação mantém o histórico intacto. Para registrar o progresso da equipe de forma permanente, salve numa sala de descanso.
 
 #### Windows r16
 
@@ -99,6 +103,8 @@ Se o nome ficou em branco, escolha o nome na tela do jogo e confirme com **Start
 ## As novas áreas da Nightmare Edition
 
 São **44 salas e 104 telas adicionais em cada castelo**, com rotas próprias na versão invertida. No castelo normal, os cinco encontros abaixo fazem parte da campanha. Os chefes surpresa nos corredores podem ser evitados.
+
+Nas cinco áreas novas, **Vampire Killer (Remix 1)** acompanha a exploração. **Festival of Servants** toca durante as duas fases de cada chefe. Após a vitória, volta **Vampire Killer**, inclusive ao revisitar a arena. Ao sair da área, você volta a ouvir a música do castelo.
 
 Na **revisão 8**, o grupo encontra uma chave onde antes recebia cada poder. A primeira custa 500 G. Para pegar as outras, encoste na chave dourada depois de vencer o chefe anterior. A chave vale para a equipe e fica registrada no castelo. O poder só chega ao vencer o chefe da área aberta pela chave.
 

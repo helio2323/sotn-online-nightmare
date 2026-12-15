@@ -2,27 +2,27 @@
   "release": {
     "product": "sotn-online-nightmare",
     "format": 1,
-    "version": "0.1.17",
+    "version": "0.1.18",
     "channel": "stable",
     "packages": {
       "windows": {
-        "sha256": "6f40e787906a533b876427aa2b703560336191f80d9301f3972390f839012f51",
-        "size": 86467542
+        "sha256": "dca6422b517576e4af1cca6c493d8db78eb3c6f881724ec4020973f7bb46ecdf",
+        "size": 86471137
       },
       "linux": {
-        "sha256": "20ca27b874fc481f416a725660ab17f9f60ce6811edf9d2ef6c19e9f4cfca4ec",
-        "size": 158070324
+        "sha256": "fc3b66756a713283ce590dde73075fdc907d774961ffb905587537ad7e75adaf",
+        "size": 158073916
       },
       "macos": {
-        "sha256": "8901cc47112a35a4613aa716b3cb1de35d1a2b3bdf1355e1ae43bdb2c08667b9",
-        "size": 121790560
+        "sha256": "4cfccfaaad11a38b4c296cf4c8ca5ea690a6656e579056eb0a89ec2cb58e8089",
+        "size": 121794148
       }
     },
     "notes": [
-      "Teste de atualização pelo jogo.",
-      "Ao reiniciar, confira a nova versão no rodapé do menu.",
-      "A jogabilidade continua igual."
+      "Vampire Killer nas cinco áreas e Festival of Servants nos chefes.",
+      "Continuar recupera o histórico antes do primeiro save.",
+      "Castelos antigos reconhecem o mesmo Ultimate 1.5 reinstalado."
     ]
   },
-  "signature": "Gy2D51HzJUR5MXtMoiCMFavG7d+5+8PkSvWkpFRA3o5aBuR7uxxILf0EQ7rKLiRFWXodrXWRaxN2rF+k8Iu4Cg=="
+  "signature": "9hoaMBxFPQWBzIBdtjRLTOgIzef5lNdxENEEL5DzuybupmK+Gqj69pchLaPP6DtXHOb4ZvxnZGi5bYvtDNX1Aw=="
 }

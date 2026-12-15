@@ -180,6 +180,41 @@ def hold_stairs(e, me):
             e.write(player+8, 0, "<i")
 
 
+# The Ultimate 1.5 disc already contains both XA tracks. Commands use
+# PlaySfx IDs, whereas g_PlayingXaBgmId stores the ID minus 0x300.
+VAMPIRE_KILLER = 0x535  # Underground Garden, Saturn SD25 (Remix 1)
+FESTIVAL_OF_SERVANTS = 0x31D
+XA_PLAYING = 0x8013901C
+CD_STEP, CD_QUEUE_SIZE = 0x8006C398, 0x801396F4
+SOUND_READ, SOUND_WRITE, SOUND_RING = 0x80139A68, 0x80139A70, 0x8013B3E8
+
+
+def room_music(idx, flags, seals):
+    # Only the final victory sets these bits. They also reach guests and
+    # restored rooms, including when the first health bar is already empty.
+    if idx == 12 and not flags & ritual.WON:
+        return FESTIVAL_OF_SERVANTS
+    if idx in wings.BOSSES and not seals & wings.AWARDS[wings.BOSSES.index(idx)]:
+        return FESTIVAL_OF_SERVANTS
+    return VAMPIRE_KILLER
+
+
+def play_music(e, command):
+    # Leave the stage's currentMusicId intact. CMD_ARRIVE restores its own
+    # music on exit. The engine handles fading, looping and couch muting.
+    if e.read(XA_PLAYING, "H") == command - 0x300:
+        return
+    if e.read(CD_STEP) or e.read(CD_QUEUE_SIZE, "H"):
+        return
+    # Wait for the native ring to drain instead of replacing a pending cue
+    # or queuing the same request repeatedly during the previous fade.
+    pos = e.read(SOUND_WRITE, "H")
+    if pos >= 256 or e.read(SOUND_READ, "H") != pos:
+        return
+    e.write(SOUND_RING + 2 * pos, command, "H")
+    e.write(SOUND_WRITE, (pos + 1) & 255, "H")
+
+
 class Expedition(Garden):
     def __init__(self, e, mailbox, key, size, flags, mirror=False, story=False, start=None):
         self.e, self.mailbox, self.key, self.size = e, mailbox, key, size
@@ -580,6 +615,8 @@ class Portal:
             self.run = Expedition(e, mailbox, key, size, self.flags, mirror=True, story=self.story)
         if self.run:
             self.run.frame(me)
+            if not self.run.leaving and not self.run.exit_wait and e.read("g_Tilemap") == B:
+                play_music(e, room_music(self.run.idx, self.run.flags, self.run.seals))
             self.flags = self.run.flags
             self.run.checkpoint()
             if self.run.idx in (19, 29) and self.run.room["links"]:

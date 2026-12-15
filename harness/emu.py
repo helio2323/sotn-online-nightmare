@@ -208,6 +208,7 @@ class Emu:
         return [(tag, struct.pack("<Q", frame) + bytes(buf)) for tag, frame, buf in self._kept]
 
     def load_state(self, blob):
+        self._status_shift = None
         self.frame = struct.unpack_from("<Q", blob)[0]
         if not self._session.core.unserialize(blob[8:]):
             raise RuntimeError("unserialize failed")
@@ -273,7 +274,15 @@ class Emu:
                 link = symbols(self.disc)["g_CoopLink"]
                 if self.read(link, "<I") != COOP_MAGIC:
                     return 0
-                self._status_shift = 0x14 if self.read(link + 0x225C6, "<H") & 1 else 0  # BUILD_ULTIMATE
+                # During a cold boot the magic appears before CoopLink.build.
+                # Caching retail's layout then reads item indices as HP on Ultimate.
+                from link.mailbox import BUILD, BUILD_ULTIMATE, STATUS_ULTIMATE_SHIFT
+                if self.read(link + BUILD, "<H") & BUILD_ULTIMATE:
+                    self._status_shift = STATUS_ULTIMATE_SHIFT
+                elif self.read("g_GameState") == GAME_PLAY_STATE:
+                    self._status_shift = 0
+                else:
+                    return 0
             except (KeyError, OSError, ValueError):
                 return 0
         return self._status_shift

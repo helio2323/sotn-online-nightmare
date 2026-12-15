@@ -266,7 +266,47 @@ def test_skip_prologue():
         g.write.assert_not_called()
 
 
+def test_continue():
+    import archive
+    from link.jointsave import write_session, SAVE_DATA_SIZE
+    with TemporaryDirectory() as d, patch.dict(os.environ, {"COOP_DATA": d}), \
+            patch.object(library, "ready", return_value=True):
+        launcher = app.Launcher.__new__(app.Launcher)
+        launcher.settings = {"game_disc": "new", "game_discs": [
+            {"id": "new", "mods": [{"kind": "ultimate", "version": "1.5"}]}]}
+        launcher.ui = Mock()
+        launcher.coop_patch_crc = lambda: 0
+        castle = archive.Castle.new(name="Legacy")
+        castle.info.update(disc="old", mod="SOTN Ultimate v1.5", journey=1, eclipse=1 << 40)
+        castle.set_rules({"edition": "nightmare"})
+        assert launcher.castle_on_disc(castle, False)
+        migrated = archive.Castle(castle.dir)
+        assert migrated.info["disc"] == "new" and migrated.info["eclipse"] == 1 << 40
+        assert migrated.info["journey"] == 1 and migrated.info["rules"]["edition"] == "nightmare"
+        assert launcher.continue_castle(Mock(), migrated, False) and launcher.new_castle_start
+        launcher.ui.confirm.assert_not_called()
+        for ids in (None, ["me", "guest"]):
+            write_session(castle.joint_save, [bytes(SAVE_DATA_SIZE)] * 2, ids)
+            before = castle.joint_save.read_bytes()
+            with patch.object(launcher, "boot_to_title", return_value=True), patch.object(launcher, "apply_players"):
+                assert launcher.castle_on_disc(migrated, False)
+                s = Mock(games=[Mock()])
+                assert launcher.continue_castle(s, migrated, False) and not launcher.new_castle_start
+                s.joint.resume.assert_called_once()
+            assert castle.joint_save.read_bytes() == before
+        castle.joint_save.write_bytes(before[:-1])
+        assert not launcher.castle_on_disc(migrated, False)
+        assert castle.joint_save.read_bytes() == before[:-1]
+        launcher.ui.message.assert_called_once()
+        migrated.info.update(disc="older", mod="SOTN Ultimate v1.4")
+        launcher.ui.confirm.return_value = False
+        assert not launcher.castle_on_disc(migrated, False) and migrated.info["disc"] == "older"
+        launcher.ui.confirm.assert_called_once()
+        print("PASS legacy preset rebinding, new castle, v1/v2 saves and original file protection")
+
+
 if __name__ == "__main__":
+    test_continue()
     test_skip_prologue()
     test_opening()
     test_pending_ultimate()

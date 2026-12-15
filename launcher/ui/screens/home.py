@@ -12,7 +12,7 @@ def castle_lines(castle):
     where = "  ".join(b for b in (info.get("where"), f"Lv {info['level']}" if info.get("level") else None) if b)
     day = "%b %d, %H:%M"
     when = time.strftime(f"Played {day}", time.localtime(info.get("played", info.get("created", 0))))
-    return name, where or "Not saved yet", when
+    return name, where or ("Histórico automático" if info.get("stages") else "Início do castelo"), when
 
 
 def started(castle):

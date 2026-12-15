@@ -125,6 +125,7 @@ class JointSave:
         self.on_write = None  # (blobs) -> None: the launcher updates the castle's info
         self.error = None     # the last joint save that couldn't be written (OSError), until shown
         self.shared_level = True  # the castle's rules (D162)
+        self.checkpoint = None  # in memory only, until the first real save
         self.seen = [m.save_seq() for m in mailboxes]
         self.pending = None   # (saver index / "local" / "remote", blob) while the partner saves
         self.dead_frames = 0
@@ -143,12 +144,20 @@ class JointSave:
         self._out = {}    # player 0: frames each partner has been heard but out of play
         self._loading = set()  # player 0: partners sent a load, until they're seen playing or leave (#407)
 
+    def has_save(self):
+        return bool(self.checkpoint or (self.path and self.path.exists()))
+
+    def _read(self):
+        if self.path and self.path.exists():
+            return read_session(self.path)
+        return self.checkpoint or []
+
     def _write(self, blobs):
         """blobs: [slot 1 (this machine's player), slot 2 or None (keep the file's)]."""
         if self.path is None:
             return
         if blobs[1] is None:
-            old = read_session(self.path) if self.path.exists() else []
+            old = self._read()
             blobs = [blobs[0]] + old[1:2]
         try:
             write_session(self.path, blobs)
@@ -157,7 +166,7 @@ class JointSave:
             self.error = e
             return
         self.saves += 1
-        self.start = None
+        self.checkpoint = self.start = None
         if self.on_write:
             self.on_write(blobs)
 
@@ -211,7 +220,7 @@ class JointSave:
             self.partner_gone = True
             self.partner_out = 0
             return
-        if not self.partner_gone or not self.sent_load or age > 30 or self.path is None or not self.path.exists():
+        if not self.partner_gone or not self.sent_load or age > 30 or not self.has_save():
             return
         if m.partner_presence().flags & 1:
             self.partner_gone = False
@@ -219,9 +228,10 @@ class JointSave:
         self.partner_out += 1
         if self.partner_out >= RESEND_LOAD_FRAMES:
             self.partner_gone = False
-            blobs = both_slots(read_session(self.path), self.shared_level)
+            blobs = both_slots(self._read(), self.shared_level)
             b64 = lambda b: base64.b64encode(b).decode("ascii")
-            self.host.send_control({"op": "load_save", "yours": b64(blobs[1]), "mine": b64(blobs[0]), "start": None})
+            self.host.send_control({"op": "load_save", "checkpoint": bool(self.checkpoint),
+                                    "yours": b64(blobs[1]), "mine": b64(blobs[0]), "start": self.start})
 
     def _tick_online(self):
         if self.room is not None:
@@ -281,7 +291,9 @@ class JointSave:
     def _load(self, m, msg):
         """The host's castle: "yours" is this player's slot."""
         yours, theirs = base64.b64decode(msg["yours"]), base64.b64decode(msg["mine"])
-        if self.path is not None:
+        # Only the host resumes temporary checkpoints. Keep the guest's slots
+        # untouched until a real save arrives with both players' actual IDs.
+        if self.path is not None and not msg.get("checkpoint"):
             try:
                 write_session(self.path, [yours, theirs])
             except OSError as e:  # a full disk: the game loads it all the same
@@ -309,7 +321,7 @@ class JointSave:
         else:
             self.dead_frames = 0
         if self.dead_frames == BOTH_DEAD_FRAMES and self.rank == 0:
-            if (self.saves or self.resumed) and self.path and self.path.exists():
+            if (self.saves or self.resumed) and self.has_save():
                 self.resume()
             elif not alone:
                 m.command(CMD_GAME_OVER)
@@ -323,7 +335,7 @@ class JointSave:
         if self.dead_frames == BOTH_DEAD_FRAMES:
             # Only a joint save made during this run: an older file may be from another
             # playthrough (playtest 1: the end of the prologue loaded a save-room test's save).
-            if (self.saves or self.resumed) and self.path and self.path.exists():
+            if (self.saves or self.resumed) and self.has_save():
                 self.resume()
             else:
                 for m in self.mb:
@@ -339,7 +351,7 @@ class JointSave:
         """Loads the session file into both games (from the title screen, or in play)."""
         self.resumed = True
         self.sent_load = True
-        blobs = both_slots(read_session(self.path), self.shared_level)
+        blobs = both_slots(self._read(), self.shared_level)
         self._arrive = [[m, None, tuple(self.start)] for m in self.mb] if self.start else []
         if self.room is not None:
             self.mb[0].put_save(blobs[0])
@@ -351,7 +363,8 @@ class JointSave:
             self.mb[0].put_save(blobs[0])
             self.mb[0].command(CMD_LOAD_SAVE)
             b64 = lambda b: base64.b64encode(b).decode("ascii")
-            self.host.send_control({"op": "load_save", "yours": b64(blobs[1]), "mine": b64(blobs[0]),
+            self.host.send_control({"op": "load_save", "checkpoint": bool(self.checkpoint),
+                                    "yours": b64(blobs[1]), "mine": b64(blobs[0]),
                                     "start": list(self.start) if self.start else None})
             return
         for m, blob in zip(self.mb, blobs):
@@ -362,9 +375,9 @@ class JointSave:
 
     def _slots(self):
         """{player id: blob} of the castle's file (slot 1 is this player's, whatever its id)."""
-        if self.path is None or not self.path.exists():
+        if not self.has_save():
             return {}
-        blobs, ids = read_session(self.path), read_ids(self.path)
+        blobs, ids = self._read(), read_ids(self.path) if self.path.exists() else None
         if ids is None:  # a two-player castle: slot 1 is ours, slot 2 the partner's, id unknown
             ids = [self.pid or "me", "partner"][:len(blobs)]
         ids[0] = self.pid or ids[0] or "me"
@@ -388,6 +401,7 @@ class JointSave:
             self.error = e
             return
         self.saves += 1
+        self.checkpoint = self.start = None
         if self.on_write:
             self.on_write(blobs[:2])
 
@@ -402,13 +416,14 @@ class JointSave:
         if self.shared_level:
             yours, mine = both_slots([yours, mine])
         b64 = lambda b: base64.b64encode(b).decode("ascii")
-        self.room.send({"op": "load_save", "yours": b64(yours), "mine": b64(mine), "start": start}, to=n)
+        self.room.send({"op": "load_save", "checkpoint": bool(self.checkpoint),
+                        "yours": b64(yours), "mine": b64(mine), "start": start}, to=n)
 
     def _tick_room(self):
         m = self.mb[0]
         players = self.room.players()
         linked = {n for n, p in players.items() if m.partner_age(p["slot"]) < LINKED_FRAMES}
-        if self.rank == 0 and self.path is not None and self.path.exists():  # a player dropped in, or came back: their load
+        if self.rank == 0 and self.has_save():  # a player dropped in, or came back: their load
             for n, p in players.items():
                 age, flags = m.partner_age(p["slot"]), m.partner_presence(p["slot"]).flags
                 # A load in progress is out of play too, and takes longer than RESEND_LOAD_FRAMES:
@@ -419,7 +434,8 @@ class JointSave:
                 self._out[n] = self._out.get(n, 0) + 1 if out else 0
                 if self._out[n] == RESEND_LOAD_FRAMES:
                     me = m.self_presence()  # where they arrive: beside this player
-                    self._load_for(n, p, [me.stage, me.room_id, me.ground_x, me.ground_y] if me.flags & IN_PLAY else None)
+                    ready = me.flags & IN_PLAY and not me.flags & BUSY
+                    self._load_for(n, p, [me.stage, me.room_id, me.ground_x, me.ground_y] if ready else self.start)
         seq = m.save_seq()
         if seq < self.seen[0]:
             self.seen[0] = seq
@@ -462,7 +478,7 @@ class JointSave:
         if self._load_msg and m.ready() and m.self_presence().flags:
             msg, self._load_msg = self._load_msg, None
             self._load(m, msg)
-            if self.pid and self.path is not None:  # our copy, with ids: slot 1 ours
+            if self.pid and self.path is not None and not msg.get("checkpoint"):  # slot 1 ours
                 try:
                     write_session(self.path, [base64.b64decode(msg["yours"]), base64.b64decode(msg["mine"])],
                                   [self.pid, "host"])
@@ -481,7 +497,7 @@ class JointSave:
         everyone = dead and all(m.partner_presence(players[n]["slot"]).flags & DEAD for n in linked)
         self.dead_frames = self.dead_frames + 1 if everyone else 0
         if self.dead_frames == BOTH_DEAD_FRAMES and self.rank == 0:
-            if (self.saves or self.resumed) and self.path and self.path.exists():
+            if (self.saves or self.resumed) and self.has_save():
                 self.resume()
             elif linked:
                 m.command(CMD_GAME_OVER)

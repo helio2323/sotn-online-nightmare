@@ -8,6 +8,8 @@ Headless SOTN games for testing, plus the tests that drive them.
 | `nightmare.py` | Nightmare Edition campaign scaling, once per worker with the player’s Ultimate 1.5 disc. |
 | `nightmare_garden.py` | Nightmare campaign entrances, party and authority controls, garden state and return to the castle. |
 | `test_nightmare_wings.py` | Ten campaign entrances, 128 directed transitions, shared boss stats and full pad routes in the four wings. |
+| `test_nightmare_resume.py` | **Manual**. Recover a pre-save moment on Ultimate, resume over UDP, then save both players. |
+| `test_nightmare_music.py` | **Manual**. Check native XA music, boss transitions, cleared rooms, exits and co-op on Ultimate 1.5. |
 | `test_nightmare_garden.py` | Live entry and exit, lifts, shared stats and state restore in the Garden. |
 | `nightmare_art.py` | Read guest frames from the local disc into the stage renderer. |
 | `nightmare_caverns.py` | Water, mine and crypt encounters with safe passage between landings. |

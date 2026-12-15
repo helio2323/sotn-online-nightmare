@@ -2593,8 +2593,8 @@ class Launcher:
             with self.online_session(None, castle, rank=0) as s:
                 s.solo = True
                 s.joint.on_write = castle.saved
-                self.continue_castle(s, castle, fresh)
-                self.run_view(s, castle)
+                if self.continue_castle(s, castle, fresh):
+                    self.run_view(s, castle)
         finally:
             castle.tidy()
 
@@ -2602,14 +2602,21 @@ class Launcher:
         """Loads a castle's cards and joint save (unless it's new) into the game(s)."""
         import rules as castle_rules
         self.current_rules = castle_rules.for_castle(castle, self.settings)  # (its rules decide the players' options too)
-        if fresh:
-            self.new_castle_start = True
-            return
+        checkpoint = getattr(castle, "checkpoint", None)
+        self.new_castle_start = fresh or (not castle.joint_save.exists() and not checkpoint)
+        if self.new_castle_start:
+            return True
         self.load_cards(s, castle)
-        if castle.joint_save.exists() and self.boot_to_title(s, f"Continuing {castle.name}"):
-            self.apply_players(s)
-            s.joint.start = castle.info.get("start")  # a test castle not saved yet: outside its boss
-            s.joint.resume()
+        if not self.boot_to_title(s, f"Continuando {castle.name}"):
+            self.ui.message("Não foi possível continuar", "O jogo não terminou de iniciar. Seu progresso foi mantido.")
+            return False
+        self.apply_players(s)
+        if checkpoint:
+            s.joint.checkpoint, s.joint.start = checkpoint
+        else:
+            s.joint.start = castle.info.get("start")
+        s.joint.resume()
+        return True
 
     # --- playing
 
@@ -2732,6 +2739,8 @@ class Launcher:
         A new one is made on the disc in use; an old one switches to its own, without asking. One
         from before game discs is matched by its words. Returns False if its disc can't be had."""
         import library
+        import nightmare_resume
+        castle.checkpoint = None
         if fresh:
             castle.info["disc"], castle.info["mod"] = self.settings.get("game_disc"), self.mod_line()
             castle.save_info()
@@ -2743,13 +2752,36 @@ class Launcher:
             match = next((g for g in library.discs(self.settings) if library.describe(g) in (theirs, f"Randomizer {theirs}")), None)
             did = None if not theirs else match["id"] if match else "gone"
         if did == "gone":
-            return self.ui.confirm("This castle's game disc isn't here",
-                                   f"{castle.name} was made on {castle.info.get('mod')}. Make that disc again in Discs & mods "
-                                   "› Game discs to play it as it was. Its items and rooms won't match another. Play it anyway?",
-                                   yes="Play anyway", no="Back")
-        if did != self.settings.get("game_disc") and not self.use_disc(did):
+            did = nightmare_resume.equivalent(self.settings, castle.info) or "gone"
+        if did == "gone":
+            if not self.ui.confirm("Disco original indisponível",
+                                   f"{castle.name} usa {castle.info.get('mod')}. Prepare essa versão em Versões e mods. "
+                                   "Em outro disco, as salas e os itens podem mudar. Jogar mesmo assim?",
+                                   yes="Jogar assim", no="Voltar"):
+                return False
+        else:
+            game = library.get(self.settings, did) if did else None
+            if did != self.settings.get("game_disc") or (game and not library.ready(game, self.coop_patch_crc())):
+                if not self.use_disc(did):
+                    self.ui.message("Disco indisponível", "Prepare a mesma versão do disco antes de continuar.")
+                    return False
+        try:
+            if castle.joint_save.exists():
+                nightmare_resume.check_save(castle.joint_save)
+            elif pairs := castle.savestate_pairs():
+                self.apply_bios()
+                castle.checkpoint = self.ui_wait("Continuando o castelo", "Procurando o último ponto jogável.",
+                    lambda progress: nightmare_resume.recover(self.disc(), pairs,
+                        library.is_ultimate(library.current(self.settings)), progress, in_process=ANDROID))
+            if not castle.joint_save.exists() and not castle.checkpoint and (
+                    castle.info.get("saves") or castle.info.get("stages")):
+                self.ui.message("Não foi possível continuar", "Não encontrei um ponto jogável. O histórico foi mantido.")
+                return False
+        except (OSError, RuntimeError, ValueError, EOFError) as exc:
+            log.warning("Nightmare: falha ao recuperar castelo: %s", exc)
+            self.ui.message("Não foi possível continuar", "Não foi possível ler o save desta versão. O original foi mantido.")
             return False
-        if "disc" not in castle.info:
+        if did != "gone" and castle.info.get("disc", "gone") != did:
             castle.info["disc"] = did
             castle.save_info()
         return True
@@ -2761,8 +2793,8 @@ class Launcher:
         try:
             with self.session((None, None), castle) as s:
                 s.joint.on_write = castle.saved
-                self.continue_castle(s, castle, fresh)
-                self.run_view(s, castle)
+                if self.continue_castle(s, castle, fresh):
+                    self.run_view(s, castle)
         finally:
             castle.tidy()
 
@@ -2957,7 +2989,7 @@ class Launcher:
         with self.online_session(None, playthrough, rank=0) as s:
             s.joint.on_write = playthrough.saved
             s.local.host("set_castle", playthrough.meta())  # the joiner keeps a copy (design/M11)
-            s.local.host("set_fresh", fresh)
+            s.local.host("set_fresh", fresh or (not playthrough.joint_save.exists() and not playthrough.checkpoint))
             rules = castle_rules.for_castle(playthrough, self.settings)
             s.local.host("set_rules", castle_rules.encode(rules), rules)  # the castle's: for the session (D162)
             room = self.room_code = self.castle_room(playthrough, make_room_code)
@@ -2977,8 +3009,8 @@ class Launcher:
             finally:
                 self.room_info = ""
             try:
-                self.continue_castle(s, playthrough, fresh)
-                self.run_view(s, playthrough)
+                if self.continue_castle(s, playthrough, fresh):
+                    self.run_view(s, playthrough)
             finally:
                 self.hosting_session = None
 
