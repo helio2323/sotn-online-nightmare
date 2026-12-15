@@ -9,6 +9,9 @@ e `python/`, mantendo os saves e os discos de `data/`.
 |---|---|
 | `nightmare_pad.c` | Adaptador USB do controle 3537:1040 no Mac, compilado na preparação do pacote. |
 | `tests/windows_smoke.py` | Instalação e execução do Python, núcleo e Node no Windows do GitHub Actions com dados sintéticos. |
+| `tests/test_download.py` | Retomada por HTTP, integridade SHA-256 e reaproveitamento de dados após falhas. |
+| `tests/windows_online.py` | Abre o assistente publicado em uma pasta vazia no Windows e verifica a montagem e o atalho. |
+| `tests/windows_play.py` | Cria um castelo com dois jogadores simulados e confere a movimentação após pular o prólogo. |
 | `tests/test_progress.py` | Progresso monotônico, respostas parciais e erros de gravação. |
 | `tests/test_auto_ultimate.py` | Testes com discos sintéticos, ZIPs, retomada e migração do co-op básico. |
 | `nightmare_install.py` | o instalador (só stdlib; janela Tk em PT-BR quando há Tk, senão terminal) |
@@ -97,7 +100,15 @@ caminho que a atualização leva da versão anterior, se o launcher gravar algo 
 No `scripts/release.py`, envie como assets do release o zip, o inicializador da plataforma e o
 `COMO-INSTALAR.txt`; junte as linhas do `SHA256SUMS.txt` gerado ao `SHA256SUMS.txt` do release.
 
-## Como o jogador instala
+## Instalação pelo GitHub no Windows
+
+O [README do projeto](../../README.md#instalação) aponta para o assistente `Nightmare-Windows.exe`.
+Na r12, clique em **Baixar e instalar**. O assistente baixa o aplicativo e os dados que faltam
+diretamente do MinIO e prepara o Ultimate 1.5. A instalação terminou quando aparece **Jogar agora**.
+Em caso de interrupção, use **Retomar instalação** na mesma pasta. Para investigar uma falha,
+abra **Ver registro** e confira a última etapa em `data/nightmare-setup.log`.
+
+## Instalação alternativa com o pacote local
 
 Baixa o zip, o `SHA256SUMS.txt` e o inicializador para a mesma pasta e abre: `instalar.command`
 (macOS, botão direito › Abrir), `./instalar.sh` (Linux) ou o `SOTN-Nightmare-setup.exe`/`instalar.bat`
@@ -107,7 +118,7 @@ uma pasta temporária e roda `python -I nightmare_install.py`. Pasta padrão: `C
 `~/Games/sotn-nightmare` ou `~/.local/share/sotn-nightmare`. Na pasta ficam `Jogar SOTN Nightmare.command`
 / `jogar-sotn-nightmare.sh` (+ `.desktop`) / `Jogar SOTN Nightmare.bat`, ou os atalhos do Inno.
 
-## Distribuição futura por HTTPS (opcional)
+## Instalação pela linha de comando com HTTPS
 
 `nightmare_install.py instalar --url https://.../SOTN-Nightmare-X-plat.zip --sha256 <sha>`, ou um
 `nightmare-distribuicao.json` ao lado do instalador (copie o exemplo). Sem URL e SHA256 fixado, não
@@ -129,7 +140,15 @@ mesmas datas; reparo; caminho preservado; recusa de pacote corrompido, adulterad
 truncado, sem somas, com conteúdo perigoso, de outro produto/plataforma/formato; não misturar com
 o upstream; falha no meio da troca devolvendo a versão anterior; recuperação de instalação
 interrompida; HTTPS com rede simulada; linha de comando; `instalar.command`/`instalar.sh` de ponta a
-ponta; o `.iss` e os BOMs. Precisam de Python 3.8+.
+ponta; o `.iss` e os BOMs. A suíte de downloads usa Python 3.11 ou superior.
+
+## Teste integrado no Windows
+
+Execute o [workflow Nightmare Windows smoke test](../../.github/workflows/nightmare-windows.yml)
+manualmente para incluir os downloads reais. O teste abre o executável da página pública,
+verifica o SHA-256 e clica em **Baixar e instalar** em uma pasta vazia. Quando **Jogar agora**
+aparece, o teste roda o jogo com o Python instalado, vídeo e áudio simulados. A movimentação
+dos dois jogadores é local. Uma partida pela internet exige um teste separado.
 
 ## Limites
 
