@@ -50,6 +50,8 @@ jobs:
           test = pathlib.Path('installer/nightmare/tests/windows_smoke.py').absolute()
           subprocess.run([str(dest / 'python/python.exe'), '-I', '-B', '-X', 'utf8', str(test)], cwd=dest, check=True, timeout=120)
       - name: Upgrade a disposable copy from the signed channel
+        env:
+          NIGHTMARE_TEST_LIVE: ${{ github.ref == 'refs/heads/main' && 'yes' || '' }}
         shell: python
         run: |
           import os, pathlib, subprocess, sys

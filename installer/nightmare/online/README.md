@@ -35,7 +35,9 @@ Os instaladores r16 continuam disponíveis. A primeira atualização pelo jogo, 
 1. Escolha um número crescente com três componentes, como `0.1.17`. Crie uma pasta com esse nome, os quatro pacotes e as somas. Publique em um caminho novo e confira os downloads antes de anunciar a versão.
 2. Assine com a chave Ed25519 do projeto, guardada fora do repositório e do servidor público. Mantenha uma cópia de segurança privada. Use até três notas curtas.
 3. Envie o canal assinado para a branch de teste, execute o fluxo Windows e teste uma cópia no Mac. Use uma instalação com versão inferior à do canal. O teste copia o programa e o registro originais, baixa o pacote real, confere a nova versão e registra o pedido de reinício sem abrir o jogo.
-4. Publique `channel.json` em `main` somente após essas verificações. O launcher consulta esse arquivo ao iniciar e, enquanto aguarda no menu, a cada 15 minutos. Uma correção já publicada exige uma versão superior.
+4. Publique `channel.json` em `main` somente após essas verificações. Depois da publicação, rode o fluxo Windows em `main` com `preview_only=true`. Ele consulta o endereço público pelo próprio cliente, aguarda a propagação do cache por até 320 segundos e compara a oferta com o canal assinado da revisão. Em outras branches o teste usa o anúncio local antes da publicação.
+
+O launcher consulta esse arquivo ao iniciar e, enquanto aguarda no menu, a cada 15 minutos. Uma correção já publicada exige uma versão superior.
 
 ```sh
 python3 installer/nightmare/online/sign_channel.py "$PACOTES" --key "$CHAVE_PRIVADA" --note "Resumo das mudanças"

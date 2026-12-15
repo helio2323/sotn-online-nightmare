@@ -25,10 +25,24 @@ def child():
     else:
         raise AssertionError("Modified announcement accepted")
     from unittest.mock import patch
-    with patch.object(feed, "latest", return_value=release), patch.dict(os.environ, NIGHTMARE_OFFLINE="0"):
+    live = os.environ.get("NIGHTMARE_TEST_LIVE") == "yes"
+    # Candidates use the verified checkout. On main, exercise the exact
+    # startup URL shipped in the desktop client, including its TLS stack.
+    from contextlib import nullcontext
+    source = nullcontext() if live else patch.object(feed, "latest", return_value=release)
+    with source, patch.dict(os.environ, NIGHTMARE_OFFLINE="0"):
         check = feed.Checker(base, {}).start()
         with check.busy:
-            assert check.result == release
+            found = check.result
+        if live:
+            deadline = time.monotonic() + 320
+            while found is None and time.monotonic() < deadline:
+                print("Public feed has not offered the new version yet", flush=True)
+                time.sleep(15)
+                found = check.manual()
+            assert found == release, "Public feed did not offer this release"
+            print(f"PASS live channel from installed game {check.mine} -> {found.name}", flush=True)
+        assert found == release
     worker = feed.prepare(base, check.result, lambda *_: None)
     worker.stdin.write(b"install\n")
     worker.stdin.close()
@@ -56,7 +70,7 @@ def run(source):
             out.write("\ndef abrir_jogo(destino):\n    (destino / 'restarted').touch()\n")
         exe = base / ("python/python.exe" if os.name == "nt" else "python/bin/python3")
         subprocess.run([str(exe), "-I", "-B", str(Path(__file__).resolve()), "--child"],
-                       cwd=base, check=True, timeout=420)
+                       cwd=base, check=True, timeout=780)
         for _ in range(120):
             if (base / "restarted").exists():
                 break
