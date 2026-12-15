@@ -13,8 +13,8 @@
 #define DONE (WM_APP+1)
 #define UPDATE (WM_APP+2)
 #define TOTAL @SIZE@
-static const wchar_t title[]=L"Nightmare Edition  /  Beta v0.1 r15";
-static HWND importBtn, logBtn, desk, win, folder, pick, action, bar, label;
+static const wchar_t title[]=L"Nightmare Edition  /  Beta v0.1 r15.1";
+static HWND importBtn, logBtn, desk, win, folder, pick, action, bar, label, percentage;
 static wchar_t dest[MAX_PATH];
 static BOOL busy, ready;
 static wchar_t lastInstall[MAX_PATH];
@@ -53,7 +53,7 @@ static BOOL shortcut(void) {
     if (FAILED(CoCreateInstance(&CLSID_ShellLink,NULL,CLSCTX_INPROC_SERVER,&IID_IShellLinkW,(void**)&link)))
         return FALSE;
     if (FAILED(IShellLinkW_QueryInterface(link,&IID_IPersistFile,(void**)&file))) goto cleanup;
-    const wchar_t *names[]={L"\\Nightmare Edition.lnk",L"\\Nightmare Edition r15.lnk"};
+    const wchar_t *names[]={L"\\Nightmare Edition.lnk",L"\\Nightmare Edition r15.1.lnk"};
     for (int i=0;i<2;i++) {
         path[desktop]=0;
         wcscat_s(path,MAX_PATH,names[i]);
@@ -73,7 +73,7 @@ static BOOL shortcut(void) {
     }
     ok=SUCCEEDED(IShellLinkW_SetPath(link,script)) &&
        SUCCEEDED(IShellLinkW_SetWorkingDirectory(link,dest)) &&
-       SUCCEEDED(IShellLinkW_SetDescription(link,L"SOTN Online Nightmare • Beta v0.1 r15")) &&
+       SUCCEEDED(IShellLinkW_SetDescription(link,L"SOTN Online Nightmare • Beta v0.1 r15.1")) &&
        SUCCEEDED(IShellLinkW_SetIconLocation(link,icon,0)) &&
        SUCCEEDED(IPersistFile_Save(file,path,TRUE));
     if (ok) SHChangeNotify(SHCNE_UPDATEITEM,SHCNF_PATHW,path,NULL);
@@ -132,7 +132,7 @@ static int download(const wchar_t *path, BOOL reuse) {
         DWORD progress=(DWORD)((ULONGLONG)count*92/TOTAL);
         if (progress!=last) {
             last=progress;
-            PostMessageW(win,UPDATE,progress,0);
+            PostMessageW(win,UPDATE,progress,reuse?-1:(LPARAM)count);
         }
     }
     result=3;
@@ -203,6 +203,14 @@ static HWND control(LPCWSTR cls,LPCWSTR text,DWORD style,int x,int y,int w,int h
     if (!wcscmp(cls,L"BUTTON") || id==16) SetWindowSubclass(child,paint_control,1,0);
     return child;
 }
+static void set_progress(DWORD value) {
+    wchar_t text[12];
+    overallPercent=value;
+    swprintf(text,12,L"%lu%%",(unsigned long)value);
+    SetWindowTextW(percentage,text);
+    SendMessageW(bar,PBM_SETPOS,value,0);
+}
+
 // The installed Python process replaces a small, UTF-8 status file atomically.
 // Read only snapshots produced by this run; a previous "ready" is not progress.
 static void setup_progress(void) {
@@ -225,11 +233,13 @@ static void setup_progress(void) {
         !MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,end+1,-1,stage,128)) return;
     DWORD seconds=(DWORD)((GetTickCount64()-setupTime)/1000);
     long overall=6+percent*93/100;
-    overallPercent=(DWORD)overall;
-    swprintf(msg,260,L"%ld%%  ·  %ls  ·  %02lu:%02lu\r\nLog em data\\nightmare-setup.log",
-             overall,stage,seconds/60,seconds%60);
+    set_progress((DWORD)overall);
+    if (!IsWindowEnabled(logBtn)) {
+        wcscpy_s(lastInstall,MAX_PATH,dest);
+        EnableWindow(logBtn,TRUE);
+    }
+    swprintf(msg,260,L"%ls\r\n\r\nTempo de preparação     %02lu:%02lu",stage,seconds/60,seconds%60);
     SetWindowTextW(label,msg);
-    SendMessageW(bar,PBM_SETPOS,(WPARAM)overall,0);
 }
 
 enum { LOCATION, DISCS, INSTALLING };
@@ -306,6 +316,7 @@ static void show_page(int next) {
     visible(startGroup,ARRAYSIZE(startGroup),page==LOCATION);
     visible(discGroup,ARRAYSIZE(discGroup),page==DISCS);
     ShowWindow(bar,page==INSTALLING?SW_SHOW:SW_HIDE);
+    ShowWindow(percentage,page==INSTALLING?SW_SHOW:SW_HIDE);
     ShowWindow(label,page==INSTALLING?SW_SHOW:SW_HIDE);
     ShowWindow(logBtn,page==INSTALLING?SW_SHOW:SW_HIDE);
     ShowWindow(back,page==LOCATION?SW_HIDE:SW_SHOW);
@@ -372,12 +383,11 @@ static BOOL choose_dest(void) {
 static void start_setup(void) {
     autoMode=use_auto();
     if (!autoMode && !approved) return;
-    show_page(INSTALLING);
     busy=TRUE;
-    overallPercent=0;
+    show_page(INSTALLING);
     SetWindowTextW(label,*cached?L"Conferindo o aplicativo já baixado…":L"Baixando o aplicativo de 103 MB…");
     GetSystemTimeAsFileTime(&started);
-    SendMessageW(bar,PBM_SETPOS,0,0);
+    set_progress(0);
     HANDLE thread=CreateThread(NULL,0,install,NULL,0,NULL);
     if (thread) CloseHandle(thread); else PostMessageW(win,DONE,2,0);
 }
@@ -406,6 +416,7 @@ static LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM w,LPARAM l) {
         HDC dc=(HDC)w;
         COLORREF color=item==hint || item==summary || GetDlgCtrlID(item)==18?MUTED:IVORY;
         if (item==section && ready) color=JADE;
+        if (item==percentage) color=ready?JADE:GOLD;
         if (item==summary && approved) color=JADE;
         if (item==label && !busy) color=ready?JADE:ROSE;
         for (int i=0;i<SLOTS;i++) if (item==states[i])
@@ -423,7 +434,7 @@ static LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM w,LPARAM l) {
         if (refreshPending) {refreshPending=FALSE;scan(TRUE);}
         return 0;
     }
-    if (msg==WM_COMMAND && !busy && l && HIWORD(w)==BN_CLICKED) {
+    if (msg==WM_COMMAND && (!busy || LOWORD(w)==5) && l && HIWORD(w)==BN_CLICKED) {
         int id=LOWORD(w);
         if (id==5 && *lastInstall) {
             wchar_t path[MAX_PATH];
@@ -466,10 +477,15 @@ static LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM w,LPARAM l) {
     if (msg==UPDATE) {
         if (w==96) {
             SetWindowTextW(label,L"Conferindo a instalação e preparando os downloads…");
-            setupTime=GetTickCount64();overallPercent=6;
+            setupTime=GetTickCount64();
             SetTimer(h,1,1000,NULL);
+        } else if (l>0) {
+            wchar_t message[100];
+            swprintf(message,100,L"Baixando o aplicativo     %lu de %lu MB",
+                     ((unsigned long)l+500000)/1000000,((unsigned long)TOTAL+500000)/1000000);
+            SetWindowTextW(label,message);
         }
-        SendMessageW(bar,PBM_SETPOS,w==96?6:w*5/92,0);
+        set_progress(w==96?6:(DWORD)w*5/92);
         return 0;
     }
     if (msg==DONE) {
@@ -524,13 +540,16 @@ static LRESULT CALLBACK handle(HWND h,UINT msg,WPARAM w,LPARAM l) {
             SetWindowTextW(section,L"Instalação concluída");
             SetWindowTextW(hint,L"Tudo pronto. Clique em Jogar agora para abrir o Nightmare.");
         }
-        if (!ready) SetWindowTextW(section,L"Instalação pendente");
+        if (!ready) {
+            SetWindowTextW(section,L"Instalação pendente");
+            SetWindowTextW(hint,L"Confira a mensagem abaixo. Para mudar o método de instalação ou a pasta de destino, clique em Voltar.");
+        }
         EnableWindow(logBtn,!w);
         InvalidateRect(win,NULL,FALSE);
         InvalidateRect(label,NULL,FALSE);
         EnableWindow(desk,!ready);
         EnableWindow(folder,!ready);EnableWindow(pick,!ready);EnableWindow(action,TRUE);
-        SendMessageW(bar,PBM_SETPOS,ready?100:overallPercent,0);
+        set_progress(ready?100:overallPercent);
         SetWindowTextW(action,ready?L"Jogar agora":w?L"Tentar novamente":L"Retomar instalação");
         return 0;
     }
@@ -598,7 +617,9 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,LPWSTR args,int show) {
     discGroup[12]=importBtn=control(L"BUTTON",L"Abrir pasta Importar",WS_TABSTOP,LEFT,389,197,35,4);
     discGroup[13]=check=control(L"BUTTON",L"Verificar arquivos",WS_TABSTOP,533,389,177,35,7);
     discGroup[15]=summary=control(L"STATIC",L"",0,LEFT,438,528,47,14);
-    bar=control(PROGRESS_CLASSW,NULL,PBS_SMOOTH,LEFT,225,528,12,16);
+    percentage=control(L"STATIC",L"0%",SS_RIGHT,RIGHT-99,177,99,42,19);
+    SendMessageW(percentage,WM_SETFONT,(WPARAM)display,TRUE);
+    bar=control(PROGRESS_CLASSW,NULL,PBS_SMOOTH,LEFT,227,528,12,16);
     label=control(L"STATIC",L"",0,LEFT,261,528,105,15);
     SendMessageW(label,WM_SETFONT,(WPARAM)smallBold,TRUE);
     logBtn=control(L"BUTTON",L"Ver registro",WS_TABSTOP|WS_DISABLED,LEFT,388,157,36,5);

@@ -24,7 +24,7 @@ A opção `--shell-only` gera apenas os scripts Unix. O arquivo intermediário `
 
 ## Publicar uma versão
 
-Mantenha os pacotes completos em um caminho imutável. Publique somente os três assistentes, o arquivo de hashes e os guias na pasta indicada em `index.html`. Windows r15 usa o bucket `sotn-nightmare` do MinIO com `beta-v0.1-r15/` e `0.1.0-local20/`. A revisão 8 de Mac e Linux usa `beta-v0.1-r8/` para os clientes e `0.1.0-local15/` para os pacotes. O bestiário permanece em `beta-v0.1-r7/` e o atlas em `beta-v0.1/`. Cada versão nova precisa de novos links, hashes e identificação na interface.
+Mantenha os pacotes completos em um caminho imutável. Publique somente os três assistentes, o arquivo de hashes e os guias na pasta indicada em `index.html`. Windows r15.1 usa o bucket `sotn-nightmare` do MinIO com `beta-v0.1-r15.1/` e `0.1.0-local20/`. A revisão 8 de Mac e Linux usa `beta-v0.1-r8/` para os clientes e `0.1.0-local15/` para os pacotes. O bestiário permanece em `beta-v0.1-r7/` e o atlas em `beta-v0.1/`. Cada versão nova precisa de novos links, hashes e identificação na interface.
 
 Gere o bestiário, o atlas e a jornada como descrito em [cinzas](../../../experiments/cinzas/README.md). A capa fica em `launcher/assets/nightmare/eclipse.png`. O servidor só precisa servir arquivos estáticos por HTTPS. Não inclua imagens de discos, credenciais ou dados de jogadores.
 
@@ -49,7 +49,7 @@ Por padrão a compilação local usa assinatura ad hoc. Para [notarizar pela App
 - O processo assina com Hardened Runtime e carimbo de tempo, envia o aplicativo de jogo e depois o instalador, anexa os comprovantes e verifica cada aplicativo com `stapler`, `codesign` e `spctl`. O ZIP de distribuição só é gerado depois dessas verificações.
 - O pacote de execução baixado da VPS é separado. Valide também a assinatura dos executáveis e bibliotecas desse pacote e teste a instalação pela internet em um segundo Mac antes de anunciar a distribuição como verificada.
 
-## Windows r15
+## Windows r15.1
 
 `build.py` lê os links públicos de `DRIVE` em `launcher/nightmare_download.py` e a tabela
 `DISCS` em `launcher/nightmare_setup.py`. Os dois modos usam os mesmos identificadores,

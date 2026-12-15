@@ -115,9 +115,9 @@ static void scene(HDC dc) {
     lettering(dc,(RECT){0,338,RAIL,367},L"S O T N    /    O N L I N E",caption,GOLD,DT_CENTER);
     lettering(dc,(RECT){0,366,RAIL,427},L"Nightmare",brand,IVORY,DT_CENTER);
     lettering(dc,(RECT){0,428,RAIL,450},L"E  D  I  T  I  O  N",smallBold,GOLD,DT_CENTER);
-    stroke(dc,32,439,78,439,GOLD);gem(dc,78,439,3,GOLD);
-    stroke(dc,214,439,260,439,GOLD);gem(dc,214,439,3,GOLD);
-    lettering(dc,(RECT){0,510,RAIL,540},L"Beta v0.1 r15     ·     Windows x64",caption,MUTED,DT_CENTER);
+    stroke(dc,32,439,71,439,GOLD);gem(dc,71,439,3,GOLD);
+    stroke(dc,221,439,260,439,GOLD);gem(dc,221,439,3,GOLD);
+    lettering(dc,(RECT){0,510,RAIL,540},L"Beta v0.1 r15.1     ·     Windows x64",caption,MUTED,DT_CENTER);
 
     const wchar_t *steps[]={L"Destino",L"Arquivos",L"Instalação"};
     const int x[]={LEFT+8,LEFT+208,RIGHT-96};
@@ -135,6 +135,8 @@ static void scene(HDC dc) {
         stroke(dc,LEFT,329,RIGHT,329,LINE);
     } else if (page==DISCS) {
         for (int i=0;i<3;i++) stroke(dc,LEFT,268+i*53,RIGHT,268+i*53,LINE);
+    } else {
+        lettering(dc,(RECT){LEFT,181,RIGHT-100,220},L"Progresso total",smallBold,IVORY,DT_LEFT);
     }
     stroke(dc,LEFT,492,RIGHT,492,LINE);
     RestoreDC(dc,old);

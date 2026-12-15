@@ -8,8 +8,8 @@ import subprocess
 import time
 import urllib.request
 
-URL = "https://s3.viralshortsai.com.br/sotn-nightmare/beta-v0.1-r15/Nightmare-Windows.exe"
-SHA256 = "98d83f391531a0ae6acbe749c46f2dba74b837204f5b5a597339e43190382fb0"
+URL = "https://s3.viralshortsai.com.br/sotn-nightmare/beta-v0.1-r15.1/Nightmare-Windows.exe"
+SHA256 = "64241832023bfe5375aa84ae1516a6f8c840c108ce0a869024b525f1c57416e7"
 
 
 def check():
@@ -165,9 +165,11 @@ def check():
                 report = dest / "data/nightmare-setup.log"
                 if report.exists():
                     print(*report.read_text(encoding="utf8").splitlines()[-12:], sep="\n", flush=True)
+                assert text(ui.GetDlgItem(window, 19)) == "100%"
                 assert previous == 100 and text(button) == "Jogar agora", text(label)
             else:
                 preview("05-recovery")
+                assert text(ui.GetDlgItem(window, 19)) == str(previous) + "%"
                 assert 0 < previous < 100 and text(button) == "Retomar instalação"
                 assert text(label).startswith("Aplicativo instalado. Faltam PS1 Saturn PSP.")
                 assert (dest / "data/nightmare-setup.txt").read_text().strip() == "missing PS1 Saturn PSP"
