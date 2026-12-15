@@ -12,6 +12,7 @@ from pathlib import Path
 from test_nightmare_campaign import OnlineSession, Session, setup, travel, ultimate_disc
 
 # isort: split
+from test_nightmare_garden import approach, climb
 from nightmare_garden import CONTROL, EXTRA, NORMAL, REVERSE, B
 
 from experiments.cinzas import mechanisms, wing_combat, wings
@@ -88,8 +89,8 @@ def verify(reverse):
         setup([g])
         s.step(70)
         g.write("g_Status", 4500, "i", 0x23C + g.status_shift())
-        travel(s, [g], stage, 6, 358 if reverse else 389, 159, 245)
-        s.step(22, "cross")
+        approach(s, [g], stage, 6, 358 if reverse else 389, 159)
+        climb(s, [g], 13)
         s.step(35)
         portal = g.w.campaign.portal
         run = portal.run
@@ -137,7 +138,9 @@ def verify(reverse):
                     side
                 ]
                 if side == "gate" and to in (19, 29):
-                    pad = "cross"
+                    s.step(19, "cross")
+                    s.step(40)
+                    pad = "right" if reverse else "left"
                 for t in range(24):
                     s.step(6, pad if run.idx == i else "")
                     if run.idx != i and not run.lift:
@@ -168,8 +171,8 @@ def lethal_hit(reverse):
         g = s.local
         setup([g])
         s.step(70)
-        travel(s, [g], 34 if reverse else 2, 6, 358 if reverse else 389, 159, 245)
-        s.step(22, "cross")
+        approach(s, [g], 34 if reverse else 2, 6, 358 if reverse else 389, 159)
+        climb(s, [g], 13)
         s.step(35)
         run = g.w.campaign.portal.run
         run.load(20, 384, 199)
@@ -206,15 +209,17 @@ def crossed_doors():
             g.write("g_CastleFlags", 1, "B", 0x72)
             # Only the relics available at this point in the story.
             bits = {1: 0, 9: 15, 13: 15, 18: 255, 21: 255, 27: 4095, 19: 4095, 37: 65535}[idx]
-            if bits or key == J.SHOP:
+            if bits or not inverted:
                 g.eclipse(J.KEY | bits)
-            travel(s, [g], stage, room // 8, x, y - 6, 246)
+            approach(s, [g], stage, room // 8, x, y - 6)
             s.step(22, "up")
             assert g.read("g_Tilemap") != B, key
             if idx in (1, 13):
                 assert not any(g.read("g_Status", "B", slot) for slot in (13, 7, 0))
-            s.step(22, "cross")
+            g.screenshot().save(out / f"{stage}-{idx}.png")
+            climb(s, [g], idx, captures=out)
             s.step(60)
+            g.screenshot().save(out / f"{stage}-{idx}-in.png")
             assert g.read("g_Tilemap") == B and g.read(g.entity(CONTROL) + 124, "B") == idx, key
             direction = "right" if (idx == 9) != inverted else "left"
             for _ in range(28):
@@ -228,8 +233,7 @@ def crossed_doors():
 
 
 def wolf_corridor():
-    """The floor remains a through route. Only the boss requires the shop key."""
-    from experiments.cinzas import ritual
+    """The floor remains a through route. The balcony requires the shop key."""
     with OnlineSession(ultimate_disc(), "entrance", bind_host="127.0.0.1", in_process=True) as s:
         g = s.local
         setup([g], journey=True)
@@ -241,13 +245,42 @@ def wolf_corridor():
         s.step(35, "left")
         s.step(24, "left+cross")
         s.step(45)
-        run = g.w.campaign.portal.run
-        assert run and run.idx == 1 and run.room["intro"]
-        run.flags = ritual.ALL
-        run.load(6, 489, 455)
-        s.step(4)
-        assert 12 not in run.exits().values()
-        print("PASS wolf corridor, ordinary jump and locked nave", flush=True)
+        assert g.read("g_Tilemap") != B
+        approach(s, [g], 65, 2, 596, 177)
+        climb(s, [g], 1, locked=True)
+        print("PASS wolf corridor, ordinary jump and locked door", flush=True)
+
+    # No patrol protection on this approach. A held jump must still be safe
+    # when the door is unlocked, and a saved balcony must remain walkable.
+    import nightmare_journey as J
+    with OnlineSession(ultimate_disc(), "entrance", bind_host="127.0.0.1", in_process=True) as s:
+        g = s.local
+        setup([g], journey=True)
+        s.step(76)
+        travel(s, [g], 65, 2, 596, 177, 260)
+        g.eclipse(J.KEY)
+        assert not g.read("g_Player", "H", 0x34c)
+        start = g.save_state()
+        s.step(19, "cross")
+        s.step(41)
+        s.step(90, "right+cross")
+        s.step(45)
+        assert g.read("g_Tilemap") != B
+        g.load_state(start)
+        s.step(19, "cross")
+        s.step(41)
+        s.step(18, "right+cross")
+        s.step(40)
+        balcony = g.save_state()
+        for reload in (False, True):
+            if reload:
+                g.load_state(balcony)
+            s.step(18)
+            assert g.snapshot()["world_y"] == 87
+            s.step(45, "right")
+            s.step(50)
+            assert g.read("g_Tilemap") == B and g.read(g.entity(CONTROL) + 124, "B") == 1
+        print("PASS held jump, live patrol and restored balcony", flush=True)
 
 
 def back(n):
@@ -271,9 +304,9 @@ def back(n):
             for g0, seed in zip(games, seeds):
                 g0.load_state(seed)
                 g0.write("g_Status", 1800, "i", 0x23C + g0.status_shift())
-            travel(s, games, a, r // 8, x, y - 5, 244)
+            approach(s, games, a, r // 8, x, y - 5)
             g.screenshot().save(out / f"orig{a}-{n}.png")
-            walk(22, "cross")
+            climb(s, games, idx)
             walk(35)
             for g0 in games:
                 p = g0.mailbox("self_presence")
@@ -287,11 +320,11 @@ def back(n):
                 )
                 assert g0.read(g0.entity(CONTROL) + 146, "B") == n
                 g0.screenshot().save(out / f"in{a}-{n}-{g0.name}.png")
-            walk(25, "up" if a >= 32 else "down")
+            walk(85, "right" if a >= 32 else "left")
             walk(260)
             for g0 in games:
                 p = g0.mailbox("self_presence")
-                assert (p.stage, p.room_id) == (a, r) and g0.read("g_Tilemap") != B
+                assert (p.stage, p.room_id) == (a, r) and g0.read("g_Tilemap") != B, (a, r, g0.name, g0.snapshot())
         print("PASS", n, "players and ten entrances", flush=True)
 
 
@@ -483,7 +516,12 @@ def go(n, reverse, zone, combat=False, route=False, levelled=False):
                 if idx() != i:
                     break
                 walk(6)
-                walk(12, pad)
+                if pad == "cross":
+                    walk(20, "cross")
+                    walk(40)
+                    walk(26, "right" if reverse else "left")
+                else:
+                    walk(12, pad)
                 if pad in ("up", "down", "cross"):
                     walk(96)
                 if idx() != i:
@@ -570,8 +608,8 @@ def go(n, reverse, zone, combat=False, route=False, levelled=False):
                 for game in games:
                     for off in (0x23C, 0x240):
                         game.write("g_Status", 9600, "i", off + game.status_shift())
-            travel(s, games, a, r // 8, x, y - 5, 264)
-            walk(23, "cross")
+            approach(s, games, a, r // 8, x, y - 5)
+            climb(s, games, i)
             walk(39)
             check(i)
 
@@ -689,8 +727,8 @@ def story(rev):
             )
             a, r = key
             x, y, _ = EXTRA[key]
-            travel(s, [g], a, r // 8, x, y - 4, 258)
-            s.step(24, "cross")
+            approach(s, [g], a, r // 8, x, y - 4)
+            climb(s, [g], first)
             s.step(42)
             run = g.w.campaign.portal.run
             print("arrive", a, run.idx, hex(run.seals), flush=True)
@@ -767,8 +805,8 @@ def effects(rev):
         for off in (0x23C, 0x240):
             g.write("g_Status", 9600, "i", off + g.status_shift())
         a = 34 if rev else 2
-        travel(s, [g], a, 6, 358 if rev else 389, 158, 250)
-        s.step(23, "cross")
+        approach(s, [g], a, 6, 358 if rev else 389, 158)
+        climb(s, [g], 13)
         s.step(39)
         run = g.w.campaign.portal.run
 
@@ -835,7 +873,7 @@ def journey_party(n):
             for g in games:
                 g.eclipse(expected)
             stage, room = stage_room
-            travel(s, games, stage, room // 8, x, y - 5, 243)
+            approach(s, games, stage, room // 8, x, y - 5)
             # The player already in the shop may lead this room even as a joiner.
             from link.mailbox import ROLE_AUTHORITY
             def lead(frames, button):
@@ -844,12 +882,14 @@ def journey_party(n):
                 assert pads.count(button) == 1
                 s.step(frames, pads)
 
-            lead(25, "cross")
+            climb(s, games, start)
             s.step(60)
             inside(start)
             if start == 19:
                 for target in (29, 19):
                     lead(20, "cross")
+                    s.step(40)
+                    lead(23, "left")
                     s.step(70)
                     inside(target)
             lead(80, "left")

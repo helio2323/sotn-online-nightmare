@@ -218,8 +218,8 @@ def floorplan(m, area, reverse, room):
     s = m.s
     _, first, origin, objective = book.AREAS[area]
     if not reverse:
-        origin = ("Entrada • arco dos lobos", "Biblioteca • arco nas estantes",
-                  "Cavernas • arco da comporta", "Arquivo • retrato da sala 19",
+        origin = ("Entrada • varanda dos lobos", "Biblioteca • estantes",
+                  "Cavernas • comporta", "Arquivo • retrato da sala 19",
                   "Menagem • pilar da patrulha")[area]
         origin = {9: "Laboratório • após a Jardineira", 18: "Relógio • após o Restaurador",
                   27: "Muralha • após o Barqueiro"}.get(room["id"], origin)
@@ -252,9 +252,9 @@ def floorplan(m, area, reverse, room):
         target = f"{dest:02}  {book.layout(dest)['name']}" if isinstance(dest, int) else dest
         label(s, f"{arrow}  {target}", 282, 91 + 16 * j, 11, MINT, limit=178)
     for link in room.get("links", []):
-        action = "Salte para" if link["to"] in (19, 29) else "↑  Atalho para"
+        action = "Peitoril para" if link["to"] in (19, 29) else "↑  Atalho para"
         label(s, f"{action} {link['to']:02}", 282, 141, 11, GOLD)
-    label(s, "ACESSO  /  ANDE OU SALTE", 282, 170, 10, GOLD)
+    label(s, "ACESSO  /  SUBA ATÉ A PORTA", 282, 170, 10, GOLD)
     label(s, origin, 282, 186, 11, PAPER, limit=178)
     if area == 4 and not reverse:
         objective = "Vença o Eclipse para abrir a escada de Richter."

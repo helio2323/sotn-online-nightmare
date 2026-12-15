@@ -6,6 +6,72 @@ from test_nightmare_campaign import OnlineSession, Session, setup, travel, ultim
 from nightmare_garden import B, CONTROL, TAG, ROOM_CLUTS
 
 
+
+def approach(s, games, stage, room, x, y):
+    """Start by the old marker. Isolate jumps from patrol knockback during setup."""
+    from link.mailbox import CMD_ARRIVE
+    for g in games:
+        g.mailbox('command', CMD_ARRIVE, stage, room*8, x, y)
+    for _ in range(26):
+        s.step(10)
+        for g in games:
+            g.write("g_Player", 360, "H", 0x34c)
+    for g in games:
+        p = g.mailbox('self_presence')
+        assert (p.stage, p.room_id) == (stage, room*8)
+
+
+def climb(s, games, idx, locked=False, captures=None):
+    """Only the person guiding this room sends pad input. Let go on each landing."""
+    from link.mailbox import ROLE_AUTHORITY
+    from nightmare_garden import B
+    import nightmare_journey as j
+
+    p = games[0].mailbox("self_presence")
+    stage = p.stage
+    path = j.BALCONIES[stage, idx]
+    d = "right" if path[0] == 1 else "left"
+    if len(path[1]) == 1:
+        steps = [(20, "cross"), (40, "")]
+    else:
+        steps = [(19, "cross"), (41, ""), (18, d + "+cross"), (40, "")]
+    if (stage, idx) == (11, 37):
+        steps += [(16, "right+cross"), (46, "")]
+    if (stage, idx) == (10, 21):
+        steps = [(32, "left"), (20, "left+cross"), (40, "")]
+    if (stage, idx) == (13, 18):
+        steps = [(25, "right"), (18, "cross"), (42, "")]
+    if (stage, idx) == (11, 13):
+        steps = [(27, "right"), (20, "cross"), (40, ""), (27, "right+cross"), (40, "")]
+
+    def move(frames, pad):
+        if len(games) == 1:
+            s.step(frames, pad)
+        else:
+            s.step(frames, tuple(pad if g.mailbox("self_presence").role == ROLE_AUTHORITY
+                                 else "" for g in games))
+
+    for i, (t, button) in enumerate(steps):
+        if i == 0 and (stage, idx) == (11, 37) and len(games) > 1:
+            # Keep the party in camera range during the ascent to the observatory.
+            s.step(t, (button,)*len(games))
+        else:
+            move(t, button)
+        assert all(g.read("g_Tilemap") != B for g in games)
+    guide = next((g for g in games if g.mailbox("self_presence").role == ROLE_AUTHORITY), games[0])
+    if captures is not None:
+        guide.screenshot().save(captures / f"{stage}-{idx}-top.png")
+    before = guide.snapshot()
+    assert abs(before["world_y"]+25-j.threshold(path)[1]) <= 1, (stage, idx, before)
+    for _ in range(24):
+        move(3, d)
+        if guide.read("g_Tilemap") == B:
+            break
+    assert (guide.read("g_Tilemap") == B) != locked, (stage, idx, before, guide.snapshot())
+    for g in games:
+        g.write("g_Player", 0, "H", 0x34c)
+
+
 def route(n, out):
     cue = ultimate_disc()
     with (Session(cue, ('entrance',)*n) if n > 1 else
@@ -13,7 +79,7 @@ def route(n, out):
         games = s.games if n > 1 else [s.local]
         setup(games)
         s.step(69)
-        travel(s, games, 65, 2, 596, 169, 253)
+        approach(s, games, 65, 2, 596, 169)
 
         def walk(frames, pad=''):
             s.step(frames, (pad,)*n if n > 1 else pad)
@@ -38,7 +104,7 @@ def route(n, out):
 
         hp = [g.snapshot()['hp'] for g in games]
         equipment = [g.read_bytes('g_Status', 28, 0x29c+g.status_shift()) for g in games]
-        walk(32, 'cross')
+        climb(s, games, 1)
         walk(26)
         check(1, 32)
         walk(120, 'right')
@@ -76,8 +142,8 @@ def route(n, out):
             walk(80)
             check(3, 44)
             return_home()
-        travel(s, games, 12, 10, 660, 141, 258)
-        walk(32, 'cross')
+        approach(s, games, 12, 10, 660, 141)
+        climb(s, games, 9)
         walk(40)
         check(9, 78)
         walk(38, 'up')
@@ -91,13 +157,14 @@ def cooperation():
         games = s.games
         setup(games)
         s.step(69)
-        travel(s, games, 65, 2, 596, 169, 253)
+        approach(s, games, 65, 2, 596, 169)
 
         def walk(frames, pad=''):
             s.step(frames, (pad,)*3)
 
         hp = [g.snapshot()['hp'] for g in games]
-        for pad, frames in [('cross', 32), ('', 26), ('right', 120), ('', 22),
+        climb(s, games, 1)
+        for pad, frames in [('', 26), ('right', 120), ('', 22),
                             ('up', 31), ('', 80), ('up', 32), ('', 85)]:
             walk(frames, pad)
         # This fixture isolates crystal recovery after the party cleared room 4.
@@ -143,10 +210,10 @@ def reverse(n, out):
                 g.screenshot().save(out/f'rev-{n}-{g.name}-{idx}.png')
                 assert g.read('g_Tilemap') == B and g.read(c+124, 'B') == idx
         for stage, room, x, y, first, exit_pad in [(39, 2, 1630, 167, 1, 'up'), (44, 5, 128, 157, 9, 'down')]:
-            travel(s, games, stage, room, x, y, 255)
+            approach(s, games, stage, room, x, y)
             for g in games:
                 g.write('g_Status', 1500, 'i', 0x23c+g.status_shift())
-            walk(24, 'cross')
+            climb(s, games, first)
             walk(31)
             check(first)
             if first==1:
@@ -179,9 +246,9 @@ def quest(inverted, out):
         setup([g])
         s.step(70)
         stage, x = (39, 1630) if inverted else (65, 596)
-        travel(s, [g], stage, 2, x, 167, 254)
+        approach(s, [g], stage, 2, x, 167)
         g.write('g_Status', 1500, 'i', 0x23c+g.status_shift())
-        s.step(22, 'cross')
+        climb(s, [g], 1)
         s.step(31)
         run = g.w.campaign.portal.run
         assert run and run.inverted == inverted and not run.flags
@@ -291,7 +358,7 @@ def pilgrimage(out):
                             (34, 'right'), (20, '')]:
             s.step(frames, pad)
         full = g.snapshot()['hp']
-        s.step(22, 'cross')
+        climb(s, [g], 1)
         s.step(37)
         run = g.w.campaign.portal.run
         assert run.idx == 1 and not run.flags

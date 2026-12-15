@@ -11,7 +11,7 @@ from experiments.cinzas.reflection import invert
 NORMAL = rooms + wings.ROOMS
 REVERSE = [rooms[0]] + [invert(r) for r in rooms[1:]] + [wings.reverse(r) for r in wings.ROOMS]
 from experiments.cinzas.garden_moves import PlayerInput, ActorState, STATE_SIZE
-from link.mailbox import (CMD, CMD_ARRIVE, FLIP_LOADING, IN_PLAY, ROLE_GUEST, COOP_PARTNERS, CUTSCENE, BUSY, DEAD)
+from link.mailbox import (CMD, CMD_ARRIVE, FLIP_LOADING, IN_PLAY, ROLE_NONE, ROLE_GUEST, COOP_PARTNERS, CUTSCENE, BUSY, DEAD)
 from nightmare_visitors import body
 import nightmare_journey as journey
 
@@ -21,10 +21,10 @@ ENTRY = {(65, 16): (596, 183, 1), (7, 16): (596, 183, 1), (12, 80): (660, 151, 9
 # Raised doors leave the original floor open for through traffic.
 EXTRA = {
     (2,48): (389,167,13), (34,48): (358,183,13),
-    (13,24): (299,135,18), (45,24): (299,183,18),
+    (13,24): (299,135,18), (45,24): (344,255,18),
     (9,72): (368,183,21), (41,72): (362,183,21),
     (1,72): (612,167,27), (33,72): (621,167,27),
-    (11,16): (1526,1935,37), (43,16): (192,135,37),
+    (11,16): (1540,1807,37), (43,16): (192,135,37),
 }
 ENTRY.update(EXTRA)
 RETURN = {1: (65, 16, 596, 180), 9: (12, 80, 660, 128)}
@@ -41,24 +41,24 @@ PAD = ((0x1000, "up"), (0x4000, "down"), (0x8000, "left"), (0x2000, "right"), (0
 
 # A pointed arch in mint glass. Use untextured TILEs so no original
 # palette or sprite data needs to change at the entrance.
-SIGN, COUNT = 840, 34
+SIGN, COUNT = 840, 60
 SIGN_TAG = b"ASHG"
 
 
-def sign(e, x=0, y=0, clock=None, down=False):
+def sign(e, x=0, y=0, clock=None, down=False, path=None, locked=False):
     buf = bytearray(e.read_bytes("g_PrimBuf", 52*COUNT, 52*SIGN))
     for j in range(COUNT):
         start = 52*j
         if buf[start+7] == 1 and buf[start+40:start+44] == SIGN_TAG:
             buf[start:start+52] = bytes(52)
-    free = iter(j*52 for j in range(COUNT) if not buf[j*52+7])
+    free = iter(j*52 for j in reversed(range(COUNT)) if not buf[j*52+7])
 
-    def pixel(dx, dy, w, h, color):
+    def pixel(dx, dy, w, h, color, z=124):
         a = next(free, None)
         if a is None:
             return
         pack_into("<4BhhBB", buf, a+4, *color, 1, x+dx, y+dy, w, h)
-        pack_into("<H", buf, a+38, 175)
+        pack_into("<H", buf, a+38, z)
         buf[a+40:a+44] = SIGN_TAG
         pack_into("<H", buf, a+50, 4)
 
@@ -70,22 +70,42 @@ def sign(e, x=0, y=0, clock=None, down=False):
                 pixel(i, -56-abs(i), 1, 2, glint)
             pixel(0, -64, 1, 8, glint)
         else:
-            # Two carved jambs, pointed arch and an illuminated sill. Leave the
-            # centre transparent so the silhouette remains legible while crossing.
+            dark, iron, edge = (23, 17, 34), (72, 62, 86), (178, 163, 156)
+            light = (248, 108, 70) if locked else glint
+            door, floor = journey.threshold(path)
+            for col, row, count in path[1]:
+                a, b, w = col*16-door, row*16-floor, count*16
+                pixel(a, b, w, 9, dark)
+                pixel(a+1, b+1, w-2, 5, iron)
+                pixel(a, b, w, 1, edge)
+                pixel(a+2, b+6, w-4, 1, brass)
+                for i in range(1, count):
+                    pixel(a+16*i, b+1, 1, 5, dark)
+                for i in (3, w-11):
+                    pixel(a+i, b+8, 8, 4, iron)
+                    pixel(a+i+2, b+12, 4, 3, dark)
+            # Recessed twin doors. Draw behind the player, including the lock.
+            pixel(-16, -45, 32, 45, dark)
+            pixel(-12, -50, 24, 5, dark)
+            pixel(-7, -54, 14, 4, dark)
             for d in (-1, 1):
-                for k in range(5):
-                    pixel(d*(k*4+2)-2, -68+k*3, 4, 4, brass if k==0 else stone)
-                pixel(d*18-2, -53, 4, 51, stone)
-                pixel(d*16, -51, 1, 48, glint)
-                for h in (-55, -6):
-                    pixel(d*18-4, h, 8, 5, stone)
-                    pixel(d*18-4, h, 8, 1, brass)
-            pixel(-20, -2, 40, 2, brass)
-            pixel(-15, -3, 30, 1, glint)
-            pixel(-2, -65, 4, 5, glint)
-            for i in range(6):
-                t = (clock+17*i)%90
-                pixel(int(13*sin(i*2+t/18)), -5-t*3//5, 1, 2, glint)
+                pixel(d*14-2, -44, 4, 44, iron)
+                pixel(d*13, -44, 1, 44, edge)
+                pixel(d*14-4, -45, 8, 3, brass)
+                pixel(d*10-3, -50, 6, 5, iron)
+                pixel(d*6-3, -54, 6, 4, iron)
+                pixel(d*14-3, -6, 6, 6, stone)
+                pixel(d*6-5, -40, 10, 39, (84, 36, 41) if locked else (25, 36, 48))
+                pixel(d*10, -40, 1, 39, brass)
+                for h in (-34, -12):
+                    pixel(d*6-5, h, 10, 2, brass)
+            pixel(-1, -46, 2, 45, light)
+            pixel(-3, -53, 6, 6, brass)
+            pixel(-2, -52, 4, 4, light)
+            pixel(-5, -27, 10, 10, brass)
+            pixel(-4, -26, 8, 8, dark)
+            pixel(-2, -25, 4, 4, light)
+            pixel(-1, -21, 2, 3, light)
     e.write_bytes("g_PrimBuf", bytes(buf), SIGN*52)
 
 
@@ -144,6 +164,7 @@ def hold_stairs(e, me):
 class Expedition(Garden):
     def __init__(self, e, mailbox, key, size, flags, mirror=False, story=False, start=None):
         self.e, self.mailbox, self.key, self.size = e, mailbox, key, size
+        journey.restore_tiles(e)
         self.inverted = 32 <= key[0] < 64
         self.layout = REVERSE if self.inverted else NORMAL
         self.seals = e.read(journal(key)+12) if e.read(journal(key)) == TAG else 0
@@ -198,6 +219,7 @@ class Expedition(Garden):
     def decorate_room(self):
         intro = self.key[0] == 65 or (self.story and self.start == 1 and not self.flags & ritual.WON)
         self.room = dict(self.room, intro=intro, origin=self.start)
+        self.painting = journey.Crossing()
         if self.story and self.idx in (2, 6):
             self.room["needs_key"] = not progress(self.e) & journey.KEY
         if self.story and self.idx == 19:
@@ -227,6 +249,9 @@ class Expedition(Garden):
         x = x or (128 if idx == 1 or self.inverted else 384)
         y = y or 199
         place(e, x, y, max(0, min(x-128, self.width-256)), max(4, min(y-128, self.height-257)))
+        if self.idx in (19, 29) and self.room["links"]:
+            _, ((col, row, width),) = wings.sill(self.room)
+            e.write_bytes(B+0x2001+row*16*self.room["w"]+col, bytes([231])*width)
         self.encounter = Encounter(e, assets, self.room)
         self.start_combat(self.mirror)
         if not self.mirror:
@@ -250,6 +275,9 @@ class Expedition(Garden):
         self.lock, self.wait_release, self.lift = 15, True, None
         self.opened = {v for i, v in enumerate(("mirror", "tomb")) if e.read(self.ctrl+126, "B") & 1<<i}
         e.write_bytes("g_PrimBuf", bytes(52*(FIRST+CAPACITY-832)), 52*832)
+        if self.idx in (19, 29) and self.room["links"]:
+            _, ((col, row, width),) = wings.sill(self.room)
+            e.write_bytes(B+0x2001+row*16*self.room["w"]+col, bytes([231])*width)
         self.encounter = Encounter(e, assets, self.room)
         self.remaining = e.read(self.ctrl+138,'H') or mechanisms.MIDNIGHT
         self.start_combat(True)
@@ -310,6 +338,10 @@ class Expedition(Garden):
             dest_key = next(k for k,(_,_,idx) in EXTRA.items()
                             if idx == dest and (32 <= k[0] < 64) == self.inverted)
             x, y, _ = EXTRA[dest_key]
+            if dest_key == (34, 48):
+                # The inverted library patrol strikes the lower landing from the
+                # left. Return above it, just inside the top balcony.
+                x, y = 304, 103
             target = (*dest_key, x, y-4)
         elif self.inverted:
             target = BACK[dest]
@@ -412,16 +444,10 @@ class Expedition(Garden):
                         (wing and (self.idx == self.start or self.seals & wings.AWARDS[self.room["zone"]]))):
                     self.depart(self.idx)
                     return
-            # A running leap across the village square must not pull the party
-            # into the painting. Jump vertically inside its frame.
-            if self.idx in (19, 29) and not buttons & 0xa000:
-                for link in self.room["links"]:
-                    if link["to"] not in (19, 29):
-                        continue
-                    if (abs(px-link["x"]) <= 18 and 26 <= link["y"]-py-25 <= 86
-                            and e.read(e.entity(0)+44, "H") in (3, 4)):
-                        self.enter(link["to"])
-                        return
+            if self.idx in (19, 29) and self.room["links"]:
+                if self.painting.crossed(e, wings.sill(self.room), px, py):
+                    self.enter(self.room["links"][0]["to"])
+                    return
             if 'zone' in self.room and not self.wait_release:
                 origin = self.start
                 if (self.idx in (13,18,21,27,37) or self.idx == origin == 19) and wings.door(self.room,px,py,buttons):
@@ -474,16 +500,19 @@ class Portal:
         self.story = False
         self.hint = ""
         self.run = None
-        self.cooldown = self.flags = self.approach = 0
-        self.previous = None
+        self.cooldown = self.flags = 0
+        self.library_return = False
+        self.room_key = None
+        self.crossing = journey.Crossing()
         self.visible = False
         self.stairs = False
 
     def tick(self, e, mailbox, me, size):
         key = me.stage, me.room_id
-        if self.previous and self.previous[0] != key:
-            self.previous = None
-            self.approach = 0
+        if key != self.room_key:
+            journey.restore_tiles(e)
+            self.room_key = key
+            self.crossing = journey.Crossing()
         self.stairs = False
         self.hint = ""
         entry = ENTRY.get(key)
@@ -500,10 +529,11 @@ class Portal:
             self.visible = False
         if self.run and (self.run.key != key or e.read('g_Tilemap') != B):
             self.run = None
-            self.previous = None
-            self.approach = 0
+            self.crossing = journey.Crossing()
         if self.cooldown:
             self.cooldown -= 1
+            if not self.cooldown:
+                self.library_return = False
         if not entry:
             return False
         if (me.flip_x & FLIP_LOADING or me.flags & (CUTSCENE | BUSY | DEAD) or
@@ -527,13 +557,21 @@ class Portal:
             self.flags = self.run.flags
             self.run.checkpoint()
             if self.run.idx in (19, 29) and self.run.room["links"]:
-                self.hint = "Pule na vertical dentro da moldura para atravessar."
+                side = "direita" if self.run.inverted else "esquerda"
+                self.hint = f"Suba no peitoril e caminhe para a {side}."
             if self.run.story and self.run.idx <= 12 and not bits & journey.KEY:
                 self.hint = "Jardim · A chave do livreiro (500 G) abre a nave da Jardineira."
             if self.run.leaving:
+                self.library_return = self.run.inverted and self.run.leaving == 13
                 self.run = None
                 self.cooldown = 180
             return True
+        if self.library_return and key == (34, 48) and abs(me.x-304) < 18 and abs(me.y-103) < 44:
+            # Give the party control before the inverted patrol can knock them
+            # across the room boundary. The native timer expires on its own.
+            timer = e.read("g_Player", "H", 0x34c)
+            e.write("g_Player", max(timer, 150), "H", 0x34c)
+            self.library_return = False
         if sealed(e, me, self.story):
             self.stairs = True
             hold_stairs(e, me)
@@ -541,66 +579,39 @@ class Portal:
             self.visible = True
             return False
         x, y, idx = entry
-        pedestal = self.story and (entry == journey.PEDESTALS.get(key) or entry == journey.OBSERVATORY)
-        # Short clearances in the clockwork and under the old Keep bridge.
-        rise = 0 if pedestal else (12 if idx in (18, 37) else 48)
-        if self.story and not (32 <= key[0] < 64):
-            near = abs(me.x-x) < 104 and abs(me.y-y) < 70
-            allowed = journey.available(key, entry, bits)
-            if near and not self.cooldown:
-                if not allowed:
-                    self.hint = journey.next_step(bits)
-                elif pedestal:
-                    self.hint = journey.HINTS[idx]
-                else:
-                    self.hint = "Salte pelo arco para entrar. Continue pelo chão para passar."
-            if allowed and near and size > 1 and not self.cooldown:
-                self.hint = ("Aguarde o guia desta sala atravessar o arco." if me.role == ROLE_GUEST
-                             else "Você guia o grupo. " + self.hint)
-            if not allowed:
-                if self.visible:
-                    sign(e)
-                    self.visible = False
-                self.previous = None
-                self.approach = 0
-                return False
-        if -20 < x-me.scroll_x < 276 and -20 < y-me.scroll_y < 310 and not self.cooldown:
-            sign(e, x-me.scroll_x, y+25-rise-me.scroll_y, me.frame)
+        path = journey.balcony(key, entry)
+        door, floor = journey.threshold(path)
+        if me.stage != e.read("g_StageId", "H") or not journey.mount(e, key[0], path):
+            self.crossing = journey.Crossing()
+            return False
+        allowed = not self.story or journey.available(key, entry, bits)
+        if -120 < door-me.scroll_x < 376 and -100 < floor-me.scroll_y < 330:
+            sign(e, door-me.scroll_x, floor-me.scroll_y, me.frame, path=path, locked=not allowed)
             self.visible = True
         elif self.visible:
             sign(e)
             self.visible = False
-        buttons = e.read("g_pads", "H")
-        # Remember takeoff and bat release through the fall. A spawn, save load
-        # or return to the same pedestal must never count as an approach.
-        self.approach = 78 if buttons & 0xa840 else max(0, self.approach - 1)
-        previous = self.previous
-        self.previous = (key, idx, me.x, me.y)
-        if (me.role == ROLE_GUEST or size > 3 or self.cooldown or abs(me.x-x) > 19 or
-                not previous or previous[:2] != (key, idx) or e.read(e.entity(CONTROL)+38, 'H')):
-            return False
-        dx, dy = me.x-previous[2], me.y-previous[3]
-        toward = abs(me.x-x) < abs(previous[2]-x)
-        walking = toward and 0 < abs(dx) <= 6 and buttons & (0x2000 if dx > 0 else 0x8000)
-        step = e.read(e.entity(0)+44, "H")
-        if step not in (0, 1, 2, 3, 4):
-            return False
-        jumping = self.approach and step in (3, 4) and -10 <= dy < 0
-        if pedestal:
-            # Enter on foot or on landing, not while flying above the doorway.
-            landed = self.approach and 0 < dy <= 10 and previous[3] < y
-            if abs(me.y-y) > 5 or not (walking or landed or jumping):
-                return False
-        elif not (rise-12 < y-me.y <= rise+35 and (jumping or walking)):
+        if abs(me.x-door) < 135 and abs(me.y-floor) < 160 and not self.cooldown:
+            if not allowed:
+                self.hint = journey.next_step(bits)
+            elif size > 1 and me.role == ROLE_NONE:
+                self.hint = "Subam juntos até a porta para reunir o grupo."
+            elif me.role == ROLE_GUEST:
+                self.hint = "Aguarde o guia desta sala passar pela porta."
+            else:
+                side = "direita" if path[0] > 0 else "esquerda"
+                guide = "Você guia o grupo. " if size > 1 else ""
+                self.hint = guide + f"Pouse, solte o direcional e ande à {side}."
+        if (not allowed or me.role == ROLE_GUEST or size > 3 or self.cooldown or
+                not self.crossing.crossed(e, path, me.x, me.y) or e.read(e.entity(CONTROL)+38, 'H')):
             return False
         if size > 1:
             here = sum(mailbox.partner_age(k) < 20 and mailbox.partner_presence(k).room == me.room
                        and mailbox.partner_presence(k).role == ROLE_GUEST for k in range(COOP_PARTNERS))
             if here != size-1:
-                self.hint = "Reúna o grupo nesta sala e atravesse o arco."
+                self.hint = "Reúna o grupo nesta sala e atravesse a porta."
                 return False
-        self.previous = None
-        self.approach = 0
+        self.crossing = journey.Crossing()
         sign(e)
         self.visible = False
         self.run = Expedition(e, mailbox, key, size, self.flags, story=self.story, start=idx)

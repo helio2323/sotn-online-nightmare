@@ -74,6 +74,12 @@ REWARDS = ("LENTE DE PRATA", "CONTRAPESO", "CARTA DE LISA", "ECLIPSE")
 ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ/:-^v"
 
 
+def sill(r):
+    """Walk to the far side of the raised picture frame."""
+    x = r["links"][0]["x"]
+    return (1 if r.get("inverted") else -1), ((x//16 - 3, 10 if r["id"] == 29 else 11, 6),)
+
+
 def hint(r, x, y, seals, clock):
     zone = r["zone"]
     if r["id"] in BOSSES and seals & AWARDS[zone]:
@@ -85,7 +91,9 @@ def hint(r, x, y, seals, clock):
     for link in r["links"]:
         if abs(x - link["x"]) < 42:
             target = {15: "PRESENTE", 16: "PASSADO", 29: "ALDEIA", 19: "ARQUIVO"}
-            return ("SALTE " if link["to"] in (19, 29) else "^ ") + target[link["to"]]
+            if link["to"] in (19, 29):
+                return "SUBA E SIGA " + ("DIREITA" if r.get("inverted") else "ESQUERDA")
+            return "^ " + target[link["to"]]
     for s, u, dest in r["doors"]:
         delta = x if s == "l" else r["w"] * 256 - x if s == "r" else abs(u - x)
         if delta > 50:

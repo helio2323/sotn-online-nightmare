@@ -455,7 +455,14 @@ class Ensemble:
                 if active:
                     scene.sparks(x - scene.x, y - scene.y - 39, True)
             for link in r["links"]:
-                scene.sparks(link["x"] - scene.x, 166 - scene.y, True)
+                x = link["x"] - scene.x
+                if link["to"] in (19, 29):
+                    side, ((col, row, width),) = wings.sill(r)
+                    for j in range(width):
+                        scene.quad((col+j)*16-scene.x, row*16-scene.y, 99, 101,
+                                   11, 11, width=16, height=7, light=145, z=116)
+                    x += 29 * side
+                scene.sparks(x, 166 - scene.y, True)
             for side, x, to in r["doors"]:
                 if to in wings.BOSSES:
                     for j, bit in enumerate(wings.missing(self.zone, self.seals)):
