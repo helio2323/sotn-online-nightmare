@@ -1,6 +1,11 @@
 name: Nightmare Windows smoke test
 on:
   workflow_dispatch:
+    inputs:
+      preview_only:
+        description: "Check the offline wizard and capture its UI without importing game data"
+        type: boolean
+        default: false
   push:
     branches: [codex/nightmare-windows-check]
 permissions:
@@ -40,9 +45,17 @@ jobs:
           subprocess.run([str(dest / 'python/python.exe'), '-I', '-B', '-X', 'utf8', str(test)], cwd=dest, check=True, timeout=120)
       - name: Test offline retry and package integrity
         env:
+          NIGHTMARE_PREVIEW: ${{ inputs.preview_only && 'yes' || '' }}
           NIGHTMARE_OFFLINE: "1"
         run: python installer/nightmare/tests/windows_online.py
+      - uses: actions/upload-artifact@v4
+        if: inputs.preview_only
+        with:
+          name: wizard-ui
+          path: ${{ runner.temp }}/wizard/*.bmp
+          retention-days: 1
+          if-no-files-found: error
       - name: Check Drive import, replace a corrupt disc, create a story and skip the prologue
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && !inputs.preview_only
         timeout-minutes: 38
         run: python installer/nightmare/tests/windows_online.py

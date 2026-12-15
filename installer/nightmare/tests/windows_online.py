@@ -31,6 +31,36 @@ def check():
     def click(control):
         ui.SendMessageW(control, 0x00F5, 0, 0)
 
+    def preview(name):
+        # Print only this test process's client area. Do not capture the desktop.
+        if not os.environ.get("NIGHTMARE_PREVIEW"):
+            return
+        import struct
+        gdi = ctypes.windll.gdi32
+        rect = (ctypes.c_long * 4)()
+        assert ui.GetClientRect(window, rect)
+        w, h = rect[2], rect[3]
+        screen = ui.GetDC(window)
+        dc = gdi.CreateCompatibleDC(screen)
+        bitmap = gdi.CreateCompatibleBitmap(screen, w, h)
+        assert screen and dc and bitmap
+        try:
+            previous = gdi.SelectObject(dc, bitmap)
+            assert ui.PrintWindow(window, dc, 1)
+            gdi.SelectObject(dc, previous)
+            raw = ctypes.create_string_buffer(w * h * 4)
+            header = struct.pack("<IiiHHIIiiII", 40, w, h, 1, 32, 0, len(raw), 0, 0, 0, 0)
+            info = ctypes.create_string_buffer(header)
+            assert gdi.GetDIBits(dc, bitmap, 0, h, raw, info, 0) == h
+            output = root / "wizard"
+            output.mkdir(exist_ok=True)
+            bmp = struct.pack("<2sIHHI", b"BM", 54 + len(raw), 0, 0, 54)
+            (output / (name + ".bmp")).write_bytes(bmp + header + raw.raw)
+        finally:
+            gdi.DeleteObject(bitmap)
+            gdi.DeleteDC(dc)
+            ui.ReleaseDC(window, screen)
+
     def wait_for(condition, seconds=60):
         deadline = time.monotonic() + seconds
         while not condition():
@@ -71,16 +101,20 @@ def check():
             assert edit and bar and label and text(button) == "Avançar"
             ui.SendMessageW(edit, 0x000C, 0, ctypes.c_wchar_p(str(dest)))  # WM_SETTEXT
             assert text(edit) == str(dest)
+            preview("01-folder")
             click(button)
             assert ui.IsWindowVisible(ui.GetDlgItem(window, 4))
             assert not ui.IsWindowEnabled(button)
             assert all(text(ui.GetDlgItem(window, n)) == "Baixar no Drive" for n in [20, 21, 22])
             if offline:
+                wait_for(lambda: "Downloads" in text(ui.GetDlgItem(window, 14)))
+                preview("02-drive")
                 click(ui.GetDlgItem(window, 6))
                 assert text(button) == "Avançar"
                 click(button)
                 click(ui.GetDlgItem(window, 8))
                 assert ui.IsWindowEnabled(button) and text(button) == "Baixar e instalar"
+                preview("03-server")
             else:
                 wait_for(lambda: all(text(ui.GetDlgItem(window, i)) == "Validado" for i in [30, 31]))
                 bad = imports / "ULUS-10277.iso"
