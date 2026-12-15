@@ -8,21 +8,33 @@
 
 ## Instalação
 
-No Windows, a **r15.1** oferece instalação automática e manual. A automática já vem selecionada. Mac e Linux continuam com a revisão 8. Os instaladores incluem o ícone da lua vermelha e permitem criar um atalho **Nightmare Edition** na Mesa ou na área de trabalho. No Linux, o arquivo baixado é um script. O ambiente gráfico escolhe o ícone desse tipo de arquivo.
+No Windows, a **r16** oferece instalação automática e manual. A automática já vem selecionada. Os instaladores incluem o ícone da lua vermelha e permitem criar um atalho **Nightmare Edition** na Mesa ou na área de trabalho. No Linux, o arquivo baixado é um script. O ambiente gráfico escolhe o ícone desse tipo de arquivo.
 
 | Sistema | Instalador interativo | Como abrir |
 | --- | --- | --- |
-| Windows 10 ou 11 x64 | [Nightmare-Windows.exe](https://s3.viralshortsai.com.br/sotn-nightmare/beta-v0.1-r15.1/Nightmare-Windows.exe) | Abra a r15.1, escolha a pasta e clique em **Avançar**. |
-| macOS 13 ou posterior · Apple Silicon | [Nightmare-Mac.zip](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r8/Nightmare-Mac.zip) | Descompacte e abra **Instalar Nightmare**. |
-| Linux x64 | [Nightmare-Linux.sh](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r8/Nightmare-Linux.sh) | Na pasta do arquivo, execute `sh Nightmare-Linux.sh`. Com Zenity há uma janela. Sem ele, use o terminal. |
+| Windows 10 ou 11 x64 | [Nightmare-Windows.exe](https://s3.viralshortsai.com.br/sotn-nightmare/beta-v0.1-r16/Nightmare-Windows.exe) | Abra a r16, escolha a pasta e clique em **Avançar**. |
+| macOS 13 ou posterior · Apple Silicon | [Nightmare-Mac.zip](https://s3.viralshortsai.com.br/sotn-nightmare/beta-v0.1-r16/Nightmare-Mac.zip) | Descompacte e abra **Instalar Nightmare**. |
+| Linux x64 | [Nightmare-Linux.sh](https://s3.viralshortsai.com.br/sotn-nightmare/beta-v0.1-r16/Nightmare-Linux.sh) | Na pasta do arquivo, execute `sh Nightmare-Linux.sh`. Com Zenity há uma janela. Sem ele, use o terminal. |
 
 O instalador baixa o pacote pela internet e confere o SHA-256 antes de executá-lo. Em uma atualização, feche o jogo e selecione a pasta anterior do **Nightmare**. Os saves ficam em `data/`. Mantenha uma cópia de segurança durante a beta. Os instaladores ainda não têm assinatura comercial. [Conferir os hashes dos instaladores](installer/nightmare/online/SHA256SUMS.txt).
+
+### Atualizar pelo jogo
+
+**Se você já joga na r15.1 ou anterior**, termine a instalação em andamento, feche o jogo e instale a r16 uma vez na mesma pasta. Mantenha a instalação e os saves.
+
+A partir da **0.1.16**, o próprio Nightmare verifica a versão ao abrir. O aviso aparece no menu principal e mostra a versão, o tamanho do download e as novidades. O jogo volta a consultar o canal a cada 15 minutos no menu. Você pode continuar jogando se estiver sem conexão.
+
+- **Atualizar agora** baixa e verifica o pacote do seu sistema, fecha o jogo, atualiza o programa e abre o jogo novamente. Seus discos e castelos permanecem na instalação.
+- **Mais tarde** adia o aviso para a próxima vez que você abrir o jogo.
+- **Pular versão** silencia apenas essa versão. Para consultar quando quiser, use **Opções → Help → Buscar atualização** no menu principal.
+
+A assinatura do canal de versões e o SHA-256 do pacote são verificados antes da troca. Se houver uma falha, consulte `data/nightmare-update.log` e `data/launcher.log`.
 
 ### Preparar o Ultimate 1.5 para jogar online
 
 **Nightmare Edition é o padrão de novos castelos.** Cada save mantém a versão e as regras com que foi criado.
 
-#### Windows r15.1
+#### Windows r16
 
 Escolha a pasta, reserve 6 GB livres e clique em **Avançar**.
 
@@ -33,7 +45,7 @@ Nos dois modos, o assistente baixa o aplicativo (103 MB) da VPS e obtém a ferra
 
 Se o download parar nas duas fontes, clique em **Retomar instalação** na mesma pasta. Para mudar de método, clique em **Voltar**. O botão **Ver registro** abre `data/nightmare-setup.log` com o progresso e a origem de cada download.
 
-#### Arquivos para Mac e Linux r8
+#### Arquivos para Mac e Linux r16
 
 No Mac e no Linux, deixe as três imagens em **Downloads** antes de instalar. Em todos os sistemas, o assistente valida os arquivos, monta o disco no próprio computador e confere o SHA-256. Quando já existe um Ultimate compatível, ele é reutilizado.
 
@@ -71,7 +83,7 @@ O aplicativo ainda não tem assinatura Developer ID nem notarização da Apple. 
 4. Compre a **Chave Jardim** do livreiro por 500 G. Na Entrada, sob as cortinas vermelhas do corredor dos lobos, salte para a primeira plataforma e depois para a varanda à direita. Dois pulos simples bastam. O piso continua livre. Também há um acesso pela estante ao lado do livreiro.
 5. A fechadura fica vermelha enquanto falta o requisito e verde-água quando o caminho está livre. **Pouse, solte o direcional e ande até atravessar a porta.** Em grupo, fiquem próximos na mesma sala. Quem vir **Você guia o grupo** faz a travessia. Para voltar, caminhe para fora pela borda indicada no mapa. No castelo invertido os lados de saída se invertem.
 
-Partidas anteriores conservam as regras com que foram criadas. A Beta v0.1 corresponde à compilação interna `0.1.0-local15`.
+Partidas anteriores conservam as regras com que foram criadas. A revisão 16 da Beta v0.1 é identificada como `0.1.16` no jogo.
 
 ### Pular a luta com Drácula
 
@@ -119,6 +131,8 @@ Encostar no corpo de um inimigo das cinco alas tira HP. Cada chefe volta uma vez
 ## Estado da beta
 
 A campanha foi testada por trechos, com sessões locais para até três jogadores. Parte dos testes cooperativos usa vida elevada para conferir as recompensas.
+
+O [teste da r16 no Windows](https://github.com/helio2323/sotn-online-nightmare/actions/runs/49645275891) verificou instalação, reinstalação e atualização do jogo em uma cópia descartável. A verificação rejeitou um aviso adulterado. A troca preservou o save de teste e solicitou a reabertura sem baixar os discos.
 
 Os dois modos da r15.1 chegaram a **Jogar agora** em instalações limpas no Windows Server 2022. O [teste automático](https://github.com/helio2323/sotn-online-nightmare/actions/runs/49638631845) baixou os três discos pelo Google Drive. O [teste manual](https://github.com/helio2323/sotn-online-nightmare/actions/runs/49638636919) usou arquivos locais, recusou uma ISO de PSP corrompida e identificou a substituição. Ambos verificaram o Ultimate 1.5, o atalho e um castelo Nightmare novo. Dois jogadores simulados pularam o prólogo e se moveram na Entrada.
 
