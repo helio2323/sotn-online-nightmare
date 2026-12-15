@@ -103,10 +103,10 @@ No `scripts/release.py`, envie como assets do release o zip, o inicializador da 
 ## Instalação pelo GitHub no Windows
 
 O [README do projeto](../../README.md#instalação) aponta para o assistente `Nightmare-Windows.exe`.
-Na r12, clique em **Baixar e instalar**. O assistente baixa o aplicativo e os dados que faltam
-diretamente do MinIO e prepara o Ultimate 1.5. A instalação terminou quando aparece **Jogar agora**.
-Em caso de interrupção, use **Retomar instalação** na mesma pasta. Para investigar uma falha,
-abra **Ver registro** e confira a última etapa em `data/nightmare-setup.log`.
+Na r13, escolha a pasta e clique em **Avançar**. A segunda tela permite baixar cada arquivo
+pelo Drive, abrir a pasta Importar ou arrastar os arquivos para a janela. Depois da validação,
+clique em **Instalar**. A alternativa **Usar download automático pelo servidor (VPS)** busca
+os discos restantes no MinIO. Em caso de falha, confira o botão **Ver registro**.
 
 ## Instalação alternativa com o pacote local
 
@@ -146,7 +146,7 @@ ponta; o `.iss` e os BOMs. A suíte de downloads usa Python 3.11 ou superior.
 
 Execute o [workflow Nightmare Windows smoke test](../../.github/workflows/nightmare-windows.yml)
 manualmente para incluir os downloads reais. O teste abre o executável da página pública,
-verifica o SHA-256 e clica em **Baixar e instalar** em uma pasta vazia. Quando **Jogar agora**
+verifica o SHA-256, simula as cópias em Downloads e Importar e testa a troca de um arquivo inválido. Quando **Jogar agora**
 aparece, o teste roda o jogo com o Python instalado, vídeo e áudio simulados. A movimentação
 dos dois jogadores é local. Uma partida pela internet exige um teste separado.
 

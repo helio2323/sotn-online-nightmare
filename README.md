@@ -8,11 +8,11 @@
 
 ## Instalação
 
-A revisão 12 atualiza o instalador do Windows. Mac e Linux continuam com a revisão 8. Os instaladores incluem o ícone da lua vermelha e permitem criar um atalho **Nightmare Edition** na Mesa ou na área de trabalho. No Linux, o arquivo baixado é um script. O ambiente gráfico escolhe o ícone desse tipo de arquivo.
+A revisão 13 do Windows permite baixar os discos pelo Google Drive ou usar o servidor automático. Mac e Linux continuam com a revisão 8. Os instaladores incluem o ícone da lua vermelha e permitem criar um atalho **Nightmare Edition** na Mesa ou na área de trabalho. No Linux, o arquivo baixado é um script. O ambiente gráfico escolhe o ícone desse tipo de arquivo.
 
 | Sistema | Instalador interativo | Como abrir |
 | --- | --- | --- |
-| Windows 10 ou 11 x64 | [Nightmare-Windows.exe](https://s3.viralshortsai.com.br/sotn-nightmare/beta-v0.1-r12/Nightmare-Windows.exe) | Abra o executável e escolha a pasta. |
+| Windows 10 ou 11 x64 | [Nightmare-Windows.exe](https://s3.viralshortsai.com.br/sotn-nightmare/beta-v0.1-r13/Nightmare-Windows.exe) | Abra a r13, escolha a pasta e clique em **Avançar**. |
 | macOS 13 ou posterior · Apple Silicon | [Nightmare-Mac.zip](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r8/Nightmare-Mac.zip) | Descompacte e abra **Instalar Nightmare**. |
 | Linux x64 | [Nightmare-Linux.sh](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r8/Nightmare-Linux.sh) | Na pasta do arquivo, execute `sh Nightmare-Linux.sh`. Com Zenity há uma janela. Sem ele, use o terminal. |
 
@@ -22,13 +22,18 @@ O instalador baixa o pacote pela internet e confere o SHA-256 antes de executá-
 
 **Nightmare Edition é o padrão de novos castelos.** Cada save mantém a versão e as regras com que foi criado.
 
-**Windows r12** · Reserve 6 GB livres e clique em **Baixar e instalar**. O instalador baixa automaticamente o aplicativo e os dados de PS1, Saturn e PSP que faltarem. O download inicial é de até 2,25 GB. A montagem do Ultimate 1.5 e a preparação dos personagens levam alguns minutos. Ao terminar, clique em **Jogar agora**. As outras versões continuam disponíveis em **Versões e mods**.
+#### Windows r13
 
-Se a janela antiga mostra **Verificar discos**, feche-a e baixe a r12 pelo link acima. Você pode usar a mesma pasta. Se a conexão cair, **Retomar instalação** continua o download. O botão **Ver registro** abre o diagnóstico.
+1. Escolha a pasta e clique em **Avançar**. Reserve 6 GB para a instalação. Se precisar baixar os três arquivos pelo navegador, reserve mais 2,13 GB na pasta de downloads.
+2. Clique em **Baixar no Drive** nas linhas que estiverem aguardando. No navegador, clique em **Fazer download**. O Drive pode pedir confirmação para arquivos grandes. Deixe os dois arquivos `.bin` e o `.iso` em **Downloads**. Você também pode arrastá-los para o instalador ou usar **Abrir pasta Importar** e colar os três juntos.
+3. Aguarde **Validado** nas três linhas. A conferência é automática. Se aparecer **Arquivo incorreto**, baixe outra cópia do disco indicado. Não é preciso renomear os arquivos.
+4. Clique em **Instalar**. O assistente baixa o aplicativo e a ferramenta de montagem, prepara o Ultimate 1.5 e ativa a Nightmare Edition. Quando terminar, clique em **Jogar agora**.
 
-**Mac e Linux r8** · Deixe as imagens abaixo em **Downloads** antes de instalar. No Windows, os mesmos arquivos são opcionais e evitam baixar os dados novamente.
+**Prefere o download automático?** Na segunda tela, marque **Usar download automático pelo servidor (VPS)** e clique em **Baixar e instalar**. O servidor fornece os discos que faltarem. Se a conexão cair, use **Retomar instalação** na mesma pasta. Seus saves ficam em `data/`.
 
-O instalador baixa o aplicativo e a ferramenta do Ultimate. A montagem acontece no seu computador. O assistente valida os arquivos, monta o disco e confere seu SHA-256. Quando já existe um Ultimate compatível, ele é reutilizado.
+#### Arquivos para Mac e Linux r8
+
+No Mac e no Linux, deixe as três imagens em **Downloads** antes de instalar. Em todos os sistemas, o assistente valida os arquivos, monta o disco no próprio computador e confere o SHA-256. Quando já existe um Ultimate compatível, ele é reutilizado.
 
 | Jogo | Edição para a montagem automática | Arquivo |
 | --- | --- | --- |
@@ -36,7 +41,7 @@ O instalador baixa o aplicativo e a ferramenta do Ultimate. A montagem acontece 
 | Dracula X | Saturn Japão · T-9527G (2M) | Faixa 1 em `.bin` |
 | The Dracula X Chronicles | PSP EUA · ULUS-10277 | `.iso` |
 
-Também aceitamos ZIP sem senha. Em **Downloads**, use nomes de ZIP que contenham Castlevania, Dracula, SOTN ou Akumajou. Na pasta **Importar** dentro da instalação, o nome do ZIP é livre. O assistente mantém os arquivos originais onde estavam. No Linux, tenha `curl`, `sha256sum` ou `shasum` e `unzip` ou `bsdtar`.
+A verificação do Drive no Windows usa BIN e ISO. Para importar ZIP sem senha, use o modo automático da VPS ou os instaladores de Mac e Linux. Em **Downloads**, use nomes de ZIP que contenham Castlevania, Dracula, SOTN ou Akumajou. Na pasta **Importar** dentro da instalação, o nome do ZIP é livre. O assistente mantém os arquivos originais onde estavam. No Linux, tenha `curl`, `sha256sum` ou `shasum` e `unzip` ou `bsdtar`.
 
 **No Mac e no Linux, se algum arquivo faltar**, coloque a cópia correspondente na pasta **Importar** dentro da instalação e abra o jogo. A preparação pendente continua automaticamente. O comando **Versões e mods → Preparar Ultimate 1.5** também permite repetir a verificação com o jogo aberto.
 
@@ -44,7 +49,7 @@ Também aceitamos ZIP sem senha. Em **Downloads**, use nomes de ZIP que contenha
 
 ### Como acompanhar a preparação
 
-A primeira montagem pode levar vários minutos. A revisão 8 mostra o progresso total estimado, a etapa e o tempo decorrido no launcher. No Windows, o instalador online também acompanha a montagem. A conversão de sons e músicas pode demorar mesmo sem mudança de percentual.
+A primeira montagem pode levar vários minutos. O launcher mostra o progresso estimado, a etapa e o tempo decorrido. No Windows, o instalador online também acompanha a montagem. A conversão de sons e músicas pode demorar mesmo sem mudança de percentual.
 
 Abra `data/nightmare-setup.log` na pasta escolhida para instalar. Cada tentativa registra o horário, as etapas, o espaço livre e o resultado. As linhas “aguardando atualização” indicam que o monitor continua ativo. Uma nova contagem ou etapa confirma avanço da montagem. Ao final, procure `resultado=ready`. Se houver falha, guarde as últimas 15 linhas antes de tentar de novo. Revise os caminhos pessoais antes de compartilhar o trecho.
 
@@ -111,7 +116,7 @@ Encostar no corpo de um inimigo das cinco alas tira HP. Cada chefe volta uma vez
 
 ## Estado da beta
 
-A campanha foi testada por trechos, com sessões locais para até três jogadores. Parte dos testes cooperativos usa vida elevada para conferir as recompensas. O [teste automatizado da r12 no Windows Server 2022](https://github.com/helio2323/sotn-online-nightmare/actions/runs/49623042172) instalou o jogo em uma pasta vazia, conferiu o atalho e o Ultimate 1.5 e iniciou um castelo Nightmare. Dois jogadores simulados pularam o prólogo e se moveram na Entrada.
+A campanha foi testada por trechos, com sessões locais para até três jogadores. Parte dos testes cooperativos usa vida elevada para conferir as recompensas. O [teste automatizado da r13 no Windows Server 2022](https://github.com/helio2323/sotn-online-nightmare/actions/runs/49631058626) usou arquivos locais em Downloads e Importar. O instalador rejeitou uma ISO de PSP corrompida, detectou a substituição correta e concluiu a montagem do Ultimate 1.5. O teste confirmou o atalho e iniciou um castelo Nightmare. Dois jogadores simulados pularam o prólogo e se moveram na Entrada.
 
 Ainda faltam uma campanha completa pela internet e a validação com controles físicos no Windows 10 ou 11. Ao relatar uma falha, inclua a versão, o sistema, a sala e o número de jogadores.
 

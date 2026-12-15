@@ -23,7 +23,7 @@ A opção `--shell-only` gera apenas os scripts Unix. O arquivo intermediário `
 
 ## Publicar uma versão
 
-Mantenha os pacotes completos em um caminho imutável. Publique somente os três assistentes, o arquivo de hashes e os guias na pasta indicada em `index.html`. Windows r12 usa o bucket `sotn-nightmare` do MinIO com `beta-v0.1-r12/` e `0.1.0-local17/`. A revisão 8 de Mac e Linux usa `beta-v0.1-r8/` para os clientes e `0.1.0-local15/` para os pacotes. O bestiário permanece em `beta-v0.1-r7/` e o atlas em `beta-v0.1/`. Cada versão nova precisa de novos links, hashes e identificação na interface.
+Mantenha os pacotes completos em um caminho imutável. Publique somente os três assistentes, o arquivo de hashes e os guias na pasta indicada em `index.html`. Windows r13 usa o bucket `sotn-nightmare` do MinIO com `beta-v0.1-r13/` e `0.1.0-local18/`. A revisão 8 de Mac e Linux usa `beta-v0.1-r8/` para os clientes e `0.1.0-local15/` para os pacotes. O bestiário permanece em `beta-v0.1-r7/` e o atlas em `beta-v0.1/`. Cada versão nova precisa de novos links, hashes e identificação na interface.
 
 Gere o bestiário, o atlas e a jornada como descrito em [cinzas](../../../experiments/cinzas/README.md). A capa fica em `launcher/assets/nightmare/eclipse.png`. O servidor só precisa servir arquivos estáticos por HTTPS. Não inclua imagens de discos, credenciais ou dados de jogadores.
 
@@ -48,8 +48,20 @@ Por padrão a compilação local usa assinatura ad hoc. Para [notarizar pela App
 - O processo assina com Hardened Runtime e carimbo de tempo, envia o aplicativo de jogo e depois o instalador, anexa os comprovantes e verifica cada aplicativo com `stapler`, `codesign` e `spctl`. O ZIP de distribuição só é gerado depois dessas verificações.
 - O pacote de execução baixado da VPS é separado. Valide também a assinatura dos executáveis e bibliotecas desse pacote e teste a instalação pela internet em um segundo Mac antes de anunciar a distribuição como verificada.
 
-## Windows r12
+## Windows r13
 
-O assistente baixa o aplicativo por HTTPS e usa a instalação existente, Downloads e Importar como fontes locais. Se faltarem imagens, o pacote consulta `disc-v1/` do MinIO. O launcher também retoma preparações incompletas. A preparação usa SHA-256 fixado no código, reaproveita arquivos parciais em `data/.nightmare-downloads` e grava `ready` depois da montagem. Os erros de rede permitem retomar. A variável `NIGHTMARE_OFFLINE=1` desativa as transferências de discos para testes.
+O assistente abre os links públicos de leitura da tabela `DRIVE` em `build.py`. A geração usa
+os tamanhos e SHA-256 de `DISCS` em `launcher/nightmare_setup.py`. O verificador Win32
+monitora Downloads, Importar e os discos já instalados. Também aceita arquivos soltos na janela.
+A comparação em segundo plano não grava nas imagens de origem. A verificação manual limpa o cache.
 
-O workflow manual abre o assistente num Windows limpo, instala sem arquivos locais, valida os dois discos gerados, cria uma campanha e testa dois jogadores com o prólogo pulado. O teste offline também verifica se a nova tentativa reutiliza o pacote e se rejeita um cache alterado. Nenhum dado de jogo faz parte do Git ou dos artefatos do workflow.
+O instalador recebe as seleções em `NIGHTMARE_INPUT_PS1`, `NIGHTMARE_INPUT_SATURN` e
+`NIGHTMARE_INPUT_PSP` e confere o conteúdo novamente ao copiar. No modo
+`NIGHTMARE_SOURCE=drive`, qualquer disco ausente interrompe a preparação. No modo servidor,
+a busca de discos faltantes usa `disc-v1/` no MinIO e retoma transferências parciais em
+`data/.nightmare-downloads`. Ambos baixam o programa e a ferramenta de montagem.
+
+O workflow de Windows usa arquivos idênticos do espelho para simular o término dos downloads do
+navegador. Confere a recusa de uma ISO de tamanho correto com conteúdo inválido, a substituição
+automática, o atalho e uma campanha local com dois jogadores. As páginas do Drive são verificadas
+separadamente. Nenhum disco faz parte do Git ou dos artefatos do workflow.
