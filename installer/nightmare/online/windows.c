@@ -13,7 +13,7 @@
 #define DONE (WM_APP+1)
 #define UPDATE (WM_APP+2)
 #define TOTAL @SIZE@
-static const wchar_t title[]=L"Nightmare Edition  /  Beta v0.1";
+static const wchar_t title[]=L"Nightmare Edition  /  Beta v0.1 r8";
 static HWND desk, win, folder, pick, action, bar, label;
 static wchar_t dest[MAX_PATH];
 static BOOL busy, ready;
@@ -53,7 +53,7 @@ static BOOL shortcut(void) {
     }
     ok=SUCCEEDED(IShellLinkW_SetPath(link,script)) &&
        SUCCEEDED(IShellLinkW_SetWorkingDirectory(link,dest)) &&
-       SUCCEEDED(IShellLinkW_SetDescription(link,L"SOTN Online Nightmare • Beta v0.1")) &&
+       SUCCEEDED(IShellLinkW_SetDescription(link,L"SOTN Online Nightmare • Beta v0.1 r8")) &&
        SUCCEEDED(IShellLinkW_SetIconLocation(link,icon,0)) &&
        SUCCEEDED(IPersistFile_Save(file,path,TRUE));
     if (ok) SHChangeNotify(SHCNE_UPDATEITEM,SHCNF_PATHW,path,NULL);
@@ -285,7 +285,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,LPWSTR args,int show) {
     if (SUCCEEDED(SHGetFolderPathW(NULL,CSIDL_LOCAL_APPDATA,NULL,0,dest)))
         wcscat_s(dest,MAX_PATH,L"\\SOTN-Nightmare");
     control(L"STATIC",L"Nightmare Edition",0,22,16,490,40,10);
-    control(L"STATIC",L"Beta v0.1    •    Windows x64    •    Download de 103 MB",0,24,62,510,25,0);
+    control(L"STATIC",L"Beta v0.1 r8   •   Windows x64   •   Download de 103 MB",0,24,62,510,25,0);
     control(L"STATIC",L"Pasta de instalação",0,24,101,470,22,0);
     folder=control(L"EDIT",dest,WS_BORDER|WS_TABSTOP|ES_AUTOHSCROLL,24,128,392,27,0);
     pick=control(L"BUTTON",L"Alterar…",WS_TABSTOP,426,126,102,30,1);

@@ -1,14 +1,15 @@
 """Exercise the public Win32 assistant on a disposable Windows runner without game data."""
 import ctypes
 import hashlib
+import json
 import os
 from pathlib import Path
 import subprocess
 import time
 import urllib.request
 
-URL = "https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r7/Nightmare-Windows.exe"
-SHA256 = "80ed1a50c895f0ba6e3f52454442ad42dd606c2255c3f8b9f172aec4f156341e"
+URL = "https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r8/Nightmare-Windows.exe"
+SHA256 = "7e6ed069c51d5f6f9c8abfaa406466f6ebf0e9808119bddf283727162591d580"
 
 
 def check():
@@ -68,6 +69,9 @@ def check():
             if proc.poll() is None:
                 proc.kill()
 
+    install = json.loads((dest / "nightmare-install.json").read_text(encoding="utf-8"))
+    assert install["versao"] == "0.1.0-local15"
+    assert install["pacote_sha256"] == "85ec32d9bbf2b06c74ebf6a93e1080469f5a270ebfeea5a63d9cab3fa6022dd4"
     assert (dest / "data/nightmare-setup.txt").read_text().strip() == "missing PS1 Saturn PSP"
     assert (dest / "data/nightmare-setup.log").is_file()
     assert (dest / "Jogar SOTN Nightmare.bat").is_file()

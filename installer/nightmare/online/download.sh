@@ -87,7 +87,7 @@ if [ "${1:-}" = --destino ] && [ -n "${2:-}" ] && [ "${3:-}" = --sim ]; then
     install_package
     shortcuts "${4:-no}" || :
 elif command -v zenity >/dev/null && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
-    dest=$(dialog --entry --title='Nightmare Edition • Linux' --width=520 \
+    dest=$(dialog --entry --title='Nightmare Edition • Linux • Revisão 8' --width=520 \
         --text='Pasta do Nightmare • 158 MB de download. Os saves serão preservados.\nDeixe seus discos de PS1, Saturn e PSP em Downloads (BIN, ISO ou ZIP).' --entry-text="$dest") || exit 0
     [ -n "$dest" ] || exit 0
     (install_package >"$work/log" 2>&1) &

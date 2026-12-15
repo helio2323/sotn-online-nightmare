@@ -117,7 +117,7 @@ struct Panel: View {
                 }
                 LinearGradient(colors: [.black.opacity(0.93),.clear], startPoint: .leading, endPoint: .trailing)
                 VStack(alignment: .leading,spacing: 5) {
-                    Text("S O T N   O N L I N E     /     B E T A   v0.1").font(.caption.bold()).foregroundColor(.yellow)
+                    Text("S O T N   O N L I N E     /     B E T A   v0.1   •   R8").font(.caption.bold()).foregroundColor(.yellow)
                     Text("Nightmare Edition").font(.custom("Georgia", size: 35))
                     Text("macOS  •  Apple Silicon  •  122 MB").font(.callout)
                 }.padding(22)

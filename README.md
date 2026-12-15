@@ -2,19 +2,19 @@
 
 **Cinco novas áreas separam a Biblioteca da escada de Richter.** Em Nightmare Edition, o livreiro vende a chave para o Jardim das Cinzas. Para abrir as portas azuis, você precisa encontrar a Jardineira Cega e recuperar a Joia da Abertura. As próximas relíquias também estão nas mãos dos chefes.
 
-[**Baixar a Beta v0.1**](https://vmi2988659.contaboserver.net/nightmare/) · [Explorar o atlas](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1/Atlas-Jogavel.html) · [Ver o bestiário](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r7/Bestiario-Nightmare.html) · [Simular a jornada](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1/Jornada-Nightmare.html)
+[**Baixar a Beta v0.1**](https://vmi2988659.contaboserver.net/nightmare/) · [Explorar o atlas](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1/Atlas-Jogavel.html) · [Ver o bestiário](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r7/Bestiario-Nightmare.html) · [Ver a rota das cinco chaves](#as-novas-áreas-da-nightmare-edition)
 
 ![Arte de abertura da Nightmare Edition](launcher/assets/nightmare/eclipse.png)
 
 ## Instalação
 
-Os instaladores da revisão 7 incluem o ícone da lua vermelha e permitem criar um atalho **Nightmare Edition** na Mesa ou na área de trabalho. No Linux, o arquivo baixado é um script. O ambiente gráfico escolhe o ícone desse tipo de arquivo.
+Os instaladores da revisão 8 incluem o ícone da lua vermelha e permitem criar um atalho **Nightmare Edition** na Mesa ou na área de trabalho. No Linux, o arquivo baixado é um script. O ambiente gráfico escolhe o ícone desse tipo de arquivo.
 
 | Sistema | Instalador interativo | Como abrir |
 | --- | --- | --- |
-| Windows 10 ou 11 x64 | [Nightmare-Windows.exe](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r7/Nightmare-Windows.exe) | Abra o executável e escolha a pasta. |
-| macOS 13 ou posterior · Apple Silicon | [Nightmare-Mac.zip](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r7/Nightmare-Mac.zip) | Descompacte e abra **Instalar Nightmare**. |
-| Linux x64 | [Nightmare-Linux.sh](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r7/Nightmare-Linux.sh) | Na pasta do arquivo, execute `sh Nightmare-Linux.sh`. Com Zenity há uma janela. Sem ele, use o terminal. |
+| Windows 10 ou 11 x64 | [Nightmare-Windows.exe](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r8/Nightmare-Windows.exe) | Abra o executável e escolha a pasta. |
+| macOS 13 ou posterior · Apple Silicon | [Nightmare-Mac.zip](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r8/Nightmare-Mac.zip) | Descompacte e abra **Instalar Nightmare**. |
+| Linux x64 | [Nightmare-Linux.sh](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r8/Nightmare-Linux.sh) | Na pasta do arquivo, execute `sh Nightmare-Linux.sh`. Com Zenity há uma janela. Sem ele, use o terminal. |
 
 O instalador baixa o pacote pela internet e confere o SHA-256 antes de executá-lo. Em uma atualização, feche o jogo e selecione a pasta anterior do **Nightmare**. Os saves ficam em `data/`. Mantenha uma cópia de segurança durante a beta. Os instaladores ainda não têm assinatura comercial. [Conferir os hashes dos instaladores](https://vmi2988659.contaboserver.net/nightmare/beta-v0.1-r7/SHA256SUMS.txt).
 
@@ -38,7 +38,7 @@ Também aceitamos ZIP sem senha. Em **Downloads**, use nomes de ZIP que contenha
 
 ### Como acompanhar a preparação
 
-A primeira montagem pode levar vários minutos. A revisão 7 mostra o progresso total estimado, a etapa e o tempo decorrido no launcher. No Windows, o instalador online também acompanha a montagem. A conversão de sons e músicas pode demorar mesmo sem mudança de percentual.
+A primeira montagem pode levar vários minutos. A revisão 8 mostra o progresso total estimado, a etapa e o tempo decorrido no launcher. No Windows, o instalador online também acompanha a montagem. A conversão de sons e músicas pode demorar mesmo sem mudança de percentual.
 
 Abra `data/nightmare-setup.log` na pasta escolhida para instalar. Cada tentativa registra o horário, as etapas, o espaço livre e o resultado. As linhas “aguardando atualização” indicam que o monitor continua ativo. Uma nova contagem ou etapa confirma avanço da montagem. Ao final, procure `resultado=ready`. Se houver falha, guarde as últimas 15 linhas antes de tentar de novo. Revise os caminhos pessoais antes de compartilhar o trecho.
 
@@ -55,14 +55,12 @@ O aplicativo ainda não tem assinatura Developer ID nem notarização da Apple. 
 1. Abra **Jogar SOTN Nightmare** e crie um castelo novo.
 2. O jogo seleciona **Nightmare Edition** com as novas áreas e a dificuldade ajustada. **Normal Version** mantém a progressão original.
 3. Para jogar online, usem a mesma versão, o mesmo preset e a mesma edição. A chave de 500 de ouro vale para o grupo inteiro.
-4. Na versão de desenvolvimento, compre a **Chave Jardim** do livreiro por 500 G. Na Entrada, sob as cortinas vermelhas do corredor dos lobos, salte para a primeira plataforma e depois para a varanda à direita. Dois pulos simples bastam. O piso continua livre. Também há um acesso pela estante ao lado do livreiro.
+4. Compre a **Chave Jardim** do livreiro por 500 G. Na Entrada, sob as cortinas vermelhas do corredor dos lobos, salte para a primeira plataforma e depois para a varanda à direita. Dois pulos simples bastam. O piso continua livre. Também há um acesso pela estante ao lado do livreiro.
 5. A fechadura fica vermelha enquanto falta o requisito e verde-água quando o caminho está livre. **Pouse, solte o direcional e ande até atravessar a porta.** Em grupo, fiquem próximos na mesma sala. Quem vir **Você guia o grupo** faz a travessia. Para voltar, caminhe para fora pela borda indicada no mapa. No castelo invertido os lados de saída se invertem.
 
-Na versão publicada `local14`, o acesso ainda usa **↑** na estante após a compra.
+Partidas anteriores conservam as regras com que foram criadas. A Beta v0.1 corresponde à compilação interna `0.1.0-local15`.
 
-Partidas anteriores conservam as regras com que foram criadas. A Beta v0.1 corresponde à compilação interna `0.1.0-local14`. Os guias da compilação 9 continuam válidos para a campanha.
-
-### Pular a luta com Drácula na versão de desenvolvimento
+### Pular a luta com Drácula
 
 Na criação de um castelo **Nightmare Edition**, vá até **Prologo**, logo abaixo de **Edition**. Use ← ou → para escolher **Pular** e confirme na linha **Start**. A escolha do anfitrião vale para o grupo. Use a mesma versão em todos os computadores.
 
@@ -75,7 +73,7 @@ Se o nome ficou em branco, escolha o nome na tela do jogo e confirme com **Start
 
 São **44 salas e 104 telas adicionais em cada castelo**, com rotas próprias na versão invertida. No castelo normal, os cinco encontros abaixo fazem parte da campanha. Os chefes surpresa nos corredores podem ser evitados.
 
-Na **versão de desenvolvimento**, o grupo encontra uma chave onde antes recebia cada poder. A primeira custa 500 G. Para pegar as outras, encoste na chave dourada depois de vencer o chefe anterior. A chave vale para a equipe e fica registrada no castelo. O poder só chega ao vencer o chefe da área aberta pela chave. A versão publicada `local14` ainda usa a progressão anterior.
+Na **revisão 8**, o grupo encontra uma chave onde antes recebia cada poder. A primeira custa 500 G. Para pegar as outras, encoste na chave dourada depois de vencer o chefe anterior. A chave vale para a equipe e fica registrada no castelo. O poder só chega ao vencer o chefe da área aberta pela chave.
 
 | Área | O que fazer | Chefe e recompensa |
 | --- | --- | --- |
@@ -97,11 +95,13 @@ Nas correntes, toque **↑** ou **↓** para chamar o elevador. É possível rec
 
 Há patrulhas diferentes e reforços nas arenas conforme o grupo. A esfera que controla Richter conserva os valores originais. O bestiário permite comparar os atributos, assistir aos ataques em câmera lenta e examinar os sprites de 15 inimigos e 5 chefes nos dois castelos.
 
-### Novidades da revisão 7
+### Novidades da revisão 8
 
-Todos na sala devem usar a revisão 7. Quem já preparou o Ultimate 1.5 pode atualizar na mesma pasta.
+Todos na sala devem usar a revisão 8. Quem já preparou o Ultimate 1.5 pode atualizar na mesma pasta.
 
-Encostar no corpo de um inimigo das cinco alas agora tira HP. Cada chefe volta uma vez com dois terços da vida inicial do grupo. A primeira queda dá tempo para se reposicionar. A recompensa chega após a segunda derrota. Veja [as cinco transformações e como desviar](experiments/cinzas/LEIA-ME.md#contato-e-segunda-vida).
+A revisão 8 acrescenta as cinco chaves, portas em patamares e a opção de pular o prólogo de Drácula em castelos novos. Para testar a sequência desde o começo, crie um novo castelo em **Story**.
+
+Encostar no corpo de um inimigo das cinco alas tira HP. Cada chefe volta uma vez com dois terços da vida inicial do grupo. A primeira queda dá tempo para se reposicionar. A recompensa chega após a segunda derrota. Veja [as cinco transformações e como desviar](experiments/cinzas/LEIA-ME.md#contato-e-segunda-vida).
 
 ## Estado da beta
 

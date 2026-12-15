@@ -24,6 +24,18 @@ def check():
     assert pygame.display.set_mode((960, 540))
     assert ctypes.CDLL(str(Path.cwd() / "app/bin/swanstation_libretro.dll"))
     assert app.Launcher
+    import nightmare_journey as journey
+    import rules
+    import gameview
+    assert rules.clean({"edition": "nightmare", "skip_prologue": True})["skip_prologue"]
+    assert len(journey.CHAPTERS) == 5
+    assert gameview.GameView.valid_earnings(journey.KEYS) == journey.KEYS
+    for i, idx in enumerate((1, 13, 21, 19, 37)):
+        token = journey.CHAPTERS[i][0]
+        bits = journey.NEEDED[idx]
+        assert not journey.available((2, 0), (0, 0, idx), bits ^ token)
+        assert journey.available((2, 0), (0, 0, idx), bits)
+    print("PASS installed Nightmare campaign, prologue option and five key gates")
     with TemporaryDirectory(dir=paths.data_dir()) as tmp:
         root = Path(tmp)
         script = root / "ultimate_builder.mjs"
