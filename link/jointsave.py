@@ -19,7 +19,7 @@ import os
 import struct
 from pathlib import Path
 
-from .mailbox import BUSY, CMD_ARRIVE, CMD_GAME_OVER, CMD_LOAD_SAVE, CMD_SAVE_NOW, CUTSCENE, DEAD, IN_PLAY, SAVE_DATA_SIZE
+from .mailbox import BOSS, PAUSED, BUSY, CMD_ARRIVE, CMD_GAME_OVER, CMD_LOAD_SAVE, CMD_SAVE_NOW, CUTSCENE, DEAD, IN_PLAY, SAVE_DATA_SIZE
 
 MAGIC, VERSION = b"COOPSAVE", 1
 VERSION_IDS = 2  # 3+ players (M17): each slot's player id follows the slots
@@ -142,6 +142,7 @@ class JointSave:
         self.room = None  # 3+ players (M17): harness.session.RoomProxy; then each partner by player number
         self.pid = None   # this player's lasting id: their slot follows it
         self._out = {}    # player 0: frames each partner has been heard but out of play
+        self._epochs = {}
         self._loading = set()  # player 0: partners sent a load, until they're seen playing or leave (#407)
 
     def has_save(self):
@@ -347,7 +348,7 @@ class JointSave:
         p = self.mb[i].self_presence()
         self.mb[i].command(CMD_SAVE_NOW, p.stage, block, p.room_left, p.room_top)
 
-    def resume(self):
+    def resume(self, keep_live=False):
         """Loads the session file into both games (from the title screen, or in play)."""
         self.resumed = True
         self.sent_load = True
@@ -357,7 +358,8 @@ class JointSave:
             self.mb[0].put_save(blobs[0])
             self.mb[0].command(CMD_LOAD_SAVE)
             for n, p in self.room.players().items():
-                self._load_for(n, p, list(self.start) if self.start else None)
+                if not (keep_live and p.get("staying")):
+                    self._load_for(n, p, list(self.start) if self.start else None)
             return
         if self.host is not None:
             self.mb[0].put_save(blobs[0])
@@ -412,6 +414,8 @@ class JointSave:
         if mine is None:
             return
         yours = slots.get(info.get("pid")) or mine
+        if info.get("epoch"):
+            self._epochs[n] = info["epoch"]
         self._loading.add(n)
         if self.shared_level:
             yours, mine = both_slots([yours, mine])
@@ -425,6 +429,13 @@ class JointSave:
         linked = {n for n, p in players.items() if m.partner_age(p["slot"]) < LINKED_FRAMES}
         if self.rank == 0 and self.has_save():  # a player dropped in, or came back: their load
             for n, p in players.items():
+                # A returning guest may have dropped in the middle of a load. The old
+                # transfer cannot complete on the new socket, even with the same slot.
+                if p.get("epoch") and self._epochs.get(n) != p["epoch"]:
+                    if n in self._epochs:
+                        self._loading.discard(n)
+                        self._out[n] = 0
+                    self._epochs[n] = p["epoch"]
                 age, flags = m.partner_age(p["slot"]), m.partner_presence(p["slot"]).flags
                 # A load in progress is out of play too, and takes longer than RESEND_LOAD_FRAMES:
                 # sent again then, it started over, forever (#407). One load until they play or leave.
@@ -434,7 +445,7 @@ class JointSave:
                 self._out[n] = self._out.get(n, 0) + 1 if out else 0
                 if self._out[n] == RESEND_LOAD_FRAMES:
                     me = m.self_presence()  # where they arrive: beside this player
-                    ready = me.flags & IN_PLAY and not me.flags & BUSY
+                    ready = me.flags & IN_PLAY and not me.flags & (BOSS | DEAD | PAUSED | BUSY | CUTSCENE)
                     self._load_for(n, p, [me.stage, me.room_id, me.ground_x, me.ground_y] if ready else self.start)
         seq = m.save_seq()
         if seq < self.seen[0]:

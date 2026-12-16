@@ -2,27 +2,28 @@
   "release": {
     "product": "sotn-online-nightmare",
     "format": 1,
-    "version": "0.1.19",
+    "version": "0.1.20",
     "channel": "stable",
     "packages": {
       "windows": {
-        "sha256": "cbfd7898159123401e7f32d77608739c42f79c99ca8291f59cef6c76edcdcaac",
-        "size": 86472918
+        "sha256": "11c998615575812c25ba6c9e60df6f0e4663279fa7ef4b8c798736644d9fd42a",
+        "size": 86479382
       },
       "linux": {
-        "sha256": "44d453f3cbd8ac5e9f290e47f94fe957750c0c7556ea42d0fcc268f1dcf09318",
-        "size": 158075697
+        "sha256": "cdb76cca1ba07dfbd103744602ef4eefd6a9794eb1d4eddad6e249852c7b48de",
+        "size": 158082161
       },
       "macos": {
-        "sha256": "776a5a88f8bb2d9ade0ef00c885590b2a27d858e1eaabc383f7dcbdbfe188b07",
-        "size": 121795927
+        "sha256": "1ba0b20c83808b0cbbef3ed52f1551a23e7a7518f2c4917884e442da0f9dba8a",
+        "size": 121802391
       }
     },
     "notes": [
-      "P2P direto com uma segunda porta após três segundos sem resposta.",
-      "O jogo passa a usar endereços atualizados durante a conexão.",
-      "Atualizem os dois jogos antes de criar a sala."
-    ]
+      "Salas pela VPS. Para jogar direto, selecionem P2P nos dois jogos.",
+      "Reentre na mesma vaga ou continue o castelo salvo com a dupla.",
+      "Corrigida a exibição de inimigos extras para o convidado."
+    ],
+    "lobby": "vmi2988659.contaboserver.net:47882"
   },
-  "signature": "P+eW0CekTULcEtW7tmzqWmq4XQpKMtOzOkM6T4VdoWujGTKWxS/48q9PTHUbd8+75wiJhUM2T4uVY/bjBYzyCg=="
+  "signature": "p4BTIhbenzN+BaWRwsIHSvQKuhJRKfAyE40ahq7SOkopc8tj28I6SKF1IqD7E/fw9SJJ1YQK5Yf7WLsEsnuRCg=="
 }

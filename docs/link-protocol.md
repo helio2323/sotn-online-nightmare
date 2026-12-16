@@ -1,5 +1,7 @@
 # The co-op link protocol (wire version 15, mailbox version 18)
 
+Nightmare desktop can wrap the original datagrams in the VPS protocol in `link/lobby_wire.py`. HELLO and COOKIE prove the return address. JOIN renews a seat and LIST binds each active slot to its current epoch. DATA authenticates a source epoch, destination epoch and game packet using the room code. The service forwards within one room only. LEAVE deactivates the seat. The game handshake echoes the peer epoch before the lobby shows connected. The original direct UDP wire format remains unchanged.
+
 This is everything a **host** needs, so another one can be written without reading our Python: an Android host in Kotlin or C++, or a C++ host inside an emulator.
 - **The reference implementation:** `link/host.py`, `link/transport.py` and `link/mailbox.py`.
 - **The game side:** `module/link.h`, which defines the layout.

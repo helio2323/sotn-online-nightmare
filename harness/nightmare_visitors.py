@@ -68,6 +68,38 @@ ROOMS = {
 }
 
 
+# These encounters depend on the local route, relics or visit history. A
+# guest can arrive by a different route. Index just their possible roots,
+# never a strike or an arbitrary marked entity from another room.
+def _variant_roots():
+    rooms = {}
+    for card in (14, 137, 35, 37, 39, 71, 99, 110, 111, 112, 116, 136, 138,
+                 *surprises.PLACEMENTS):
+        stage, room, slot, kind, *_ = TARGETS[116 if card == 145 else card]
+        slots = (80, 82) if card == 146 else (slot,)
+        # Solo-only substitutions here repeat the same visitor in co-op.
+        # The other solo entries name the original, unmodified enemy.
+        numbers = {party[0][0] for party in ENCOUNTERS[card][3][1:]}
+        for root in slots:
+            rooms.setdefault((stage, room), []).append((root, kind, numbers, card))
+    return rooms
+
+
+VARIANT_ROOTS = _variant_roots()
+
+
+def mirrored_room(e, key):
+    for slot, kind, numbers, card in VARIANT_ROOTS.get(key, ()):
+        at = e.entity(slot)
+        if (e.read(at+120) == MARK and e.read(at+40) == IDLE and
+                e.read(at+38, "<H") == kind and e.read(at+124, "<H") in numbers):
+            # Both Keep banks are loaded together, even with only the side
+            # encounter left. Surprise-only rooms use the standard table.
+            original = ROOMS[key][1] if key in ROOMS else 0x8018002c
+            return (110 if card == 112 else card), original, ()
+    return None
+
+
 def target(mailbox, me, x):
     candidates = [me]
     for index in range(COOP_PARTNERS):
@@ -429,6 +461,10 @@ class Visitors:
                     mailbox.command(CMD_ARRIVE, 9, 296, 128, 167)
                     self.dream_guest = False
             return
+        if me.role == ROLE_GUEST and me.room_frames:
+            # Resolve before restoring the original bank. The snapshot can
+            # arrive after we preloaded a different visitor or no art at all.
+            room = mirrored_room(e, (me.stage, me.room_id)) or room
         wave = waves.ROOMS.get((me.stage, me.room_id))
         if (me.stage, me.room_id) == (11, 16) and waves.guard_room(e, me, size, mailbox):
             from nightmare_garden import sealed
@@ -478,7 +514,9 @@ class Visitors:
                 root = e.entity(TARGETS[k][2])
                 if e.read(root+120) == MARK and e.read(root+40) == IDLE:
                     return e.read(root+124, "<H")
-                if size >= 2 or k == 111:
+                # All three partner slots can still be inside the age
+                # window. Never predict a fourth-player bank in that case.
+                if size in (2, 3) or (size == 1 and k == 111):
                     source = 144 if size == 1 else k
                     return ENCOUNTERS[source][3][size-1][0][0]
                 return None

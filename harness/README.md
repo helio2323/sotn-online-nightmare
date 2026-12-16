@@ -6,6 +6,7 @@ Headless SOTN games for testing, plus the tests that drive them.
 | File | What it does |
 |---|---|
 | `nightmare.py` | Nightmare Edition campaign scaling, once per worker with the player’s Ultimate 1.5 disc. |
+| `test_nightmare_guest.py` | Replicated guest enemy sprite banks and stale slot regression tests. |
 | `nightmare_garden.py` | Nightmare campaign entrances, party and authority controls, garden state and return to the castle. |
 | `test_nightmare_wings.py` | Ten campaign entrances, 128 directed transitions, shared boss stats and full pad routes in the four wings. |
 | `test_nightmare_resume.py` | **Manual**. Recover a pre-save moment on Ultimate, resume over UDP, then save both players. |

@@ -86,6 +86,8 @@ class _Worker:
     def handle(self, cmd, args):
         import time
         emu, host = self.emu, self.host
+        if self.room and getattr(self.room, "lanes", None):
+            host = self.room.hosts[min(self.room.hosts)]
         if cmd == "step":
             n, p1 = args
             for _ in range(n):
@@ -128,6 +130,12 @@ class _Worker:
                 return None
             if args:
                 self.room.tick(game_running=False)
+                if (self.fallback and not self.room.last_reply and
+                        time.monotonic() - self.room.started > 4):
+                    # Only before admission. Never change routes during play.
+                    import logging
+                    logging.getLogger("link").warning("VPS sem resposta, tentando P2P")
+                    self.start_room(*self.fallback)
             return self.room.status()
         elif cmd == "control":  # joint saves with 3+ players (M17): to and from every partner's link
             return self.control(*args)
@@ -267,7 +275,9 @@ class _Worker:
         if what == "players":
             if room is None:
                 return {1: {"pid": (self.host.partner_hello or {}).get("pid"), "slot": 0}}
-            return {n: {"pid": (h.partner_hello or {}).get("pid"), "slot": slot(room.me, n)}
+            return {n: {"pid": h.partner_hello.get("pid"), "slot": slot(room.me, n),
+                        "epoch": h.partner_hello.get("epoch"),
+                        "staying": h.partner_hello.get("staying") is True}
                     for n, h in room.hosts.items() if h.partner_hello and room.me is not None}
         raise ValueError(what)
 
@@ -294,7 +304,15 @@ class _Worker:
                 getattr(h, name)(*a, **k)
             return h
         self.hosts = []
-        self.room = Room(self.mailbox, code, hosting, new_transport, make_host=make_host, **kw)
+        endpoint = kw.pop("vps", None)
+        self.fallback = None
+        if endpoint:
+            from link.lobby import LobbyRoom
+            self.fallback = (code, hosting, {k: v for k, v in kw.items() if k != "identity"})
+            self.room = LobbyRoom(self.mailbox, code, hosting, self.transport, make_host,
+                                  endpoint, kw["identity"], kw.get("max_players", 4))
+        else:
+            self.room = Room(self.mailbox, code, hosting, new_transport, make_host=make_host, **kw)
         self.host = (self.room.all_hosts() or [self.host])[0]
 
     def close(self):

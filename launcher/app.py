@@ -2615,7 +2615,10 @@ class Launcher:
             s.joint.checkpoint, s.joint.start = checkpoint
         else:
             s.joint.start = castle.info.get("start")
-        s.joint.resume()
+        if getattr(s, "room_on", False) and s.joint.room:
+            s.joint.resume(keep_live=True)
+        else:
+            s.joint.resume()
         return True
 
     # --- playing
@@ -2633,7 +2636,7 @@ class Launcher:
         for i, g in enumerate(s.games):
             g.host("set_player", character=self.characters[i], options=self.options(i), blob=blob)
 
-    def run_view(self, s, playthrough, goal="", rules=None, joiner=False):
+    def run_view(self, s, playthrough, goal="", rules=None, joiner=False, rejoin=False):
         import rules as castle_rules
         from gameview import GameView
         if self.sound:
@@ -2661,7 +2664,7 @@ class Launcher:
                         self.settings.get("music", "auto"),
                         castle_rules.for_castle(playthrough, self.settings) if rules is None else rules, cards,
                         profile=bool(os.environ.get("COOP_PROFILE")), launcher=self,
-                        partner_vol=self.settings.get("partner_vol", 60), rush=rush, joiner=joiner,
+                        partner_vol=self.settings.get("partner_vol", 60), rush=rush, joiner=joiner, rejoin=rejoin,
                         script=self.new_game_script(playthrough, joiner) if self.new_castle_start else ())
         self.new_castle_start = False
         self.view = view
@@ -2869,18 +2872,45 @@ class Launcher:
                 self.ui.flip()
                 pygame.time.wait(16)
 
+    def online_route(self):
+        """Freeze the endpoint for a whole session. Never switch a running game."""
+        import secrets
+        import socket
+        from link.lobby import DEFAULT
+        if self.settings.get("nightmare_p2p") or ANDROID:
+            return {}
+        endpoint = os.getenv("NIGHTMARE_LOBBY") or self.settings.get("nightmare_lobby") or DEFAULT
+        try:
+            name, port = endpoint.rsplit(":", 1)
+            if not 1 <= int(port) <= 65535:
+                raise ValueError
+            address = socket.gethostbyname(name), int(port)
+        except (ValueError, OSError, AttributeError):
+            logging.warning("VPS indisponível. Tentando P2P.")
+            return {}
+        if not self.settings.get("nightmare_identity"):
+            self.settings["nightmare_identity"] = secrets.token_hex(32)
+            save_settings(self.settings)
+        return dict(vps=address, identity=self.settings["nightmare_identity"])
+
     def online_menu(self):
         if self.menus:  # Host or Join, in the game's style
             from ui.screens.pick import pick
             while True:
                 last = self.last_room()
-                rejoin = [("rejoin", f"Rejoin {last}", "The room you were in last. Hosting the same castle again keeps its code.")] if last else []
-                choice = pick(self.menus, "Online co-op", rejoin + [
-                    ("host", "Host", "Get a room code for your partner."),
-                    ("join", "Join", "Type your partner's room code.")],
-                    "You both need the same version.")
+                rejoin = [("rejoin", f"Reentrar   {last}", "Volte para o castelo do seu parceiro.")] if last else []
+                route = "P2P" if self.settings.get("nightmare_p2p") else "VPS"
+                choice = pick(self.menus, "Cooperativo online", rejoin + [
+                    ("host", "Criar ou continuar sala", "Escolha o castelo salvo para continuar a partida."),
+                    ("join", "Entrar na sala", "Digite o codigo de quem abriu o castelo."),
+                    ("route", f"Conexao   {route}", "VPS recomendada. Para usar P2P, todos devem mudar.")],
+                    "Usem a mesma versao e a mesma conexao.")
                 if choice is None:
                     return
+                if choice == "route":
+                    self.settings["nightmare_p2p"] = not self.settings.get("nightmare_p2p")
+                    save_settings(self.settings)
+                    continue
                 if choice == "rejoin":
                     self.join_online(last)
                 elif choice == "host":
@@ -2957,9 +2987,21 @@ class Launcher:
         """partner_line for a room of up to four (M17): connected once anyone's in."""
         st = s.room_status(True)
         partners = {n: p for n, p in st["partners"].items() if p.get("partner_hello") and p["state"] == "connected"}
+        if st.get("vps"):
+            pending = st["waiting"]
+            if pending.get("mismatch"):
+                raise ConnectFailed(pending["mismatch"], pending.get("partner_hello"))
+            if pending.get("state") == "failed":
+                raise ConnectFailed(pending["reason"])
+            if not partners or (st["me"] != 0 and 0 not in partners):
+                return "\n".join(waiting.splitlines()[:2]) + "\nVPS / aguardando a dupla", False
+        else:
+            waiting += "\nP2P"
         if partners:
             rtts = [p.get("rtt_ms") for p in partners.values() if p.get("rtt_ms") is not None]
             ping = f"ping {max(rtts)} ms" if rtts else "measuring the ping…"
+            if st.get("vps"):
+                return f"VPS conectada\n{len(partners)+1} jogadores\n{ping}", True
             n = len(st["players"])
             return f"Connected!\n{n} players\n{ping}" if n > 2 else f"Connected!\n{ping}", True
         c = st.get("waiting") or {}
@@ -2999,8 +3041,8 @@ class Launcher:
             room = self.room_code = self.castle_room(playthrough, make_room_code)
             self._clip_put(room)
             # anyone with the code drops in, up to the castle's Max players (M17: 2 unless it's chosen)
-            s.start_room(room, True, pid=self.player_id(), app=VERSION, max_players=rules["max_players"])
-            self.room_info = f"Hosting room {room}, on UDP port {s.port}."
+            s.start_room(room, True, pid=self.player_id(), app=VERSION, max_players=rules["max_players"], **self.online_route())
+            self.room_info = f"Sala {room}"
             self.hosting_session = s
             try:
                 pvp_line = "\nPvP is on." if rules["pvp"] else ""
@@ -3013,7 +3055,9 @@ class Launcher:
             finally:
                 self.room_info = ""
             try:
+                live = next((p["slot"] for p in s.joint.room.players().values() if p.get("staying")), None)
                 if self.continue_castle(s, playthrough, fresh):
+                    s.return_slot = live
                     self.run_view(s, playthrough)
             finally:
                 self.hosting_session = None
@@ -3103,7 +3147,7 @@ class Launcher:
                 continue
             with self.online_session(None, None, rank=1) as s:
                 if kind == "room":
-                    s.start_room(target, False, pid=self.player_id(), app=VERSION)
+                    s.start_room(target, False, pid=self.player_id(), app=VERSION, **self.online_route())
                     waiting = f"Room\n{target}\nlooking for your partner…"
                 else:
                     s.connect(target)
@@ -3115,11 +3159,13 @@ class Launcher:
                     if not self.offer_their_disc(e):
                         self.ui.message("Couldn't reach your partner", str(e))
                     continue
+                returning = kind == "room" and target == self.last_room()
                 if kind == "room":  # Rejoin offers it next time (#318)
                     self.settings["last_room"] = {"code": target, "at": time.time()}
                     save_settings(self.settings)
                 # The host's castle: this player's copy of it (design/M11)
                 theirs = s.local.host("status").get("partner_hello") or {}
+                returning = returning or bool(theirs.get("running"))
                 meta = theirs.get("castle")
                 castle = Castle.receive(meta) if meta else Castle.new(received=True)
                 rules = castle_rules.clean(theirs.get("rules"))  # the host's castle, the host's rules (D162)
@@ -3133,7 +3179,7 @@ class Launcher:
                 self.new_castle_start = bool(theirs.get("fresh"))
                 try:
                     changed = castle_rules.changed(rules)
-                    self.run_view(s, castle, rules=rules, joiner=True,
+                    self.run_view(s, castle, rules=rules, joiner=True, rejoin=returning,
                                   goal="This castle's rules differ: " + ", ".join(changed) if changed else "")
                 finally:
                     s.joint.on_write = None

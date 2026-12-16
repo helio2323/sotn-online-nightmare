@@ -20,9 +20,15 @@ O instalador baixa o pacote pela internet e confere o SHA-256 antes de executá-
 
 ### Atualizar pelo jogo
 
-**Jogo 0.1.19 · Instalador r16.** Atualizem os dois jogos antes de criar a sala. Confiram **Nightmare 0.1.19** ou **Atualizado · 0.1.19** no rodapé do menu.
+**Jogo 0.1.20 · Instalador r16.** Atualizem os dois jogos antes de criar a sala. Confiram **Nightmare 0.1.20** ou **Atualizado · 0.1.20** no rodapé do menu.
 
-**Conexão P2P**  Se os jogos se encontrarem e a primeira porta UDP ficar sem resposta por três segundos, o Nightmare tenta outra porta em paralelo. A partida continua direta entre os jogadores. A tentativa extra depende de ambos usarem a nova versão. Se a rede bloquear as duas rotas, o jogo ainda pode ficar sem conexão.
+**Cooperativo online** abre com a VPS selecionada. Atualizem os dois jogos. O código da sala continua sendo o convite.
+
+- **Continuar juntos** — Quem criou a partida escolhe **Criar ou continuar sala** e o castelo salvo. O outro jogador escolhe **Reentrar**. Se o código mudou, selecione **Entrar na sala** e digite o código novo.
+- **Voltar depois de cair** — Com a sala ativa, a VPS reserva a vaga por três minutos. Volte pelo mesmo perfil para recuperar o personagem salvo. A chegada acompanha a posição do parceiro quando a sala permite. O jogo aguarda o fim de transições e de confrontos com chefes para fazer uma nova aproximação.
+- **Rota alternativa** — Sem resposta inicial da VPS por quatro segundos, o jogo tenta P2P. Se apenas um dos dois ficar esperando, selecionem **Conexao P2P** nos dois jogos antes de recriar a sala. Para voltar, selecionem **Conexao VPS** nos dois.
+
+A qualidade depende da distância até a VPS. [Como trocar o servidor do lobby](server/README.md).
 
 **Se você já joga na r15.1 ou anterior**, termine a instalação em andamento, feche o jogo e instale a r16 uma vez na mesma pasta. Mantenha a instalação e os saves.
 

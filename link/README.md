@@ -7,6 +7,9 @@ Everything between a running game and its partner: the mailbox, netcode and conn
 | `__init__.py` | Package overview. |
 | `adapter.py` | The one interface to the emulator. |
 | `connect.py` | Finds the partner over the internet from a room code. |
+| `lobby.py` | Nightmare VPS client, per-peer lanes and reconnect handshake. |
+| `lobby_wire.py` | Shared binary format and MAC functions. |
+| `test_lobby.py` | Local UDP room, isolation, capacity and rejoin tests. |
 | `host.py` | Runs once per frame for each game: moves data between its mailbox and the partner. |
 | `jointsave.py` | Joint saves, on the couch and online. |
 | `mailbox.py` | The game-to-host mailbox in RAM; mirrors `module/link.h`. |

@@ -56,6 +56,7 @@ class Release:
     size: int
     sha256: str
     notes: tuple
+    lobby: str = ""
 
     @property
     def filename(self):
@@ -96,7 +97,7 @@ def parse(root, raw):
     notes = data["notes"]
     if not isinstance(notes, list) or any(not isinstance(line, str) or len(line) > 100 for line in notes):
         raise ValueError("Notas inválidas")
-    return Release(data["version"], system, asset["size"], asset["sha256"], tuple(notes[:3]))
+    return Release(data["version"], system, asset["size"], asset["sha256"], tuple(notes[:3]), data.get("lobby", ""))
 
 
 def request(url, timeout):
@@ -129,6 +130,11 @@ class Checker:
         except (KeyError, ValueError, OSError, TypeError):
             self.mine = None
 
+    def remember_lobby(self, release):
+        # Only called on verified feeds, including when no package update is needed.
+        if isinstance(release.lobby, str) and re.fullmatch(r"[a-zA-Z0-9.-]{1,253}:[0-9]{1,5}", release.lobby):
+            self.settings["nightmare_lobby"] = release.lobby
+
     def menu_note(self):
         if self.result:
             return f"Nova versão {self.result.name}"
@@ -150,6 +156,7 @@ class Checker:
     def _background(self):
         try:
             r = latest(self.root)
+            self.remember_lobby(r)
             if version(r.name) > version(self.mine) and r.name != self.settings.get("nightmare_skip"):
                 self.result = r
         except Exception:
@@ -163,6 +170,7 @@ class Checker:
         with self.busy:
             try:
                 r = latest(self.root)
+                self.remember_lobby(r)
             except Exception as exc:
                 raise OSError("Não foi possível verificar a versão. Tente novamente mais tarde.") from exc
             self.result = r if version(r.name) > version(self.mine) else None

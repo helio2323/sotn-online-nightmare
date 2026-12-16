@@ -266,6 +266,91 @@ def test_skip_prologue():
         g.write.assert_not_called()
 
 
+def test_guest_rejoin():
+    """Drive the view's online poll against a real mailbox backed by fake RAM."""
+    import struct
+    from dataclasses import replace
+    from gameview import GameView, STAGE_ST0
+    from link.jointsave import JointSave, PARTNER_GONE_FRAMES
+    from link.mailbox import (BOSS, BUSY, CMD, CMD_ARRIVE, CMD_DONE, CMD_SAVE_NOW, CUTSCENE, DEAD,
+                              FLIP_LOADING, FLIP_TELEPORT_IN, IN_PLAY, Mailbox, PAUSED, Presence)
+
+    ram = bytearray(0x23000)
+    adapter = Mock()
+    adapter.read_bytes.side_effect = lambda addr, n: bytes(ram[addr:addr+n])
+    adapter.write_bytes.side_effect = lambda addr, data: ram.__setitem__(slice(addr, addr+len(data)), data)
+    mailbox = Mailbox(adapter, 0)
+    guest = Presence(flags=IN_PLAY, stage=7, room_id=16, room_frames=90, x=110, y=170)
+    host = Presence(flags=IN_PLAY, stage=43, room_id=16, room_frames=180,
+                    x=800, y=590, ground_x=760, ground_y=643)
+    game = Mock(spec=["host", "mailbox", "read"])
+    game.host.return_value = {"partner_hello": {"fresh": True}}
+    demo = 0
+    game.read.side_effect = lambda addr, *args: demo if addr == "g_Player" else struct.unpack_from("<I", ram, addr)[0]
+    joint = JointSave([mailbox], None, rank=1)
+    session = Mock(games=[game], joint=joint, solo=False, room_on=False)
+    clock = Mock()
+    clock.get_fps.return_value = 60
+
+    def view(rejoin=True, joiner=True, edition="nightmare"):
+        with patch("pygame.font.SysFont"):
+            return GameView(session, Mock(), None, None, rules={"edition": edition}, joiner=joiner, rejoin=rejoin)
+
+    def poll(v, me=guest, other=host, age=0):
+        presence = {"self_presence": me, "partner_presence": other, "partner_age": age}
+        game.mailbox.side_effect = lambda name, *a: presence[name] if name in presence else getattr(mailbox, name)(*a)
+        with patch("module.symbols", return_value={"g_CoopLink": 0}):
+            v.status_line(clock)
+
+    poll(view(joiner=False))
+    poll(view(edition="normal"))
+    ordinary = view(rejoin=False)
+    poll(ordinary, age=65535)  # initial handshake
+    poll(ordinary)
+    poll(ordinary, age=100)
+    poll(ordinary)
+    returning = view()
+    poll(returning, age=31)
+    for changes in ([{"flags": IN_PLAY | flag} for flag in (BUSY, PAUSED, DEAD, CUTSCENE, BOSS)]
+                    + [{"flags": 0}, {"stage": STAGE_ST0}, {"flip_x": FLIP_LOADING},
+                       {"flip_x": FLIP_TELEPORT_IN}, {"room_frames": 1}]):
+        poll(returning, me=replace(guest, **changes))
+        poll(returning, other=replace(host, **changes))
+    for changes in ({"room_id": 7}, {"stage": 0xFFFF}, {"ground_y": -1}):
+        poll(returning, other=replace(host, **changes))
+    demo = 1
+    poll(returning)
+    demo = 0
+    joint._arrive = [[mailbox, 1, (7, 16, 110, 170)]]
+    poll(returning)
+    joint._arrive = []
+    adapter.write_bytes.assert_not_called()
+    seq = mailbox.command(CMD_SAVE_NOW)
+    poll(returning)
+    poll(returning, me=replace(host, x=host.ground_x, y=host.ground_y))
+    assert adapter.write_bytes.call_count == 1  # a pending save keeps its slot
+    struct.pack_into("<I", ram, CMD_DONE, seq)
+    adapter.write_bytes.reset_mock()
+
+    # The host moved while loading. Only the arrival command may be written, once.
+    latest = replace(host, room_id=24, ground_x=716)
+    poll(returning, other=latest)
+    struct.pack_into("<I", ram, CMD_DONE, seq + 1)
+    poll(returning)
+    adapter.write_bytes.assert_called_once_with(CMD, struct.pack("<IHHHhhH", seq + 1, CMD_ARRIVE, 43, 24, 716, 643, 0))
+
+    # Already landed via the module or joint save. Walking apart later must not pull us back.
+    landed = view()
+    poll(landed, me=replace(host, x=host.ground_x, y=host.ground_y))
+    poll(landed)
+    assert adapter.write_bytes.call_count == 1
+    # A real drop with the view still running, even in a long room on the same stage.
+    poll(ordinary, age=PARTNER_GONE_FRAMES + 1)
+    poll(ordinary, me=replace(guest, stage=host.stage))
+    assert adapter.write_bytes.call_count == 2
+    assert struct.unpack_from("<IHHHhhH", ram, CMD) == (seq + 2, CMD_ARRIVE, 43, 16, 760, 643, 0)
+
+
 def test_continue():
     import archive
     from link.jointsave import write_session, SAVE_DATA_SIZE
@@ -308,6 +393,7 @@ def test_continue():
 if __name__ == "__main__":
     test_continue()
     test_skip_prologue()
+    test_guest_rejoin()
     test_opening()
     test_pending_ultimate()
     test_menu()

@@ -23,7 +23,7 @@ process.stdout.write(signature.toString('base64'));
 """
 
 
-def sign(folder, key, notes):
+def sign(folder, key, notes, lobby=None):
     name = folder.name
     feed.version(name)
     if not 1 <= len(notes) <= 3 or any(not line.strip() or len(line) > 100 for line in notes):
@@ -41,6 +41,8 @@ def sign(folder, key, notes):
                 raise ValueError(f"Chave de atualização incompatível em {package.name}")
         packages[system] = {"sha256": digest, "size": package.stat().st_size}
     data = dict(product=feed.PRODUCT, format=1, version=name, channel="stable", packages=packages, notes=notes)
+    if lobby:
+        data["lobby"] = lobby
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith("NODE_")}
     proc = subprocess.run(["node", "-e", SIGN, "--", str(key.resolve()), feed.KEY],
                           input=feed.canonical(data), stdout=subprocess.PIPE, env=env, check=True)
@@ -53,6 +55,7 @@ if __name__ == "__main__":
     parser.add_argument("--key", required=True, type=Path)
     parser.add_argument("--note", action="append", required=True)
     parser.add_argument("--output", type=Path, default=HERE / "channel.json")
+    parser.add_argument("--lobby", help="Nightmare UDP server, host:port")
     args = parser.parse_args()
-    signed = sign(args.folder, args.key, args.note)
+    signed = sign(args.folder, args.key, args.note, args.lobby)
     args.output.write_text(json.dumps(signed, indent=2, ensure_ascii=False) + "\n", encoding="utf8")

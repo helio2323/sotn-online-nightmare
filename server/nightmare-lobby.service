@@ -1,0 +1,23 @@
+[Unit]
+Description=Nightmare multiplayer lobby
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/nightmare-lobby
+ExecStart=/usr/bin/python3 -B -u -m server.lobby --bind 0.0.0.0 --port 47882
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET
+MemoryMax=96M
+CPUQuota=90%
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

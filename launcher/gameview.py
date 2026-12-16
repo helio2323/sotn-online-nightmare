@@ -19,8 +19,11 @@ import crashwatch
 import report
 from paths import write_atomic
 from platform_android import ANDROID
-from link.mailbox import (BUSY, CONTROL_AGGRO_SHIFT, CONTROL_HOLD, CONTROL_MUTE_MUSIC, CONTROL_NO_AGGRO, CONTROL_PARTNER_VOL_SHIFT, CONTROL_PVP, CUTSCENE, IN_PLAY, online_scene_speed, scene_speed,
-                          ROLE_AUTHORITY, ROLE_GUEST)
+from link.jointsave import ARRIVE_AFTER_FRAMES, PARTNER_GONE_FRAMES
+from link.mailbox import (BOSS, BUSY, CMD, CMD_ARRIVE, CONTROL_AGGRO_SHIFT, CONTROL_HOLD, CONTROL_MUTE_MUSIC,
+                          CONTROL_NO_AGGRO, CONTROL_PARTNER_VOL_SHIFT, CONTROL_PVP, CUTSCENE, DEAD,
+                          FLIP_LOADING, FLIP_TELEPORT_IN, IN_PLAY, PAUSED, ROLE_AUTHORITY, ROLE_GUEST,
+                          online_scene_speed, scene_speed)
 
 STAGE_ST0 = 0x1F  # the prologue
 import rules as castle_rules
@@ -546,7 +549,7 @@ class GameView:
 
     def __init__(self, session, display, pads, audio, playthrough=None, goal="", music="auto", rules=None,
                  save_cards=None, frames=0, profile=False, launcher=None, partner_vol=60, rush=None, joiner=False,
-                 script=()):
+                 script=(), rejoin=False):
         self.s, self.display, self.pads, self.audio = session, display, pads, audio
         self.launcher = launcher
         self.games = tuple(session.games)
@@ -561,6 +564,11 @@ class GameView:
         self.partner_vol = partner_vol
         self.joiner = joiner  # online, in the host's castle: its rules are the host's
         self.set_rules(rules)
+        self.return_slot = getattr(session, "return_slot", None)
+        if type(self.return_slot) is not int:
+            self.return_slot = None
+        self.rejoin_pending = rejoin or self.return_slot is not None
+        self.host_seen = False
         self.opening = None
         if script and self.rules["edition"] == "nightmare" and not rush:
             self.opening = Opening(len(self.games), self.rules["skip_prologue"])
@@ -1105,6 +1113,48 @@ class GameView:
                           "Esc: the pause menu."])
             pygame.time.wait(16)
 
+    def rejoin_host(self, age, me, host):
+        """Once per guest return, catch up after the prologue or joint save has finished."""
+        if (not self.joiner and getattr(self, "return_slot", None) is None) or not self.online or self.rush or self.rules["edition"] != "nightmare":
+            return
+        # Slot zero is the host even in a mesh. A short loss of packets is not a rejoin.
+        if self.joiner and age > PARTNER_GONE_FRAMES and self.host_seen:
+            self.rejoin_pending = True
+        if age > 30 or self.mismatch or self.partner_state != "here":
+            return
+        if not me.flags & IN_PLAY or not host.flags & IN_PLAY:
+            return
+        self.host_seen = True
+        if not self.rejoin_pending or self.script or self.opening:
+            return
+        joint = self.s.joint
+        if joint and (joint.pending or joint._load_msg or joint._arrive):
+            return  # JointSave may already have queued the host's spot at load time.
+        for p in (me, host):
+            if (p.stage == STAGE_ST0 or p.flags & (BUSY | DEAD | PAUSED | CUTSCENE)
+                    or p.flip_x & (FLIP_LOADING | FLIP_TELEPORT_IN)):
+                return
+        # A native pull or PrologueRejoin may already have landed us. Never reload a fight.
+        same_room = me.room == host.room and me.room_id == host.room_id
+        fighting = (me.flags | host.flags) & BOSS
+        nearby = abs(me.x - host.ground_x) <= 48 and abs(me.y - host.ground_y) <= 48
+        landed = same_room and (fighting or nearby)
+        if not landed and (fighting or me.room_frames < ARRIVE_AFTER_FRAMES or host.room_frames < 15):
+            return
+        from module import symbols
+        g = self.games[0]
+        if g.read(symbols()["g_CoopLink"] + CMD) != g.mailbox("command_done"):
+            return  # one command slot, also used by saves and Nightmare portals
+        if landed:
+            self.rejoin_pending = False
+            return
+        if g.read("g_Player", "H", Opening.DEMO_TIMER):
+            return  # the entrance or a door still has control
+        if host.room_id % 8 or host.stage > 0x41 or min(host.ground_x, host.ground_y) < 0:
+            return  # room IDs are byte offsets into the stage's RoomHeader table
+        g.mailbox("command", CMD_ARRIVE, host.stage, host.room_id, host.ground_x, host.ground_y)
+        self.rejoin_pending = False
+
     def status_line(self, clock):
         s = self.s
         fps = f"{clock.get_fps():.0f} fps"
@@ -1121,6 +1171,13 @@ class GameView:
                                   "left" if hst.get("partner_left") else
                                   "lost" if hst.get("partner_hello") and (hst.get("rx_age") or 0) > PARTNER_LOST_S
                                   else "here" if age <= 30 else getattr(self, "partner_state", None))
+            if self.joiner and (hst.get("partner_hello") or {}).get("host_return") is True:
+                self.rejoin_pending = False
+            elif getattr(self, "return_slot", None) and self.rejoin_pending:
+                self.rejoin_host(g.mailbox("partner_age", self.return_slot), pa,
+                                 g.mailbox("partner_presence", self.return_slot))
+            else:
+                self.rejoin_host(age, pa, pb)
             if self.mismatch:
                 link = self.mismatch
             elif self.partner_state == "left":
