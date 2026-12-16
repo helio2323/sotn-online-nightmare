@@ -20,7 +20,9 @@ O instalador baixa o pacote pela internet e confere o SHA-256 antes de executá-
 
 ### Atualizar pelo jogo
 
-**Jogo 0.1.20 · Instalador r16.** Atualizem os dois jogos antes de criar a sala. Confiram **Nightmare 0.1.20** ou **Atualizado · 0.1.20** no rodapé do menu.
+**Jogo 0.1.21 · Instalador r16.** Atualizem os dois jogos antes de criar a sala. Confiram **Nightmare 0.1.21** ou **Atualizado · 0.1.21** no rodapé do menu.
+
+A versão 0.1.21 corrige um travamento ao reproduzir ações do parceiro. Ao continuar um castelo do Ultimate, o convidado carrega seu personagem na sala de salvamento do anfitrião, mesmo que seu último save tenha ficado em outra sala.
 
 **Cooperativo online** abre com a VPS selecionada. Atualizem os dois jogos. O código da sala continua sendo o convite.
 

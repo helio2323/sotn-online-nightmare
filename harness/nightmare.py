@@ -8,6 +8,7 @@ from struct import Struct
 
 from link.mailbox import BUILD_ULTIMATE, COOP_PARTNERS, ROLE_GUEST, IN_PLAY
 from link.portraits import track, _span
+from nightmare_effects import guard_effects
 from nightmare_v5 import ENCOUNTERS
 from nightmare_inverted_plan import BOSS_IDS, COMMON_BOSSES
 from nightmare_native import NativeRooms
@@ -68,6 +69,7 @@ class Campaign:
             return
         if e.read(API_DEFS) != DEFS or e.read("g_GameState") != 2:
             return
+        guard_effects(e)
         me = mailbox.self_presence()
         size = 1 + sum(mailbox.partner_age(k) < 600 for k in range(COOP_PARTNERS))
         if self.portal.tick(e, mailbox, me, size, hosts):

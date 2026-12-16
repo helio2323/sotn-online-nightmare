@@ -1138,7 +1138,12 @@ class GameView:
         same_room = me.room == host.room and me.room_id == host.room_id
         fighting = (me.flags | host.flags) & BOSS
         nearby = abs(me.x - host.ground_x) <= 48 and abs(me.y - host.ground_y) <= 48
-        landed = same_room and (fighting or nearby)
+        # A save-room load can place both players together before the host
+        # publishes a floor position. Don't teleport a guest to (0, 0).
+        together = abs(me.x - host.x) <= 48 and abs(me.y - host.y) <= 48
+        landed = same_room and (fighting or nearby or together)
+        if not landed and (host.ground_x, host.ground_y) == (0, 0):
+            return
         if not landed and (fighting or me.room_frames < ARRIVE_AFTER_FRAMES or host.room_frames < 15):
             return
         from module import symbols

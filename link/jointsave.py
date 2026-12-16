@@ -50,6 +50,25 @@ def save_room(blob):
     return stage, x, y
 
 
+def at_host_save(guest, host):
+    """Resume at the host's save room even when a previous guest save timed out.
+
+    Ultimate stores a room in each slot. An arrival sent during the native
+    save-room animation can bounce the guest back into their older room.
+    Change only the temporary load buffer, never the player's saved slot.
+    """
+    if (len(guest) != SAVE_DATA_SIZE or len(host) != SAVE_DATA_SIZE
+            or not _shift(guest) or not _shift(host)):
+        return guest
+    stage, x, y = save_room(host)
+    if save_room(guest) == (stage, x, y) or not (0 <= stage < 128 and x < 64 and y < 64):
+        return guest
+    out = bytearray(guest)
+    struct.pack_into("<h", out, _INFO + _STAGE, stage)
+    struct.pack_into("<HH", out, _INFO + _ROOM_X, x, y)
+    return bytes(out)
+
+
 def save_fields(blob):
     """(typed name, stage, level, exp) of a SaveData."""
     raw = blob[_NAME:_NAME + 12].split(b"\0")[0]
@@ -302,7 +321,7 @@ class JointSave:
                 self.error = e
         self.resumed = True
         self.dead_frames = 0
-        m.put_save(yours)
+        m.put_save(at_host_save(yours, theirs))
         m.command(CMD_LOAD_SAVE)
         # the host's test castle: arrive where it starts. A new load replaces any arrival
         # still waiting: the last one's sent a boss rush's joiner back to the boss before.

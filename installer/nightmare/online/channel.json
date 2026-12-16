@@ -2,28 +2,28 @@
   "release": {
     "product": "sotn-online-nightmare",
     "format": 1,
-    "version": "0.1.20",
+    "version": "0.1.21",
     "channel": "stable",
     "packages": {
       "windows": {
-        "sha256": "11c998615575812c25ba6c9e60df6f0e4663279fa7ef4b8c798736644d9fd42a",
-        "size": 86479382
+        "sha256": "e343cfcbfdc51ffbabe44c70602cb59e8e310e4f5044b90d1cfd6e10f54bd898",
+        "size": 86480829
       },
       "linux": {
-        "sha256": "cdb76cca1ba07dfbd103744602ef4eefd6a9794eb1d4eddad6e249852c7b48de",
-        "size": 158082161
+        "sha256": "8c07de8f2c30a7e685aa3c423ec12a5a99a6f4a0e1053b88feab1fdbeb7e8a01",
+        "size": 158083611
       },
       "macos": {
-        "sha256": "1ba0b20c83808b0cbbef3ed52f1551a23e7a7518f2c4917884e442da0f9dba8a",
-        "size": 121802391
+        "sha256": "0becab318ad95aa3bced8b433a8770d6f41936e9a40a82af1f64d27dbf2ab9b5",
+        "size": 121803839
       }
     },
     "notes": [
-      "Salas pela VPS. Para jogar direto, selecionem P2P nos dois jogos.",
-      "Reentre na mesma vaga ou continue o castelo salvo com a dupla.",
-      "Corrigida a exibição de inimigos extras para o convidado."
+      "Corrige o travamento ao reproduzir ataques do parceiro.",
+      "O convidado volta na sala de save do anfitrião.",
+      "Atualizem os dois jogos antes de continuar o castelo."
     ],
     "lobby": "vmi2988659.contaboserver.net:47882"
   },
-  "signature": "p4BTIhbenzN+BaWRwsIHSvQKuhJRKfAyE40ahq7SOkopc8tj28I6SKF1IqD7E/fw9SJJ1YQK5Yf7WLsEsnuRCg=="
+  "signature": "uTb3Fov9kTwzEK+RDvjCkH8eYpgYvyKqPgTOfRUjW7SKlqhRD8qZZpgDwOBWoHHGHFq+1F6tcI0VNwX1DzeeBg=="
 }
